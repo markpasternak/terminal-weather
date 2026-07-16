@@ -312,3 +312,71 @@ fn fetch_succeeded_resets_state_and_caches_bundle() {
     assert_eq!(state.hourly_cursor, 0);
     assert_eq!(state.refresh_meta.consecutive_failures, 0);
 }
+
+#[test]
+fn hourly_navigation_home_and_end_jump_to_bounds() {
+    let mut state = weather_state_with_hours(24);
+    state.viewport_width = 80;
+
+    assert!(state.handle_hourly_navigation_key(KeyCode::End));
+    let max = state
+        .weather
+        .as_ref()
+        .map_or(0, |w| w.hourly.len().saturating_sub(1));
+    assert_eq!(state.hourly_cursor, max);
+    assert!(state.hourly_offset <= state.hourly_cursor);
+
+    assert!(state.handle_hourly_navigation_key(KeyCode::Home));
+    assert_eq!(state.hourly_cursor, 0);
+    assert_eq!(state.hourly_offset, 0);
+}
+
+#[tokio::test]
+async fn auto_locate_failed_event_sets_flag_and_city_switch_clears_it() {
+    let mut state = state();
+    let (tx, _rx) = tokio::sync::mpsc::channel(4);
+
+    state.handle_sync_event(AppEvent::AutoLocateFailed, &tx);
+    assert!(state.auto_locate_failed);
+
+    state.switch_to_location(&tx, crate::test_support::stockholm_location());
+    assert!(!state.auto_locate_failed);
+}
+
+#[test]
+fn humanize_fetch_error_adds_hint_for_known_failures() {
+    let net = lifecycle::humanize_fetch_error("forecast request failed");
+    assert!(
+        net.starts_with("Can't reach the weather service"),
+        "got: {net}"
+    );
+    assert!(net.contains("forecast request failed"), "got: {net}");
+
+    let parse = lifecycle::humanize_fetch_error("failed to parse forecast payload");
+    assert!(
+        parse.starts_with("The weather service sent unexpected data"),
+        "got: {parse}"
+    );
+
+    let status = lifecycle::humanize_fetch_error("request returned non-success status");
+    assert!(
+        status.starts_with("The weather service is having trouble"),
+        "got: {status}"
+    );
+
+    let unknown = lifecycle::humanize_fetch_error("some other error");
+    assert_eq!(unknown, "some other error");
+}
+
+#[test]
+fn geocode_not_found_error_suggests_next_step() {
+    let mut state = state();
+    let (tx, _rx) = tokio::sync::mpsc::channel(4);
+    state.handle_geocode_resolved(
+        &tx,
+        crate::domain::weather::GeocodeResolution::NotFound("Atlantis".to_string()),
+    );
+    let error = state.last_error.expect("error set");
+    assert!(error.contains("Atlantis"), "got: {error}");
+    assert!(error.contains("press L"), "got: {error}");
+}

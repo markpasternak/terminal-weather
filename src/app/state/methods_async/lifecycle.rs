@@ -14,8 +14,9 @@ impl AppState {
             AppEvent::TickFrame => self.handle_tick_frame(),
             AppEvent::FetchStarted => self.handle_fetch_started(),
             AppEvent::GeocodeResolved(resolution) => self.handle_geocode_resolved(tx, resolution),
+            AppEvent::AutoLocateFailed => self.auto_locate_failed = true,
             AppEvent::FetchSucceeded(bundle) => self.handle_fetch_succeeded(bundle),
-            AppEvent::FetchFailed(err) => self.handle_fetch_failed(tx, err),
+            AppEvent::FetchFailed(err) => self.handle_fetch_failed(tx, &err),
             AppEvent::Bootstrap
             | AppEvent::TickRefresh
             | AppEvent::ForceRedraw
@@ -122,7 +123,9 @@ impl AppState {
             GeocodeResolution::NotFound(city) => {
                 self.fetch_in_flight = false;
                 self.mode = AppMode::Error;
-                self.last_error = Some(format!("No geocoding result for {city}"));
+                self.last_error = Some(format!(
+                    "No results for '{city}' - check the spelling, or press L to search again"
+                ));
                 self.city_status = Some(format!("No results for '{city}'"));
             }
         }
@@ -169,9 +172,9 @@ impl AppState {
         self.last_render_signature = Some(next_signature);
     }
 
-    pub(crate) fn handle_fetch_failed(&mut self, tx: &mpsc::Sender<AppEvent>, err: String) {
+    pub(crate) fn handle_fetch_failed(&mut self, tx: &mpsc::Sender<AppEvent>, err: &str) {
         self.fetch_in_flight = false;
-        self.last_error = Some(err);
+        self.last_error = Some(humanize_fetch_error(err));
         self.mode = AppMode::Error;
         self.city_status =
             Some("Failed to fetch weather; keeping last successful data".to_string());
@@ -230,4 +233,36 @@ pub(super) fn should_schedule_update_check(
     now_unix: i64,
 ) -> bool {
     !cli.demo && !cli.one_shot && crate::update::should_check(now_unix, last_check_unix)
+}
+
+/// Failure fingerprints mapped to actionable hints, checked in order.
+const FETCH_ERROR_HINTS: [(&[&str], &str); 3] = [
+    (
+        &[
+            "error sending request",
+            "request failed",
+            "timed out",
+            "connect",
+            "dns",
+        ],
+        "Can't reach the weather service - check your connection",
+    ),
+    (
+        &["parse", "decode", "payload"],
+        "The weather service sent unexpected data",
+    ),
+    (
+        &["non-success status", "too large"],
+        "The weather service is having trouble",
+    ),
+];
+
+/// Prefixes raw fetch-error chains with an actionable, human-readable hint.
+/// The technical detail is preserved after the hint for diagnosis.
+pub(super) fn humanize_fetch_error(raw: &str) -> String {
+    let lower = raw.to_ascii_lowercase();
+    FETCH_ERROR_HINTS
+        .iter()
+        .find(|(patterns, _)| patterns.iter().any(|pattern| lower.contains(pattern)))
+        .map_or_else(|| raw.to_string(), |(_, hint)| format!("{hint} ({raw})"))
 }

@@ -165,6 +165,9 @@ pub struct AppState {
     pub last_error: Option<String>,
     pub selected_location: Option<Location>,
     pub pending_locations: Vec<Location>,
+    /// True when `GeoIP` auto-detection failed and the app fell back to the
+    /// default city; drives a footer hint until the user picks a city.
+    pub auto_locate_failed: bool,
     pub weather: Option<ForecastBundle>,
     pub forecast_cache: LruCache<LocationKey, ForecastBundle>,
     pub refresh_meta: RefreshMetadata,
@@ -230,6 +233,7 @@ impl AppState {
             last_error: None,
             selected_location,
             pending_locations: Vec::new(),
+            auto_locate_failed: false,
             weather: None,
             forecast_cache: LruCache::new(NonZeroUsize::new(10).unwrap_or(NonZeroUsize::MIN)),
             refresh_meta: RefreshMetadata::default(),

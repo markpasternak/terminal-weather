@@ -187,6 +187,15 @@ fn append_key_reference_help(lines: &mut Vec<Line<'static>>, theme: Theme) {
         Span::styled(" command bar", muted),
     ]));
 
+    lines.push(Line::from(vec![
+        Span::styled("←/→", key),
+        Span::styled(" hourly cursor  |  ", muted),
+        Span::styled("Home", key),
+        Span::styled(" jump to now  |  ", muted),
+        Span::styled("End", key),
+        Span::styled(" last hour", muted),
+    ]));
+
     lines.push(Line::from(""));
 }
 

@@ -234,6 +234,14 @@ impl AppState {
                 self.move_hourly_cursor_right();
                 true
             }
+            KeyCode::Home => {
+                self.move_hourly_cursor_to_start();
+                true
+            }
+            KeyCode::End => {
+                self.move_hourly_cursor_to_end();
+                true
+            }
             _ => false,
         }
     }
@@ -379,6 +387,20 @@ impl AppState {
                         self.hourly_cursor.saturating_sub(visible.saturating_sub(1));
                 }
             }
+        }
+    }
+
+    pub(crate) fn move_hourly_cursor_to_start(&mut self) {
+        self.hourly_cursor = 0;
+        self.hourly_offset = 0;
+    }
+
+    pub(crate) fn move_hourly_cursor_to_end(&mut self) {
+        if let Some(bundle) = &self.weather {
+            let max = bundle.hourly.len().saturating_sub(1);
+            self.hourly_cursor = max;
+            let visible = visible_hour_count(self.viewport_width);
+            self.hourly_offset = max.saturating_sub(visible.saturating_sub(1));
         }
     }
 

@@ -11,15 +11,15 @@ This is a single-binary Rust 2024 project built around:
 - `ratatui` + `crossterm` for terminal rendering and input
 - `tokio` for async tasks and timers
 - `reqwest` + `serde` for Open-Meteo, geocoding, geo-IP, and update-check HTTP calls
-- `clap` for CLI parsing
-- `anyhow` + `thiserror` for error handling
+- `clap` + `clap_complete` for CLI parsing and shell completions
+- `anyhow` for error handling
 - Test tooling: `insta`, `proptest`, `wiremock`
 - Optional local analysis tooling: `jq`, `rust-code-analysis-cli` `0.0.25`, `cargo-dupes` `0.2.1`, `cargo-llvm-cov` `0.8.5`
 
 Two runtime paths matter:
 
 - Interactive TUI: launched normally, with async event loop, rendering, overlays, settings persistence, and background update checks
-- One-shot mode: `--one-shot`, which resolves a location, fetches a forecast, prints to stdout, and exits without entering the TUI
+- One-shot mode: `--one-shot`, which resolves a location, fetches a forecast, prints a styled text snapshot or `--format json` to stdout, and exits without entering the TUI
 
 ---
 
@@ -92,7 +92,8 @@ Prefer these as anchors when exploring:
 ```text
 src/
   main.rs                 # CLI entrypoint
-  lib.rs                  # interactive runtime + one-shot path
+  lib.rs                  # interactive runtime + mode dispatch
+  one_shot.rs             # non-interactive --one-shot rendering (text + JSON)
   cli.rs                  # clap definitions and validation
   update.rs               # background Homebrew update-check logic
   app/
@@ -113,6 +114,7 @@ src/
     freshness.rs          # stale/offline freshness semantics
   ui/
     mod.rs                # render entrypoint and overlays
+    blocks.rs             # shared block-ramp sparkline primitives
     animation.rs          # motion tiers and transitions
     layout.rs             # responsive layout rules
     particles.rs          # particle engine
@@ -156,6 +158,7 @@ Core event model:
 - `Input`
 - `FetchStarted`
 - `GeocodeResolved`
+- `AutoLocateFailed`
 - `FetchSucceeded`
 - `FetchFailed`
 - `UpdateCheckFinished`
@@ -190,7 +193,7 @@ Match the surrounding file before introducing new patterns.
 Prefer:
 
 - typed enums over stringly flags
-- `thiserror` for domain-level errors and `anyhow` for app-level propagation
+- `anyhow` with descriptive `.context(...)` for error propagation
 - small, direct helpers over speculative abstractions
 - borrowing over unnecessary cloning
 - descriptive names over short names

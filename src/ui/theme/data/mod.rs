@@ -24,15 +24,11 @@ impl ThemeAppearance {
     }
 }
 
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy)]
 pub(super) struct ThemeSpec {
     pub mode: ThemeArg,
     pub label: &'static str,
-    pub family: &'static str,
-    pub variant: &'static str,
     pub appearance: ThemeAppearance,
-    pub source_url: Option<&'static str>,
     pub mood_note: &'static str,
     pub top: Rgb,
     pub bottom: Rgb,

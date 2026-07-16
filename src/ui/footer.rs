@@ -46,7 +46,40 @@ pub(crate) fn footer_text_for_width(
     theme: Theme,
 ) -> Vec<Span<'static>> {
     let base = base_footer_text_for_width(width, state, theme);
+    let base = append_auto_locate_hint(width, base, state.auto_locate_failed, theme);
     append_update_hint(width, base, &state.update_status, theme)
+}
+
+pub(crate) fn auto_locate_hint_for_width(
+    width: u16,
+    auto_locate_failed: bool,
+) -> Option<&'static str> {
+    if !auto_locate_failed {
+        return None;
+    }
+    if width >= 100 {
+        Some("Couldn't detect your location · showing default · L to change")
+    } else if width >= 64 {
+        Some("Auto-locate failed · L to change city")
+    } else {
+        None
+    }
+}
+
+fn append_auto_locate_hint(
+    width: u16,
+    mut base: Vec<Span<'static>>,
+    auto_locate_failed: bool,
+    theme: Theme,
+) -> Vec<Span<'static>> {
+    let Some(hint) = auto_locate_hint_for_width(width, auto_locate_failed) else {
+        return base;
+    };
+    base.push(Span::styled(
+        format!("  {hint}"),
+        Style::default().fg(theme.warning),
+    ));
+    base
 }
 
 pub(crate) fn update_hint_for_width(width: u16, status: &UpdateStatus) -> Option<String> {
@@ -104,6 +137,10 @@ fn base_footer_text_for_width(width: u16, state: &AppState, theme: Theme) -> Vec
     let mut spans = Vec::new();
     for (key, label) in fixed_footer_actions(width) {
         push_footer_action(&mut spans, key, label, theme.text, theme);
+    }
+
+    if width >= 110 {
+        push_footer_action(&mut spans, "F/C", "Units", theme.text, theme);
     }
 
     push_footer_action(&mut spans, "Q", "Quit", theme.text, theme);
