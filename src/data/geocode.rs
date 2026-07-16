@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use reqwest::Client;
 use serde::Deserialize;
 
-use crate::data::http::apply_loopback_proxy_policy;
+use crate::data::http::{API_BODY_LIMIT_BYTES, apply_loopback_proxy_policy, read_capped_body};
 use crate::domain::weather::{GeocodeResolution, Location, sanitize_text};
 
 const GEOCODE_URL: &str = "https://geocoding-api.open-meteo.com/v1/search";
@@ -33,7 +33,8 @@ impl GeocodeClient {
         let reverse_url = reverse_url.into();
         let client_builder = Client::builder()
             .user_agent(concat!("terminal-weather/", env!("CARGO_PKG_VERSION")))
-            .timeout(std::time::Duration::from_secs(8));
+            .timeout(std::time::Duration::from_secs(8))
+            .redirect(reqwest::redirect::Policy::none());
         let client =
             apply_loopback_proxy_policy(client_builder, &[base_url.as_str(), reverse_url.as_str()])
                 .build()
@@ -57,7 +58,7 @@ impl GeocodeClient {
     }
 
     pub async fn reverse_resolve(&self, latitude: f64, longitude: f64) -> Result<Option<Location>> {
-        let mut response = self
+        let response = self
             .client
             .get(&self.reverse_url)
             .query(&[
@@ -72,17 +73,8 @@ impl GeocodeClient {
             .error_for_status()
             .context("reverse geocoding request returned non-success status")?;
 
-        let mut body_bytes = Vec::new();
-        while let Some(chunk) = response
-            .chunk()
-            .await
-            .context("reading reverse geocoding chunk failed")?
-        {
-            if body_bytes.len() + chunk.len() > 2 * 1024 * 1024 {
-                anyhow::bail!("reverse geocoding response too large");
-            }
-            body_bytes.extend_from_slice(&chunk);
-        }
+        let body_bytes =
+            read_capped_body(response, API_BODY_LIMIT_BYTES, "reverse geocoding").await?;
 
         let payload: ReverseGeocodeResponse = serde_json::from_slice(&body_bytes)
             .context("failed to decode reverse geocoding response")?;
@@ -98,24 +90,14 @@ impl GeocodeClient {
         country_code: Option<&str>,
     ) -> Result<GeocodeResponse> {
         let request = self.build_geocode_request(city, country_code);
-        let mut response = request
+        let response = request
             .send()
             .await
             .context("geocoding request failed")?
             .error_for_status()
             .context("geocoding request returned non-success status")?;
 
-        let mut body_bytes = Vec::new();
-        while let Some(chunk) = response
-            .chunk()
-            .await
-            .context("reading geocoding chunk failed")?
-        {
-            if body_bytes.len() + chunk.len() > 2 * 1024 * 1024 {
-                anyhow::bail!("geocoding response too large");
-            }
-            body_bytes.extend_from_slice(&chunk);
-        }
+        let body_bytes = read_capped_body(response, API_BODY_LIMIT_BYTES, "geocoding").await?;
 
         serde_json::from_slice(&body_bytes).context("failed to decode geocoding response")
     }

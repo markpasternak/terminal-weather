@@ -5,7 +5,7 @@ use chrono::Utc;
 use reqwest::Client;
 use serde::Deserialize;
 
-use crate::data::http::apply_loopback_proxy_policy;
+use crate::data::http::{API_BODY_LIMIT_BYTES, apply_loopback_proxy_policy, read_capped_body};
 use crate::domain::weather::{
     AirQualityReading, CurrentConditions, DailyForecast, ForecastBundle, HourlyForecast, Location,
     parse_date, parse_datetime,
@@ -42,7 +42,8 @@ impl ForecastClient {
         let air_quality_url = air_quality_url.into();
         let client_builder = Client::builder()
             .user_agent(concat!("terminal-weather/", env!("CARGO_PKG_VERSION")))
-            .timeout(std::time::Duration::from_secs(10));
+            .timeout(std::time::Duration::from_secs(10))
+            .redirect(reqwest::redirect::Policy::none());
         let client = apply_loopback_proxy_policy(
             client_builder,
             &[base_url.as_str(), air_quality_url.as_str()],
@@ -64,7 +65,7 @@ impl ForecastClient {
 
     pub async fn fetch(&self, location: Location) -> Result<ForecastBundle> {
         let forecast_fut = async {
-            let mut response = self
+            let response = self
                 .client
                 .get(&self.base_url)
                 .query(&forecast_query(&location))
@@ -74,18 +75,7 @@ impl ForecastClient {
                 .error_for_status()
                 .context("forecast request returned non-success status")?;
 
-            let mut body_bytes = Vec::new();
-            while let Some(chunk) = response
-                .chunk()
-                .await
-                .context("reading forecast chunk failed")?
-            {
-                if body_bytes.len() + chunk.len() > 2 * 1024 * 1024 {
-                    anyhow::bail!("forecast response too large");
-                }
-                body_bytes.extend_from_slice(&chunk);
-            }
-
+            let body_bytes = read_capped_body(response, API_BODY_LIMIT_BYTES, "forecast").await?;
             let payload: ForecastResponse =
                 serde_json::from_slice(&body_bytes).context("failed to parse forecast payload")?;
 
@@ -111,7 +101,7 @@ impl ForecastClient {
     }
 
     async fn fetch_air_quality(&self, location: &Location) -> Option<AirQualityReading> {
-        let mut response = self
+        let response = self
             .client
             .get(&self.air_quality_url)
             .query(&air_quality_query(location))
@@ -121,13 +111,9 @@ impl ForecastClient {
             .error_for_status()
             .ok()?;
 
-        let mut body_bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.ok()? {
-            if body_bytes.len() + chunk.len() > 2 * 1024 * 1024 {
-                return None;
-            }
-            body_bytes.extend_from_slice(&chunk);
-        }
+        let body_bytes = read_capped_body(response, API_BODY_LIMIT_BYTES, "air quality")
+            .await
+            .ok()?;
         let payload: AirQualityResponse = serde_json::from_slice(&body_bytes).ok()?;
         parse_air_quality(payload.current.as_ref())
     }
