@@ -62,52 +62,62 @@ fn render_current(out: &mut String, bundle: &ForecastBundle, options: &RenderOpt
         current.pressure_msl_hpa,
     );
 
+    let _ = writeln!(out, "{}", daylight_line(bundle, paint));
+    render_air_quality(out, bundle, paint);
+    out.push('\n');
+}
+
+/// Visibility plus sunrise/sunset/UV from today's daily entry, when present.
+fn daylight_line(bundle: &ForecastBundle, paint: Paint) -> String {
     let mut line = format!(
         "     {} {:.0} km",
         paint.dim("Visibility"),
-        current.visibility_m / 1000.0
+        bundle.current.visibility_m / 1000.0
     );
-    if let Some(today) = bundle.daily.first() {
-        if let Some(sunrise) = today.sunrise {
-            let _ = write!(
-                line,
-                " · {} {}",
-                paint.dim("Sunrise"),
-                sunrise.format("%H:%M")
-            );
-        }
-        if let Some(sunset) = today.sunset {
-            let _ = write!(
-                line,
-                " · {} {}",
-                paint.dim("Sunset"),
-                sunset.format("%H:%M")
-            );
-        }
-        if let Some(uv) = today.uv_index_max {
-            let _ = write!(line, " · {} {uv:.0}", paint.dim("UV"));
-        }
-    }
-    out.push_str(&line);
-    out.push('\n');
-
-    if let Some(air) = &bundle.air_quality
-        && let Some(aqi) = air.us_aqi.or(air.european_aqi)
-    {
-        let color = match air.category {
-            crate::domain::weather::AirQualityCategory::Good => 32,
-            crate::domain::weather::AirQualityCategory::Moderate => 33,
-            crate::domain::weather::AirQualityCategory::Unknown => 90,
-            _ => 31,
-        };
-        let _ = writeln!(
-            out,
-            "     {} {}",
-            paint.dim("Air quality"),
-            paint.fg(color, &format!("{aqi} {}", air.category.label())),
+    let Some(today) = bundle.daily.first() else {
+        return line;
+    };
+    if let Some(sunrise) = today.sunrise {
+        let _ = write!(
+            line,
+            " · {} {}",
+            paint.dim("Sunrise"),
+            sunrise.format("%H:%M")
         );
     }
-    out.push('\n');
+    if let Some(sunset) = today.sunset {
+        let _ = write!(
+            line,
+            " · {} {}",
+            paint.dim("Sunset"),
+            sunset.format("%H:%M")
+        );
+    }
+    if let Some(uv) = today.uv_index_max {
+        let _ = write!(line, " · {} {uv:.0}", paint.dim("UV"));
+    }
+    line
+}
+
+fn render_air_quality(out: &mut String, bundle: &ForecastBundle, paint: Paint) {
+    let Some(air) = &bundle.air_quality else {
+        return;
+    };
+    let Some(aqi) = air.us_aqi.or(air.european_aqi) else {
+        return;
+    };
+    let color = match air.category {
+        crate::domain::weather::AirQualityCategory::Good => 32,
+        crate::domain::weather::AirQualityCategory::Moderate => 33,
+        crate::domain::weather::AirQualityCategory::Unknown => 90,
+        _ => 31,
+    };
+    let _ = writeln!(
+        out,
+        "     {} {}",
+        paint.dim("Air quality"),
+        paint.fg(color, &format!("{aqi} {}", air.category.label())),
+    );
 }
 
 fn render_advisories(out: &mut String, bundle: &ForecastBundle, options: &RenderOptions) {
