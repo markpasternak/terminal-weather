@@ -177,27 +177,13 @@ fn append_pressure_span_line(lines: &mut Vec<Line<'static>>, values: &[f32], the
 }
 
 fn sparkline(values: &[f32], width: usize) -> String {
-    const BARS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
     if width == 0 {
         return String::new();
     }
     if values.is_empty() {
         return "·".repeat(width);
     }
-
-    let min = values.iter().copied().fold(f32::INFINITY, f32::min);
-    let max = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-    let span = (max - min).max(0.001);
-
-    (0..width)
-        .map(|i| {
-            let idx = (i * values.len() / width).min(values.len() - 1);
-            let v = values[idx];
-            let normalized = ((v - min) / span).clamp(0.0, 1.0);
-            let level = (normalized * (BARS.len() - 1) as f32).round() as usize;
-            BARS[level]
-        })
-        .collect()
+    crate::ui::widgets::shared::sparkline_blocks(values, width)
 }
 
 pub(super) fn value_span(values: &[f32]) -> Option<(f32, f32)> {

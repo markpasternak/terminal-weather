@@ -13,7 +13,7 @@ Weather, in your terminal. Animated by default, scriptable when you need text, a
 - **Weather-native motion**: cinematic, standard, reduced, and off presets with condition-aware hero, loading, and landmark scenes
 - **Three forecast panels**: current conditions, hourly detail in table or chart form, and a seven-day outlook
 - **Multiple hero visuals**: `atmos-canvas`, `gauge-cluster`, and `sky-observatory`
-- **Script-friendly mode**: `--one-shot` prints a clean forecast snapshot to stdout and exits
+- **Script-friendly mode**: `--one-shot` prints a colored forecast snapshot (current conditions, alerts, 24-hour temperature strip, rain chance, multi-day outlook) or structured JSON via `--format json`
 - **Location UX that fits the terminal**: auto-detect on interactive launch, city picker, recent locations, and command bar support
 - **Terminal-aware themes**: 21 themes with TrueColor, 256-color, and 16-color fallback, including a forecast-driven `auto` palette
 - **Quiet update awareness**: subtle in-app Homebrew upgrade hint when a newer release is available
@@ -74,10 +74,24 @@ terminal-weather --demo
 ```bash
 terminal-weather --one-shot Tokyo
 terminal-weather --one-shot "San Francisco"
-terminal-weather --one-shot Tokyo | head -10
+terminal-weather --one-shot --days 3 Tokyo
+terminal-weather --one-shot --format json Tokyo | jq '.current.temperature'
+terminal-weather --one-shot --format json | jq -r '.daily[] | "\(.date) \(.condition)"'
 ```
 
-`--one-shot` is non-interactive. If you omit the city there, it resolves Stockholm rather than doing GeoIP auto-location.
+`--one-shot` is non-interactive. Like the TUI, it auto-detects your location via GeoIP when you omit the city, falling back to Stockholm. Colored output is used when stdout is a terminal (`--color`/`NO_COLOR`/`TERM=dumb` are honored); piped output stays plain.
+
+`--format json` emits a stable schema (`schema_version: 1`) with location, current conditions, 24 hourly entries, daily forecast, air quality, and derived alerts — ready for `jq`, status bars, and automation.
+
+**Shell completions:**
+
+```bash
+terminal-weather --completions bash > /usr/local/etc/bash_completion.d/terminal-weather
+terminal-weather --completions zsh > ~/.zfunc/_terminal-weather
+terminal-weather --completions fish > ~/.config/fish/completions/terminal-weather.fish
+```
+
+`--config-path` prints where settings are stored and exits.
 
 ### CLI options
 
@@ -85,7 +99,7 @@ terminal-weather --one-shot Tokyo | head -10
 terminal-weather [OPTIONS] [CITY]
 
 Arguments:
-  [CITY]  City name. Interactive mode auto-detects via IP if omitted, then falls back to Stockholm. --one-shot falls back to Stockholm directly.
+  [CITY]  City name. Auto-detects via IP if omitted (both interactive and --one-shot), falling back to Stockholm.
 
 Options:
   --units <celsius|fahrenheit>
@@ -109,6 +123,10 @@ Options:
   --air-quality-url <URL>               Override air-quality API base URL
   --refresh-interval <secs>             Default: 600
   --one-shot                            Print snapshot to stdout and exit
+  --format <text|json>                  One-shot output format (default: text)
+  --days <1-7>                          Forecast days in one-shot output (default: 7)
+  --completions <SHELL>                 Generate shell completions and exit
+  --config-path                         Print the settings file path and exit
   --demo                                Run scripted showcase and exit
   --help
   --version
@@ -132,6 +150,7 @@ Available themes: `auto` `aurora` `midnight-cyan` `aubergine` `hoth` `monument` 
 | `l` | City switcher |
 | `f` / `c` | Switch to Fahrenheit / Celsius |
 | `←` / `→` | Move hourly cursor |
+| `Home` / `End` | Jump hourly cursor to now / last hour |
 | `Tab` / `Shift+Tab` | Cycle panel focus (Current / Hourly / 7-Day) |
 | `:` | Open command bar (when enabled in Settings) |
 | `1..5` | Select ambiguous location |

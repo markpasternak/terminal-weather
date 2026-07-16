@@ -35,6 +35,10 @@ fn base_test_cli() -> Cli {
         refresh_interval: 600,
         demo: false,
         one_shot: false,
+        format: crate::cli::FormatArg::Text,
+        days: 7,
+        completions: None,
+        config_path: false,
     }
 }
 

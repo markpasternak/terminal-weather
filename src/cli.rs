@@ -19,6 +19,12 @@ pub enum ColorArg {
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum, PartialEq, Eq)]
+pub enum FormatArg {
+    Text,
+    Json,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum, PartialEq, Eq)]
 pub enum HourlyViewArg {
     Table,
     Hybrid,
@@ -80,7 +86,7 @@ pub enum HeroVisualArg {
     about = "Animated terminal weather dashboard"
 )]
 pub struct Cli {
-    /// City name. Interactive mode auto-detects via IP if omitted; --one-shot falls back to Stockholm.
+    /// City name. Auto-detects via IP if omitted (both interactive and --one-shot), falling back to Stockholm.
     pub city: Option<String>,
 
     /// Default units
@@ -170,6 +176,22 @@ pub struct Cli {
     /// Print weather snapshot to stdout and exit (non-interactive)
     #[arg(long)]
     pub one_shot: bool,
+
+    /// Output format for --one-shot
+    #[arg(long, value_enum, default_value_t = FormatArg::Text)]
+    pub format: FormatArg,
+
+    /// Forecast days shown in --one-shot output
+    #[arg(long, default_value_t = 7, value_parser = clap::value_parser!(u8).range(1..=7))]
+    pub days: u8,
+
+    /// Generate shell completions and exit
+    #[arg(long, value_enum, value_name = "SHELL")]
+    pub completions: Option<clap_complete::Shell>,
+
+    /// Print the settings file path and exit
+    #[arg(long)]
+    pub config_path: bool,
 }
 
 impl Cli {

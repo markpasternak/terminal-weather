@@ -1,6 +1,7 @@
 #![allow(clippy::cast_possible_truncation)]
 
 pub mod animation;
+pub(crate) mod blocks;
 mod footer;
 pub mod layout;
 pub mod narrative;

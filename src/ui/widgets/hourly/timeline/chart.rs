@@ -222,7 +222,8 @@ fn scaled_plot_row(value: f32, min: f32, span: f32, height: usize) -> usize {
 }
 
 fn compact_precip_band(values: &[f32], width: usize) -> String {
-    const BLOCKS: [char; 8] = ['·', '▁', '▂', '▃', '▄', '▅', '▆', '█'];
+    use crate::ui::blocks::{DOTTED_BLOCK_RAMP, ramp_char};
+
     if values.is_empty() || width == 0 {
         return String::new();
     }
@@ -231,9 +232,7 @@ fn compact_precip_band(values: &[f32], width: usize) -> String {
     (0..width)
         .map(|col| {
             let idx = sample_index(col, width, values.len());
-            let value = values[idx].clamp(0.0, max);
-            let level = ((value / max) * (BLOCKS.len() as f32 - 1.0)).round() as usize;
-            BLOCKS[level.min(BLOCKS.len() - 1)]
+            ramp_char(values[idx].clamp(0.0, max) / max, &DOTTED_BLOCK_RAMP)
         })
         .collect()
 }
