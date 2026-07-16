@@ -1,4 +1,4 @@
-use chrono::{NaiveDateTime, NaiveTime, Timelike};
+use chrono::{NaiveDateTime, Timelike};
 
 use super::{AutoPaletteAnchor, AutoPhase, AutoThemeSignal};
 use crate::ui::theme::{Rgb, data::ThemeAppearance, extended::ThemePalette, mix_rgb};
@@ -381,7 +381,7 @@ fn daylight_anchor_minutes(signal: &AutoThemeSignal<'_>) -> [u16; 8] {
                 sunset.saturating_add(150),
             ]
         }
-        _ => fallback_minutes(signal.now_local),
+        _ => FALLBACK_PHASE_MINUTES,
     }
 }
 
@@ -403,23 +403,17 @@ fn anchor(
     }
 }
 
-fn fallback_minutes(now_local: NaiveDateTime) -> [u16; 8] {
-    let date = now_local.date();
-    [
-        clock_minutes(date.and_time(NaiveTime::from_hms_opt(4, 30, 0).expect("valid time"))),
-        clock_minutes(date.and_time(NaiveTime::from_hms_opt(6, 30, 0).expect("valid time"))),
-        clock_minutes(date.and_time(NaiveTime::from_hms_opt(9, 0, 0).expect("valid time"))),
-        clock_minutes(date.and_time(NaiveTime::from_hms_opt(13, 0, 0).expect("valid time"))),
-        clock_minutes(date.and_time(NaiveTime::from_hms_opt(17, 0, 0).expect("valid time"))),
-        clock_minutes(date.and_time(NaiveTime::from_hms_opt(18, 30, 0).expect("valid time"))),
-        clock_minutes(date.and_time(NaiveTime::from_hms_opt(19, 30, 0).expect("valid time"))),
-        clock_minutes(date.and_time(NaiveTime::from_hms_opt(22, 0, 0).expect("valid time"))),
-    ]
-}
-
-fn clock_minutes(value: NaiveDateTime) -> u16 {
-    minutes_since_midnight(value)
-}
+/// Fallback day-phase anchors as minutes since midnight (hour * 60 + minute).
+const FALLBACK_PHASE_MINUTES: [u16; 8] = [
+    4 * 60 + 30,
+    6 * 60 + 30,
+    9 * 60,
+    13 * 60,
+    17 * 60,
+    18 * 60 + 30,
+    19 * 60 + 30,
+    22 * 60,
+];
 
 fn minutes_since_midnight(value: NaiveDateTime) -> u16 {
     let minutes = value.hour() * 60 + value.minute();

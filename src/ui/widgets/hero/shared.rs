@@ -15,35 +15,20 @@ pub(super) fn last_updated_label(
     use_colon: bool,
 ) -> String {
     let timezone = weather.location.timezone.as_deref().unwrap_or("--");
-    let with_success = |ts: DateTime<Utc>| {
-        let local = ts.with_timezone(&Local);
-        let mins = state.refresh_meta.age_minutes().unwrap_or(0);
-        if use_colon {
-            format!(
-                "Last updated: {} local ({}m ago) · City TZ {}",
-                local.format("%H:%M"),
-                mins.max(0),
-                timezone
-            )
-        } else {
-            format!(
-                "Last updated {} local ({}m ago) · City TZ {}",
-                local.format("%H:%M"),
-                mins.max(0),
-                timezone
-            )
-        }
-    };
+    let separator = if use_colon { ":" } else { "" };
 
     state.refresh_meta.last_success.map_or_else(
-        || {
-            if use_colon {
-                format!("Last updated: --:-- local · City TZ {timezone}")
-            } else {
-                format!("Last updated --:-- local · City TZ {timezone}")
-            }
+        || format!("Last updated{separator} --:-- local · City TZ {timezone}"),
+        |ts: DateTime<Utc>| {
+            let local = ts.with_timezone(&Local);
+            let mins = state.refresh_meta.age_minutes().unwrap_or(0);
+            format!(
+                "Last updated{separator} {} local ({}m ago) · City TZ {}",
+                local.format("%H:%M"),
+                mins.max(0),
+                timezone
+            )
         },
-        with_success,
     )
 }
 
@@ -115,5 +100,30 @@ pub(super) fn aqi_color(theme: Theme, category: AirQualityCategory, available: b
         | AirQualityCategory::VeryUnhealthy
         | AirQualityCategory::Hazardous => theme.danger,
         AirQualityCategory::Unknown => theme.muted_text,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::summarize_error;
+
+    #[test]
+    fn summarize_error_keeps_short_first_line() {
+        assert_eq!(summarize_error("plain failure", 40), "plain failure");
+        assert_eq!(summarize_error("first line\nsecond line", 40), "first line");
+    }
+
+    #[test]
+    fn summarize_error_truncates_on_char_boundary() {
+        let error = "åäö-fel med väldigt lång beskrivning här";
+        let summary = summarize_error(error, 10);
+        assert_eq!(summary.chars().count(), 10);
+        assert!(summary.ends_with('…'), "got: {summary}");
+        assert!(summary.starts_with("åäö-fel"), "got: {summary}");
+    }
+
+    #[test]
+    fn summarize_error_handles_empty_input() {
+        assert_eq!(summarize_error("", 10), "");
     }
 }

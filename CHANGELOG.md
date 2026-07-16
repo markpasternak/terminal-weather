@@ -1,5 +1,35 @@
 # Changelog
 
+## [Unreleased]
+
+`terminal-weather` unreleased work focuses on the scriptable surface and defense-in-depth. One-shot output grows from a plain snapshot into a colored dashboard with a machine-readable twin, and the network/config paths pick up several hardening fixes.
+
+### Highlights
+
+- `--one-shot` output is now styled and much richer: colored temperatures, wind direction, sunrise/sunset, UV, air quality, derived weather alerts, a next-change insight line, a colored 24-hour temperature strip with rain-chance band, and per-day min/max range bars scaled to the week.
+- New `--format json` emits a stable versioned schema (location, current, 24 hourly entries, daily, air quality, alerts) for `jq`, status bars, and automation.
+- One-shot now auto-detects your location via GeoIP when the city is omitted, matching interactive behavior, and honors `--forecast-url`/`--air-quality-url` overrides.
+- New `--days <1-7>`, `--completions <shell>` (bash/zsh/fish/etc. via clap_complete), and `--config-path` flags.
+
+### UX and quality improvements
+
+- One-shot color respects `--color`, `NO_COLOR`, `TERM=dumb`, and TTY detection, so piped output stays clean.
+- Fetch errors now lead with an actionable hint ("Can't reach the weather service - check your connection") while preserving the technical detail; unknown-city errors suggest the next step.
+- When GeoIP auto-detection fails, the footer now says so instead of silently showing Stockholm.
+- `Home`/`End` jump the hourly cursor to now / the last hour, and the wide footer advertises the `F/C` unit toggle.
+
+### Security
+
+- Text sanitization now also strips Unicode bidi controls and zero-width characters from network-sourced names, closing a Trojan-Source-style spoofing vector.
+- The update-check URL override is validated by parsing the URL (scheme and exact loopback host) instead of prefix matching; the GeoIP endpoint override (`TERMINAL_WEATHER_GEOIP_URL`) uses the same rule.
+- Settings are written atomically (temp file + rename), so a crash can no longer truncate `settings.json`.
+- Forecast, geocoding, and GeoIP clients no longer follow HTTP redirects.
+
+### Maintenance
+
+- One-shot rendering moved to a dedicated `src/one_shot.rs` module; sparkline/block-ramp math and the capped HTTP body reader are now shared helpers instead of five copies.
+- Removed the unused `thiserror` dependency, dead theme-spec fields, and production `expect()` calls in the auto palette.
+
 ## [0.9.0] - 2026-03-07
 
 `terminal-weather` 0.9.0 is a release about atmosphere and clarity. It makes the app's palette more responsive to live weather, adds a few stronger manual theme choices, and gives the sky observatory a denser, more readable dashboard of its own.

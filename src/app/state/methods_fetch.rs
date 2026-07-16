@@ -91,7 +91,10 @@ impl AppState {
                     .await;
                 return;
             }
-            resolve_city_with_geocoder(tx2, "Stockholm".to_string(), country_code).await;
+            resolve_city_with_geocoder(tx2.clone(), "Stockholm".to_string(), country_code).await;
+            // Sent after the fallback resolution so the resulting
+            // switch_to_location does not clear the notice it triggers.
+            let _ = tx2.send(AppEvent::AutoLocateFailed).await;
         });
     }
 

@@ -166,6 +166,7 @@ impl AppState {
         let next_location = location.display_name();
         self.selected_location = Some(location.clone());
         self.pending_locations.clear();
+        self.auto_locate_failed = false;
         if previous_location.as_deref() != Some(next_location.as_str()) {
             self.begin_transition(crate::ui::animation::SceneTransitionState::city_switch(
                 self.motion_mode,

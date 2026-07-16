@@ -38,6 +38,7 @@ pub enum AppEvent {
     Input(Event),
     FetchStarted,
     GeocodeResolved(GeocodeResolution),
+    AutoLocateFailed,
     FetchSucceeded(ForecastBundle),
     FetchFailed(String),
     UpdateCheckFinished(UpdateStatus),
