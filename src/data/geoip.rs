@@ -18,8 +18,15 @@ struct IpApiResponse {
     timezone: Option<String>,
 }
 
+pub const GEOIP_URL_ENV: &str = "TERMINAL_WEATHER_GEOIP_URL";
+const DEFAULT_GEOIP_URL: &str = "https://ipapi.co/json/";
+
 pub async fn detect_location() -> Option<Location> {
-    detect_location_with_url("https://ipapi.co/json/").await
+    let url = std::env::var(GEOIP_URL_ENV)
+        .ok()
+        .filter(|url| crate::data::http::is_trusted_override_url(url))
+        .unwrap_or_else(|| DEFAULT_GEOIP_URL.to_string());
+    detect_location_with_url(&url).await
 }
 
 async fn detect_location_with_url(url: &str) -> Option<Location> {
@@ -31,19 +38,18 @@ async fn detect_location_with_url(url: &str) -> Option<Location> {
 fn build_client(url: &str) -> Result<Client, reqwest::Error> {
     let client_builder = Client::builder()
         .user_agent(concat!("terminal-weather/", env!("CARGO_PKG_VERSION")))
-        .timeout(std::time::Duration::from_secs(5));
+        .timeout(std::time::Duration::from_secs(5))
+        .redirect(reqwest::redirect::Policy::none());
     apply_loopback_proxy_policy(client_builder, &[url]).build()
 }
 
+const GEOIP_BODY_LIMIT_BYTES: usize = 1024 * 1024;
+
 async fn fetch_response(client: &Client, url: &str) -> Option<IpApiResponse> {
-    let mut response = client.get(url).send().await.ok()?;
-    let mut body_bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.ok()? {
-        if body_bytes.len() + chunk.len() > 1024 * 1024 {
-            return None;
-        }
-        body_bytes.extend_from_slice(&chunk);
-    }
+    let response = client.get(url).send().await.ok()?;
+    let body_bytes = crate::data::http::read_capped_body(response, GEOIP_BODY_LIMIT_BYTES, "geoip")
+        .await
+        .ok()?;
     serde_json::from_slice(&body_bytes).ok()
 }
 
@@ -62,7 +68,10 @@ fn response_to_location(response: IpApiResponse) -> Option<Location> {
 }
 
 fn valid_city(city: Option<String>) -> Option<String> {
-    city.filter(|value| !value.is_empty() && value.len() <= MAX_CITY_LEN)
+    city.filter(|value| {
+        let chars = value.chars().count();
+        chars > 0 && chars <= MAX_CITY_LEN
+    })
 }
 
 fn valid_coordinates(latitude: f64, longitude: f64) -> Option<(f64, f64)> {

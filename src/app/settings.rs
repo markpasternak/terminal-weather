@@ -281,6 +281,10 @@ pub fn save_runtime_settings(path: &Path, settings: &RuntimeSettings) -> anyhow:
     let payload =
         serde_json::to_string_pretty(&settings).context("serializing settings payload failed")?;
 
+    // Write to a sibling temp file, then rename over the target so a crash
+    // mid-write can never leave a truncated settings.json behind.
+    let temp_path = temp_settings_path(path);
+
     #[cfg(unix)]
     {
         use std::io::Write;
@@ -291,16 +295,31 @@ pub fn save_runtime_settings(path: &Path, settings: &RuntimeSettings) -> anyhow:
             .create(true)
             .truncate(true)
             .mode(0o600)
-            .open(path)
+            .open(&temp_path)
             .context("opening settings file with strict permissions failed")?
             .write_all(payload.as_bytes())
-            .context("writing settings file failed")
+            .context("writing settings file failed")?;
     }
 
     #[cfg(not(unix))]
     {
-        fs::write(path, payload).context("writing settings file failed")
+        fs::write(&temp_path, payload).context("writing settings file failed")?;
     }
+
+    fs::rename(&temp_path, path)
+        .inspect_err(|_| {
+            let _ = fs::remove_file(&temp_path);
+        })
+        .context("replacing settings file failed")
+}
+
+fn temp_settings_path(path: &Path) -> PathBuf {
+    let mut file_name = path.file_name().map_or_else(
+        || std::ffi::OsString::from("settings.json"),
+        std::ffi::OsStr::to_os_string,
+    );
+    file_name.push(".tmp");
+    path.with_file_name(file_name)
 }
 
 pub fn clear_runtime_settings(path: &Path) -> anyhow::Result<()> {
@@ -311,7 +330,8 @@ pub fn clear_runtime_settings(path: &Path) -> anyhow::Result<()> {
     }
 }
 
-fn settings_path() -> Option<PathBuf> {
+#[must_use]
+pub fn settings_path() -> Option<PathBuf> {
     #[cfg(test)]
     if let Some(path) = test_settings_path_override() {
         return Some(path);

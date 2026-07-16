@@ -149,9 +149,31 @@ fn save_runtime_settings_fails_when_path_is_directory() {
     assert!(
         err_msg.contains("opening settings file with strict permissions failed")
             || err_msg.contains("writing settings file failed")
+            || err_msg.contains("replacing settings file failed")
             || err_msg.contains("Is a directory")
             || err_msg.contains("Access is denied")
     );
+}
+
+#[test]
+fn save_runtime_settings_replaces_file_atomically_and_cleans_temp() {
+    let temp_dir = tempfile::tempdir().expect("create temp dir");
+    let path = temp_dir.path().join("settings.json");
+
+    save_runtime_settings(&path, &RuntimeSettings::default()).expect("save succeeds");
+    assert!(path.exists());
+    let leftovers: Vec<_> = std::fs::read_dir(temp_dir.path())
+        .expect("read dir")
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path() != path)
+        .collect();
+    assert!(
+        leftovers.is_empty(),
+        "no temp files should remain: {leftovers:?}"
+    );
+
+    // Overwriting an existing file also succeeds (rename replaces).
+    save_runtime_settings(&path, &RuntimeSettings::default()).expect("second save succeeds");
 }
 
 #[test]

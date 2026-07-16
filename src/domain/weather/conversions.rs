@@ -121,5 +121,17 @@ pub fn evaluate_freshness(
 
 #[must_use]
 pub fn sanitize_text(text: &str) -> String {
-    text.chars().filter(|c| !c.is_control()).collect()
+    text.chars()
+        .filter(|c| !c.is_control() && !is_spoofing_format_char(*c))
+        .collect()
+}
+
+/// Unicode format characters that survive `is_control` but enable
+/// Trojan-Source-style visual spoofing in a terminal: bidirectional
+/// embedding/override/isolate marks, zero-width characters, and BOM.
+const fn is_spoofing_format_char(c: char) -> bool {
+    matches!(
+        c,
+        '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}'
+    )
 }

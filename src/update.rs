@@ -42,12 +42,7 @@ pub fn should_check(now_unix: i64, last_check_unix: Option<i64>) -> bool {
 pub fn formula_url() -> String {
     std::env::var("TERMINAL_WEATHER_UPDATE_FORMULA_URL")
         .ok()
-        .filter(|url| {
-            let lower = url.trim().to_ascii_lowercase();
-            lower.starts_with("https://")
-                || lower.starts_with("http://127.0.0.1")
-                || lower.starts_with("http://localhost")
-        })
+        .filter(|url| crate::data::http::is_trusted_override_url(url))
         .unwrap_or_else(|| HOMEBREW_FORMULA_URL.to_string())
 }
 
@@ -74,7 +69,7 @@ pub(crate) async fn check_latest_version_from_url(url: &str) -> anyhow::Result<O
     let client = apply_loopback_proxy_policy(client_builder, &[url])
         .build()
         .context("failed to build update client")?;
-    let mut response = client
+    let response = client
         .get(url)
         .send()
         .await
@@ -82,17 +77,9 @@ pub(crate) async fn check_latest_version_from_url(url: &str) -> anyhow::Result<O
         .error_for_status()
         .context("update formula request returned non-success status")?;
 
-    let mut body_bytes = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .context("reading update formula chunk failed")?
-    {
-        if body_bytes.len() + chunk.len() > MAX_UPDATE_RESPONSE_SIZE {
-            anyhow::bail!("update check response too large");
-        }
-        body_bytes.extend_from_slice(&chunk);
-    }
+    let body_bytes =
+        crate::data::http::read_capped_body(response, MAX_UPDATE_RESPONSE_SIZE, "update check")
+            .await?;
     let body =
         String::from_utf8(body_bytes).context("update check response was not valid UTF-8")?;
 

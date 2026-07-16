@@ -33,3 +33,18 @@ fn wind_speed_conversion_rounding_covers_negative_and_fractional_values() {
     assert_eq!(round_wind_speed(-3.6), -1);
     assert_eq!(round_wind_speed(-5.4), -2);
 }
+
+#[test]
+fn sanitize_text_strips_control_characters() {
+    assert_eq!(sanitize_text("Stock\x1b[31mholm"), "Stock[31mholm");
+    assert_eq!(sanitize_text("Oslo\r\n"), "Oslo");
+    assert_eq!(sanitize_text("plain"), "plain");
+}
+
+#[test]
+fn sanitize_text_strips_bidi_and_zero_width_characters() {
+    assert_eq!(sanitize_text("Oslo\u{202E}evil"), "Osloevil");
+    assert_eq!(sanitize_text("Ber\u{200B}lin\u{FEFF}"), "Berlin");
+    assert_eq!(sanitize_text("Kyiv\u{2066}\u{2069}"), "Kyiv");
+    assert_eq!(sanitize_text("Zürich–Åre"), "Zürich–Åre");
+}
