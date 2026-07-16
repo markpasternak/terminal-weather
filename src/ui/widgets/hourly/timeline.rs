@@ -219,46 +219,36 @@ fn sample_column(sample_idx: usize, width: usize, sample_len: usize) -> usize {
 }
 
 fn sparkline_optional(values: &[Option<f32>], width: usize) -> String {
-    const BLOCKS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+    use crate::ui::blocks::{BLOCK_RAMP, normalized, ramp_char, value_bounds};
+
     if values.is_empty() || width == 0 {
         return String::new();
     }
 
-    let concrete = values.iter().flatten().copied().collect::<Vec<_>>();
-    if concrete.is_empty() {
+    let Some((min, max)) = value_bounds(values.iter().flatten().copied()) else {
         return "·".repeat(width);
-    }
-    let min = concrete.iter().copied().fold(f32::INFINITY, f32::min);
-    let max = concrete.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-    let span = (max - min).max(0.001);
+    };
 
     (0..width)
         .map(|col| {
             let idx = sample_index(col, width, values.len());
-            let value = values[idx];
-            match value {
-                Some(v) => {
-                    let level = (((v - min) / span) * (BLOCKS.len() as f32 - 1.0)).round() as usize;
-                    BLOCKS[level.min(BLOCKS.len() - 1)]
-                }
-                None => '·',
-            }
+            values[idx].map_or('·', |v| ramp_char(normalized(v, min, max), &BLOCK_RAMP))
         })
         .collect()
 }
 
 fn barline_capped(values: &[f32], width: usize, cap_mm_per_hour: f32) -> String {
-    const BLOCKS: [char; 8] = ['·', '▁', '▂', '▃', '▄', '▅', '▆', '█'];
+    use crate::ui::blocks::{DOTTED_BLOCK_RAMP, SPAN_EPSILON, ramp_char};
+
     if values.is_empty() || width == 0 {
         return String::new();
     }
-    let max = cap_mm_per_hour.max(0.001);
+    let max = cap_mm_per_hour.max(SPAN_EPSILON);
     (0..width)
         .map(|col| {
             let idx = sample_index(col, width, values.len());
             let value = values[idx].max(0.0).min(max);
-            let level = ((value / max) * (BLOCKS.len() as f32 - 1.0)).round() as usize;
-            BLOCKS[level.min(BLOCKS.len() - 1)]
+            ramp_char(value / max, &DOTTED_BLOCK_RAMP)
         })
         .collect()
 }
