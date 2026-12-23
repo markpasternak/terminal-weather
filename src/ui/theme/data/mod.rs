@@ -4,9 +4,6 @@ use super::{Basic16Palette, Rgb, ThemeSeed};
 
 mod specs;
 
-#[cfg(test)]
-pub(super) const ALL_NON_AUTO_THEMES: &[ThemeArg] = specs::ALL_NON_AUTO_THEMES;
-
 pub(super) fn theme_specs() -> impl Iterator<Item = &'static ThemeSpec> {
     specs::theme_specs()
 }

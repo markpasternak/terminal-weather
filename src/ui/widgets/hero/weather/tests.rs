@@ -3,9 +3,7 @@ use super::super::test_support::{
     assert_fetch_context_truncates_long_multiline_errors, assert_last_updated_placeholder,
     sample_bundle, test_cli,
 };
-use super::{
-    compass, fetch_context_line, format_visibility, freshness_flag, last_updated_label, wind_arrow,
-};
+use super::{fetch_context_line, freshness_flag, last_updated_label};
 use crate::{
     app::state::AppState,
     cli::ThemeArg,
@@ -40,27 +38,6 @@ fn last_updated_label_includes_timezone() {
     let weather = sample_bundle();
     let label = last_updated_label(&state, &weather);
     assert!(label.contains("TZ Europe/Stockholm"));
-}
-
-#[test]
-fn compass_rounds_directions() {
-    assert_eq!(compass(0.0), "N");
-    assert_eq!(compass(44.0), "NE");
-    assert_eq!(compass(225.0), "SW");
-}
-
-#[test]
-fn wind_arrow_points_downwind() {
-    assert_eq!(wind_arrow(270.0), '→');
-    assert_eq!(wind_arrow(0.0), '↓');
-    assert_eq!(wind_arrow(-45.0), '↘');
-}
-
-#[test]
-fn format_visibility_formats_km() {
-    assert_eq!(format_visibility(12_345.0), "12.3km");
-    assert_eq!(format_visibility(20_100.0), "20km");
-    assert_eq!(format_visibility(-1.0), "--");
 }
 
 #[test]

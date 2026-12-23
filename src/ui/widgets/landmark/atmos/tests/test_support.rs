@@ -1,4 +1,4 @@
-use super::super::AmbientSkyLifeContext;
+use super::super::{AmbientSkyLifeContext, WeatherEffectsContext};
 use crate::domain::weather::WeatherCategory;
 use crate::ui::animation::{MotionMode, SeededMotion, UiMotionContext};
 
@@ -26,6 +26,24 @@ pub(super) fn base_ctx() -> AmbientSkyLifeContext {
         width: 40,
         seed: SeededMotion::new(17),
         elapsed_seconds: 1.4,
+    }
+}
+
+/// Weather effects at the first moment, on an empty canvas.
+pub(super) fn still_air() -> WeatherEffectsContext {
+    WeatherEffectsContext {
+        category: WeatherCategory::Rain,
+        is_day: true,
+        weather_code: 61,
+        temp_c: 5.0,
+        precip_mm: 0.0,
+        phase: 0,
+        elapsed_seconds: 0.0,
+        horizon_y: 12,
+        width: 40,
+        height: 16,
+        motion_mode: MotionMode::Cinematic,
+        seed: SeededMotion::new(17),
     }
 }
 

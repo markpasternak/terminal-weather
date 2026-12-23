@@ -72,21 +72,7 @@ fn dt(hour: u32) -> NaiveDateTime {
 fn hour(hour: u32, precip_mm: Option<f32>) -> HourlyForecast {
     HourlyForecast {
         time: dt(hour),
-        temperature_2m_c: None,
-        weather_code: None,
-        is_day: None,
-        relative_humidity_2m: None,
-        precipitation_probability: None,
         precipitation_mm: precip_mm,
-        rain_mm: None,
-        snowfall_cm: None,
-        wind_speed_10m: None,
-        wind_gusts_10m: None,
-        pressure_msl_hpa: None,
-        visibility_m: None,
-        cloud_cover: None,
-        cloud_cover_low: None,
-        cloud_cover_mid: None,
-        cloud_cover_high: None,
+        ..HourlyForecast::default()
     }
 }

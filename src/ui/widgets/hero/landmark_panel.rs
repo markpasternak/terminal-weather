@@ -11,9 +11,10 @@ use ratatui::{
 use crate::{
     app::state::AppState,
     cli::HeroVisualArg,
-    domain::weather::derive_nowcast_insight,
+    domain::weather::{ForecastBundle, derive_nowcast_insight},
     ui::widgets::landmark::{
-        LandmarkTint, scene_for_gauge_cluster, scene_for_sky_observatory, scene_for_weather,
+        LandmarkScene, LandmarkTint, scene_for_gauge_cluster, scene_for_sky_observatory,
+        scene_for_weather,
     },
     ui::{motion_context, theme::Theme},
 };
@@ -22,7 +23,7 @@ pub fn render_landmark(
     frame: &mut Frame,
     area: Rect,
     state: &AppState,
-    is_day: bool,
+    bundle: &ForecastBundle,
     theme: Theme,
 ) {
     if area.width < 10 || area.height < 4 {
@@ -30,11 +31,8 @@ pub fn render_landmark(
     }
 
     let motion = motion_context(state, "landmark");
-    let mut scene = select_scene(state, area, is_day, motion);
-    if scene.context_line.is_none()
-        && area.height >= 8
-        && let Some(bundle) = &state.weather
-    {
+    let mut scene = select_scene(state, bundle, area, motion);
+    if scene.context_line.is_none() && area.height >= 8 {
         scene.context_line =
             Some(derive_nowcast_insight(bundle, state.units, &state.refresh_meta).action_text);
     }
@@ -144,46 +142,18 @@ fn render_context_bar(
 
 fn select_scene(
     state: &AppState,
+    bundle: &ForecastBundle,
     area: Rect,
-    is_day: bool,
     motion: crate::ui::animation::UiMotionContext,
-) -> crate::ui::widgets::landmark::LandmarkScene {
-    let scene_area = (area.width.saturating_sub(2), area.height.saturating_sub(2));
+) -> LandmarkScene {
+    let (width, height) = (area.width.saturating_sub(2), area.height.saturating_sub(2));
     match state.settings.hero_visual {
-        HeroVisualArg::AtmosCanvas => {
-            scene_or_loading(state, area, is_day, "Atmos Canvas", |bundle| {
-                scene_for_weather(bundle, state.units, motion, scene_area.0, scene_area.1)
-            })
-        }
+        HeroVisualArg::AtmosCanvas => scene_for_weather(bundle, state.units, motion, width, height),
         HeroVisualArg::GaugeCluster => {
-            scene_or_loading(state, area, is_day, "Gauge Cluster", |bundle| {
-                scene_for_gauge_cluster(bundle, state.units, scene_area.0, scene_area.1, motion)
-            })
+            scene_for_gauge_cluster(bundle, state.units, width, height, motion)
         }
-        HeroVisualArg::SkyObservatory => {
-            scene_or_loading(state, area, is_day, "Sky Observatory", |bundle| {
-                scene_for_sky_observatory(bundle, motion, scene_area.0, scene_area.1)
-            })
-        }
+        HeroVisualArg::SkyObservatory => scene_for_sky_observatory(bundle, motion, width, height),
     }
-}
-
-fn scene_or_loading<F>(
-    state: &AppState,
-    area: Rect,
-    is_day: bool,
-    name: &str,
-    render_scene: F,
-) -> crate::ui::widgets::landmark::LandmarkScene
-where
-    F: FnOnce(
-        &crate::domain::weather::ForecastBundle,
-    ) -> crate::ui::widgets::landmark::LandmarkScene,
-{
-    state.weather.as_ref().map_or_else(
-        || loading_scene(name, area.width, area.height, is_day),
-        render_scene,
-    )
 }
 
 fn tint_color(tint: LandmarkTint, theme: Theme) -> Color {
@@ -300,29 +270,6 @@ fn scene_char_color_sky(ch: char, theme: Theme, base_tint: Color) -> Color {
     }
 }
 
-fn loading_scene(
-    name: &str,
-    width: u16,
-    height: u16,
-    _is_day: bool,
-) -> crate::ui::widgets::landmark::LandmarkScene {
-    let mut lines = Vec::new();
-    let h = height as usize;
-    let w = width as usize;
-    for _ in 0..h {
-        lines.push("-".repeat(w));
-    }
-    if h >= 2 {
-        lines[h / 2] = format!("{:^width$}", format!("Loading {name}..."), width = w);
-    }
-    crate::ui::widgets::landmark::LandmarkScene {
-        label: format!("Loading {name}"),
-        lines,
-        tint: crate::ui::widgets::landmark::LandmarkTint::Neutral,
-        context_line: None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -337,20 +284,6 @@ mod tests {
             ColorCapability::TrueColor,
             crate::cli::ThemeArg::Auto,
         )
-    }
-
-    #[test]
-    fn loading_scene_height_below_2_no_center_message() {
-        let scene = loading_scene("Test", 20, 1, true);
-        assert_eq!(scene.lines.len(), 1);
-        assert!(!scene.lines[0].contains("Loading"));
-    }
-
-    #[test]
-    fn loading_scene_height_2_or_more_has_center_message() {
-        let scene = loading_scene("Test", 20, 4, true);
-        assert_eq!(scene.lines.len(), 4);
-        assert!(scene.lines[2].contains("Loading"));
     }
 
     #[test]

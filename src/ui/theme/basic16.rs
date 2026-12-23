@@ -1,26 +1,35 @@
+//! Themes for terminals with 16 colours. Their colours are too few and too loud
+//! for tinted panels, so everything is drawn on black, or on white in a light
+//! theme, and themes differ in their accent and frames.
+
 use ratatui::style::Color;
 
-use crate::{cli::ThemeArg, domain::weather::WeatherCategory};
+use crate::cli::ThemeArg;
 
 use super::data::ThemeAppearance;
-use super::extended::quantize_rgb;
-use super::resolve::{auto_theme_seed, theme_spec};
-use super::{ColorCapability, Theme};
+use super::resolve::theme_spec;
+use super::{Basic16Palette, Theme};
 
-pub(super) fn theme_for_basic16(
-    mode: ThemeArg,
-    category: WeatherCategory,
-    is_day: bool,
-    capability: ColorCapability,
-) -> Theme {
-    if mode == ThemeArg::Auto {
-        return auto_basic16_theme(category, is_day, capability);
+/// The automatic theme brightens its accent at night, others stay the same.
+pub(super) fn theme_for_basic16(mode: ThemeArg, is_day: bool) -> Theme {
+    if mode != ThemeArg::Auto {
+        let spec = theme_spec(mode);
+        return basic16_theme(spec.appearance, spec.basic16);
     }
-    explicit_basic16_theme(mode, capability)
+    let accent = if is_day {
+        Color::Cyan
+    } else {
+        Color::LightBlue
+    };
+    basic16_theme(
+        ThemeAppearance::Dark,
+        (accent, Color::LightCyan, Color::Yellow),
+    )
 }
 
 #[derive(Debug, Clone, Copy)]
 struct Basic16Semantics {
+    ground: Color,
     text: Color,
     muted: Color,
     particle: Color,
@@ -37,15 +46,8 @@ struct Basic16Semantics {
     landmark_cool: Color,
 }
 
-pub(super) fn auto_basic16_gradient(
-    category: WeatherCategory,
-    is_day: bool,
-) -> ((u8, u8, u8), (u8, u8, u8)) {
-    let (top, bottom, _) = auto_theme_seed(category, is_day);
-    (top, bottom)
-}
-
 const BASIC16_DARK_SEMANTICS: Basic16Semantics = Basic16Semantics {
+    ground: Color::Black,
     text: Color::White,
     muted: Color::Gray,
     particle: Color::DarkGray,
@@ -63,6 +65,7 @@ const BASIC16_DARK_SEMANTICS: Basic16Semantics = Basic16Semantics {
 };
 
 const BASIC16_LIGHT_SEMANTICS: Basic16Semantics = Basic16Semantics {
+    ground: Color::White,
     text: Color::Black,
     muted: Color::DarkGray,
     particle: Color::Gray,
@@ -87,57 +90,17 @@ fn basic16_semantics(appearance: ThemeAppearance) -> Basic16Semantics {
     }
 }
 
-fn auto_basic16_theme(
-    category: WeatherCategory,
-    is_day: bool,
-    capability: ColorCapability,
+fn basic16_theme(
+    appearance: ThemeAppearance,
+    (accent, border, popup_border): Basic16Palette,
 ) -> Theme {
-    let (top, bottom) = auto_basic16_gradient(category, is_day);
+    let semantics = basic16_semantics(appearance);
     Theme {
-        top: quantize_rgb(top, capability),
-        bottom: quantize_rgb(bottom, capability),
-        surface: Color::Black,
-        surface_alt: Color::DarkGray,
-        popup_surface: Color::Blue,
-        accent: if is_day {
-            Color::Cyan
-        } else {
-            Color::LightBlue
-        },
-        text: Color::White,
-        muted_text: Color::Gray,
-        popup_text: Color::White,
-        popup_muted_text: Color::Gray,
-        particle: Color::Gray,
-        border: Color::LightCyan,
-        popup_border: Color::Yellow,
-        info: Color::LightCyan,
-        success: Color::LightGreen,
-        warning: Color::Yellow,
-        danger: Color::LightRed,
-        temp_freezing: Color::LightBlue,
-        temp_cold: Color::Cyan,
-        temp_mild: Color::Green,
-        temp_warm: Color::Yellow,
-        temp_hot: Color::LightRed,
-        range_track: Color::Gray,
-        landmark_warm: Color::Yellow,
-        landmark_cool: Color::LightBlue,
-        landmark_neutral: Color::Gray,
-    }
-}
-
-fn explicit_basic16_theme(mode: ThemeArg, capability: ColorCapability) -> Theme {
-    let spec = theme_spec(mode);
-    let semantics = basic16_semantics(spec.appearance);
-    let (surface, surface_alt, popup_surface, accent, border, popup_border) = spec.basic16;
-
-    Theme {
-        top: quantize_rgb(spec.top, capability),
-        bottom: quantize_rgb(spec.bottom, capability),
-        surface,
-        surface_alt,
-        popup_surface,
+        top: semantics.ground,
+        bottom: semantics.ground,
+        surface: semantics.ground,
+        surface_alt: semantics.ground,
+        popup_surface: semantics.ground,
         accent,
         text: semantics.text,
         muted_text: semantics.muted,

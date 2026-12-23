@@ -19,22 +19,8 @@ fn fresh_meta() -> RefreshMetadata {
 fn hourly_precip_fixture(time: chrono::NaiveDateTime, precip_mm: f32) -> HourlyForecast {
     HourlyForecast {
         time,
-        temperature_2m_c: None,
-        weather_code: None,
-        is_day: None,
-        relative_humidity_2m: None,
-        precipitation_probability: None,
         precipitation_mm: Some(precip_mm),
-        rain_mm: None,
-        snowfall_cm: None,
-        wind_speed_10m: None,
-        wind_gusts_10m: None,
-        pressure_msl_hpa: None,
-        visibility_m: None,
-        cloud_cover: None,
-        cloud_cover_low: None,
-        cloud_cover_mid: None,
-        cloud_cover_high: None,
+        ..HourlyForecast::default()
     }
 }
 

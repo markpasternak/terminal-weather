@@ -1,8 +1,8 @@
 use super::super::{
-    paint_ambient_sky_life, paint_fog_banks, paint_hail, paint_heat_shimmer, paint_ice_glaze,
-    paint_lightning_bolts, paint_rain, paint_snowfall,
+    WeatherEffectsContext, paint_ambient_sky_life, paint_fog_banks, paint_hail, paint_heat_shimmer,
+    paint_ice_glaze, paint_lightning_bolts, paint_rain, paint_snowfall,
 };
-use super::test_support::{ambient_marks, base_ctx, blank_canvas, seed};
+use super::test_support::{ambient_marks, base_ctx, blank_canvas, seed, still_air};
 use crate::domain::weather::WeatherCategory;
 use crate::ui::animation::MotionMode;
 
@@ -72,13 +72,13 @@ fn paint_rain_zero_width_no_panic() {
     let mut canvas = blank_canvas(0, 10);
     paint_rain(
         &mut canvas,
-        2.0,
-        0,
-        0.0,
-        seed("rain-zero-width"),
-        MotionMode::Cinematic,
-        8,
-        0,
+        WeatherEffectsContext {
+            seed: seed("rain-zero-width"),
+            horizon_y: 8,
+            width: 0,
+            precip_mm: 2.0,
+            ..still_air()
+        },
     );
 }
 
@@ -87,13 +87,13 @@ fn paint_rain_zero_horizon_no_panic() {
     let mut canvas = blank_canvas(20, 5);
     paint_rain(
         &mut canvas,
-        2.0,
-        0,
-        0.0,
-        seed("rain-zero-horizon"),
-        MotionMode::Cinematic,
-        2,
-        20,
+        WeatherEffectsContext {
+            seed: seed("rain-zero-horizon"),
+            horizon_y: 2,
+            width: 20,
+            precip_mm: 2.0,
+            ..still_air()
+        },
     );
 }
 
@@ -102,13 +102,14 @@ fn paint_rain_light_writes_rain_chars() {
     let mut canvas = blank_canvas(40, 16);
     paint_rain(
         &mut canvas,
-        0.5,
-        0,
-        0.4,
-        seed("rain-light"),
-        MotionMode::Cinematic,
-        12,
-        40,
+        WeatherEffectsContext {
+            seed: seed("rain-light"),
+            horizon_y: 12,
+            width: 40,
+            precip_mm: 0.5,
+            elapsed_seconds: 0.4,
+            ..still_air()
+        },
     );
     let rain = canvas
         .iter()
@@ -124,23 +125,28 @@ fn paint_rain_heavy_denser_than_light() {
     let mut heavy = blank_canvas(40, 16);
     paint_rain(
         &mut light,
-        0.5,
-        5,
-        0.6,
-        seed("rain-light-2"),
-        MotionMode::Standard,
-        12,
-        40,
+        WeatherEffectsContext {
+            seed: seed("rain-light-2"),
+            horizon_y: 12,
+            width: 40,
+            precip_mm: 0.5,
+            phase: 5,
+            elapsed_seconds: 0.6,
+            motion_mode: MotionMode::Standard,
+            ..still_air()
+        },
     );
     paint_rain(
         &mut heavy,
-        6.0,
-        5,
-        0.6,
-        seed("rain-heavy-2"),
-        MotionMode::Cinematic,
-        12,
-        40,
+        WeatherEffectsContext {
+            seed: seed("rain-heavy-2"),
+            horizon_y: 12,
+            width: 40,
+            precip_mm: 6.0,
+            phase: 5,
+            elapsed_seconds: 0.6,
+            ..still_air()
+        },
     );
     let light_count = light
         .iter()
@@ -163,12 +169,12 @@ fn paint_snowfall_zero_width_no_panic() {
     let mut canvas = blank_canvas(0, 10);
     paint_snowfall(
         &mut canvas,
-        0,
-        0.0,
-        seed("snow-zero"),
-        MotionMode::Cinematic,
-        8,
-        0,
+        WeatherEffectsContext {
+            seed: seed("snow-zero"),
+            horizon_y: 8,
+            width: 0,
+            ..still_air()
+        },
     );
 }
 
@@ -177,12 +183,14 @@ fn paint_snowfall_writes_flake_chars() {
     let mut canvas = blank_canvas(40, 16);
     paint_snowfall(
         &mut canvas,
-        10,
-        0.8,
-        seed("snow"),
-        MotionMode::Cinematic,
-        12,
-        40,
+        WeatherEffectsContext {
+            seed: seed("snow"),
+            horizon_y: 12,
+            width: 40,
+            phase: 10,
+            elapsed_seconds: 0.8,
+            ..still_air()
+        },
     );
     let flakes = canvas
         .iter()
@@ -197,12 +205,12 @@ fn paint_hail_zero_width_no_panic() {
     let mut canvas = blank_canvas(0, 10);
     paint_hail(
         &mut canvas,
-        0,
-        0.0,
-        seed("hail-zero"),
-        MotionMode::Cinematic,
-        8,
-        0,
+        WeatherEffectsContext {
+            seed: seed("hail-zero"),
+            horizon_y: 8,
+            width: 0,
+            ..still_air()
+        },
     );
 }
 
@@ -211,12 +219,13 @@ fn paint_hail_writes_hailstone_chars() {
     let mut canvas = blank_canvas(40, 16);
     paint_hail(
         &mut canvas,
-        0,
-        0.4,
-        seed("hail"),
-        MotionMode::Cinematic,
-        12,
-        40,
+        WeatherEffectsContext {
+            seed: seed("hail"),
+            horizon_y: 12,
+            width: 40,
+            elapsed_seconds: 0.4,
+            ..still_air()
+        },
     );
     let stones = canvas.iter().flatten().filter(|c| **c == '●').count();
     assert!(stones > 0, "expected hail chars");

@@ -134,22 +134,7 @@ fn daypart_aggregation_handles_all_none_fields() {
     let base = chrono::NaiveDateTime::parse_from_str("2026-02-12T06:00", "%Y-%m-%dT%H:%M").unwrap();
     let hourly = vec![HourlyForecast {
         time: base,
-        temperature_2m_c: None,
-        weather_code: None,
-        is_day: None,
-        relative_humidity_2m: None,
-        precipitation_probability: None,
-        precipitation_mm: None,
-        rain_mm: None,
-        snowfall_cm: None,
-        wind_speed_10m: None,
-        wind_gusts_10m: None,
-        pressure_msl_hpa: None,
-        visibility_m: None,
-        cloud_cover: None,
-        cloud_cover_low: None,
-        cloud_cover_mid: None,
-        cloud_cover_high: None,
+        ..HourlyForecast::default()
     }];
     let summaries = summarize_dayparts(&hourly, 0, 1);
     let morning = summaries.iter().find(|s| s.daypart == Daypart::Morning);

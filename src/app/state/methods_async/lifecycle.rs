@@ -15,7 +15,6 @@ impl AppState {
             AppEvent::FetchStarted => self.handle_fetch_started(),
             AppEvent::GeocodeResolved(resolution) => self.handle_geocode_resolved(tx, resolution),
             AppEvent::AutoLocateFailed => self.auto_locate_failed = true,
-            AppEvent::FetchSucceeded(bundle) if self.is_superseded(&bundle) => {}
             AppEvent::FetchSucceeded(bundle) => self.handle_fetch_succeeded(bundle),
             AppEvent::FetchFailed(err) => self.handle_fetch_failed(tx, &err),
             AppEvent::Bootstrap
@@ -169,6 +168,9 @@ impl AppState {
     }
 
     pub(crate) fn handle_fetch_succeeded(&mut self, bundle: ForecastBundle) {
+        if self.is_superseded(&bundle) {
+            return;
+        }
         let previous_signature = self
             .last_render_signature
             .clone()

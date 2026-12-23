@@ -79,7 +79,7 @@ fn draw_characters(frame: &mut Frame, area: Rect, bundle: &ForecastBundle, state
         height: area.height.saturating_sub(1),
         ..area
     };
-    render_landmark(frame, scene, state, bundle.current.is_day, theme);
+    render_landmark(frame, scene, state, bundle, theme);
     let line = format!(" {}   Esc back", status_line(bundle, state));
     let last = Rect::new(area.x, area.bottom() - 1, area.width, 1);
     frame.render_widget(ratatui::text::Line::raw(line), last);
@@ -364,6 +364,24 @@ mod tests {
         assert!(small.contains("Stockholm · 7° Overcast"), "{small}");
         let plain = draw(WIDE, &state(), None);
         assert!(plain.contains("Stockholm · 7° Overcast"), "{plain}");
+    }
+
+    #[tokio::test]
+    async fn plain_scenes_follow_the_trip_too() {
+        let mut state = state();
+        let bundle = state.weather.as_mut().expect("weather");
+        let hour = bundle.hourly[0].clone();
+        bundle.hourly = (0..24)
+            .map(|index| {
+                let mut later = hour.clone();
+                later.time += Duration::hours(index);
+                later.weather_code = Some(if index < 6 { 3 } else { 71 });
+                later
+            })
+            .collect();
+        assert!(!draw(WIDE, &state, None).contains("Snow"));
+        press(&mut state, KeyCode::End).await;
+        assert!(draw(WIDE, &state, None).contains("Snow"));
     }
 
     #[test]

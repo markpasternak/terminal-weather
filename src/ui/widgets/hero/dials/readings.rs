@@ -7,7 +7,7 @@ use crate::domain::weather::{
 };
 use crate::ui::pixel::Rgb;
 use crate::ui::theme::{Theme, temp_color};
-use crate::ui::widgets::hero::weather::{compass, format_visibility, pressure_trend_marker};
+use crate::ui::widgets::hero::metrics::{compass, format_visibility, pressure_trend_marker};
 
 const HUMID: [Rgb; 2] = [Rgb::hex(0x0074_c7ec), Rgb::hex(0x002f_6fe0)];
 const PRESSURE: [Rgb; 3] = [

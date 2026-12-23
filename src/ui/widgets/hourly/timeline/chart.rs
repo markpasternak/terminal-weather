@@ -33,8 +33,8 @@ pub(super) fn expanded_timeline_lines(
     let mut lines = Vec::with_capacity(height as usize);
 
     lines.extend(temperature_plot_lines(
-        temp_canvas,
-        temp_height,
+        &temp_canvas,
+        series,
         &labels,
         layout,
         theme,
@@ -50,31 +50,30 @@ pub(super) fn expanded_timeline_lines(
 }
 
 fn temperature_plot_lines(
-    temp_canvas: Vec<String>,
-    temp_height: usize,
+    temp_canvas: &[String],
+    series: &TimelineSeries,
     labels: &ChartScaleLabels,
     layout: TimelinePlotLayout,
     theme: Theme,
 ) -> Vec<TimelineLine> {
     temp_canvas
-        .into_iter()
+        .iter()
         .enumerate()
         .map(|(row_idx, plot_row)| {
             let label = if row_idx == 0 { "Temp" } else { "" };
             let scale = if row_idx == 0 {
                 labels.temp_max.as_str()
-            } else if row_idx + 1 == temp_height {
+            } else if row_idx + 1 == temp_canvas.len() {
                 labels.temp_min.as_str()
             } else {
                 ""
             };
             timeline_plot_row(
                 label,
-                plot_row,
+                in_heat(plot_row, series),
                 scale,
                 layout,
                 theme.muted_text,
-                theme.accent,
                 theme.text,
             )
         })
@@ -91,20 +90,18 @@ fn chart_footer_lines(
     [
         timeline_plot_row(
             "Rain",
-            precip_band,
+            vec![Span::styled(precip_band, theme.info)],
             precip_peak,
             layout,
             theme.muted_text,
             theme.info,
-            theme.info,
         ),
         timeline_plot_row(
             "Time",
-            time_axis,
+            vec![Span::styled(time_axis, theme.text)],
             "",
             layout,
             theme.muted_text,
-            theme.text,
             theme.text,
         ),
     ]
@@ -157,25 +154,18 @@ fn timeline_plot_layout(width: usize, labels: &ChartScaleLabels) -> TimelinePlot
 
 fn timeline_plot_row(
     label: &str,
-    plot: String,
+    plot: Vec<Span<'static>>,
     scale: &str,
     layout: TimelinePlotLayout,
     label_color: Color,
-    plot_color: Color,
     scale_color: Color,
 ) -> TimelineLine {
-    Line::from(vec![
-        Span::styled(
-            format!("{label:<width$}", width = layout.left),
-            Style::default().fg(label_color),
-        ),
-        Span::styled(plot, Style::default().fg(plot_color)),
-        Span::raw(" "),
-        Span::styled(
-            format!("{scale:>width$}", width = layout.right),
-            Style::default().fg(scale_color),
-        ),
-    ])
+    let label = format!("{label:<width$}", width = layout.left);
+    let scale = format!(" {scale:>width$}", width = layout.right);
+    let mut spans = vec![Span::styled(label, label_color)];
+    spans.extend(plot);
+    spans.push(Span::styled(scale, scale_color));
+    Line::from(spans)
 }
 
 fn temperature_canvas(series: &TimelineSeries, width: usize, height: usize) -> Vec<String> {

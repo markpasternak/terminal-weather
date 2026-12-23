@@ -20,7 +20,7 @@ pub(super) fn render_temp_precip_timeline(
         return TimelineStats::default();
     }
 
-    let series = timeline_series(slice, units);
+    let series = timeline_series(slice, units, theme);
     let lines = timeline_lines(&series, area.width as usize, area.height, theme);
     frame.render_widget(Paragraph::new(lines), area);
     timeline_stats(slice)
@@ -65,6 +65,8 @@ fn format_chart_percent(value: Option<f32>) -> String {
 
 struct TimelineSeries {
     temps: Vec<Option<f32>>,
+    /// The colour of every hour's temperature.
+    heat: Vec<Color>,
     temp_unit: &'static str,
     precips: Vec<f32>,
     times: Vec<chrono::NaiveDateTime>,
@@ -72,12 +74,19 @@ struct TimelineSeries {
 
 type TimelineLine = Line<'static>;
 
-fn timeline_series(slice: &[&HourlyForecast], units: Units) -> TimelineSeries {
+fn timeline_series(slice: &[&HourlyForecast], units: Units, theme: Theme) -> TimelineSeries {
     TimelineSeries {
         temps: slice
             .iter()
             .map(|h| h.temperature_2m_c.map(|t| convert_temp(t, units)))
             .collect::<Vec<_>>(),
+        heat: slice
+            .iter()
+            .map(|h| {
+                h.temperature_2m_c
+                    .map_or(theme.muted_text, |celsius| temp_color(&theme, celsius))
+            })
+            .collect(),
         temp_unit: units.symbol(),
         precips: slice
             .iter()
@@ -146,13 +155,29 @@ fn temp_timeline_line(series: &TimelineSeries, cols: usize, theme: Theme) -> Tim
     let range = temp_range_label(&series.temps, series.temp_unit);
     let chart_width = cols.saturating_sub(range.len() + SPACING);
     let chart = sparkline_optional(&series.temps, chart_width.max(1));
-    let value = if chart_width == 0 {
-        truncate_to_width(&range, cols)
+    let mut spans = vec![Span::styled("Temp  ", theme.muted_text)];
+    if chart_width == 0 {
+        spans.push(Span::styled(truncate_to_width(&range, cols), theme.text));
     } else {
-        format!("{chart}  {range}")
-    };
+        spans.extend(in_heat(&chart, series));
+        spans.push(Span::styled(format!("  {range}"), theme.text));
+    }
+    Line::from(spans)
+}
 
-    timeline_row("Temp  ", value, theme.muted_text, theme.accent)
+/// Text that spans all hours, with every hour in the colour of its temperature.
+fn in_heat(text: &str, series: &TimelineSeries) -> Vec<Span<'static>> {
+    let width = text.chars().count();
+    let mut spans: Vec<(Color, String)> = Vec::new();
+    for (col, symbol) in text.chars().enumerate() {
+        let color = series.heat[sample_index(col, width, series.heat.len())];
+        match spans.last_mut() {
+            Some((last, run)) if *last == color => run.push(symbol),
+            _ => spans.push((color, symbol.to_string())),
+        }
+    }
+    let spans = spans.into_iter();
+    spans.map(|(color, run)| Span::styled(run, color)).collect()
 }
 
 fn rain_timeline_line(series: &TimelineSeries, cols: usize, theme: Theme) -> TimelineLine {

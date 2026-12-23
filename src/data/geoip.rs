@@ -86,98 +86,56 @@ mod tests {
         matchers::{method, path},
     };
 
-    #[tokio::test]
-    async fn detect_location_rejects_invalid_coordinates() {
-        let server = MockServer::start().await;
-        let payload = serde_json::json!({
+    /// What the app makes of an answer that differs from a good one in `changes`.
+    async fn locate(changes: serde_json::Value) -> Option<Location> {
+        let mut answer = serde_json::json!({
             "city": "Stockholm",
-            "latitude": 91.0,
-            "longitude": 181.0,
-            "country_name": "Sweden",
-            "region": "Stockholm",
-            "timezone": "Europe/Stockholm"
-        });
-
-        Mock::given(method("GET"))
-            .and(path("/json/"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(payload))
-            .mount(&server)
-            .await;
-
-        let result = detect_location_with_url(&format!("{}/json/", server.uri())).await;
-        assert!(result.is_none());
-    }
-
-    #[tokio::test]
-    async fn detect_location_rejects_long_city() {
-        let server = MockServer::start().await;
-        let payload = serde_json::json!({
-            "city": "A".repeat(MAX_CITY_LEN + 1),
             "latitude": 59.3293,
             "longitude": 18.0686,
             "country_name": "Sweden",
             "region": "Stockholm",
             "timezone": "Europe/Stockholm"
         });
-
+        for (key, value) in changes.as_object().expect("object") {
+            answer[key] = value.clone();
+        }
+        let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/json/"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(payload))
+            .respond_with(ResponseTemplate::new(200).set_body_json(answer))
             .mount(&server)
             .await;
-
-        let result = detect_location_with_url(&format!("{}/json/", server.uri())).await;
-        assert!(result.is_none());
+        detect_location_with_url(&format!("{}/json/", server.uri())).await
     }
 
     #[tokio::test]
     async fn detect_location_accepts_valid_city() {
-        let server = MockServer::start().await;
-        let payload = serde_json::json!({
-            "city": "Stockholm",
-            "latitude": 59.3293,
-            "longitude": 18.0686,
-            "country_name": "Sweden",
-            "region": "Stockholm",
-            "timezone": "Europe/Stockholm"
-        });
-
-        Mock::given(method("GET"))
-            .and(path("/json/"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(payload))
-            .mount(&server)
-            .await;
-
-        let result = detect_location_with_url(&format!("{}/json/", server.uri())).await;
-        let location = result.expect("should return location");
+        let location = locate(serde_json::json!({})).await.expect("location");
         assert_eq!(location.name, "Stockholm");
+        assert_eq!(location.country.as_deref(), Some("Sweden"));
+    }
+
+    #[tokio::test]
+    async fn detect_location_rejects_invalid_coordinates() {
+        let nowhere = serde_json::json!({ "latitude": 91.0, "longitude": 181.0 });
+        assert!(locate(nowhere).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn detect_location_rejects_long_city() {
+        let long = serde_json::json!({ "city": "A".repeat(MAX_CITY_LEN + 1) });
+        assert!(locate(long).await.is_none());
     }
 
     #[tokio::test]
     async fn detect_location_filters_long_fields() {
-        let server = MockServer::start().await;
-        let payload = serde_json::json!({
-            "city": "Stockholm",
-            "latitude": 59.3293,
-            "longitude": 18.0686,
+        let long = serde_json::json!({
             "country_name": "A".repeat(MAX_COUNTRY_LEN + 1),
             "region": "B".repeat(MAX_REGION_LEN + 1),
             "timezone": "C".repeat(MAX_TIMEZONE_LEN + 1)
         });
-
-        Mock::given(method("GET"))
-            .and(path("/json/"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(payload))
-            .mount(&server)
-            .await;
-
-        let result = detect_location_with_url(&format!("{}/json/", server.uri())).await;
-        let location = result.expect("should return location");
-
-        // City is valid, so location is returned
+        let location = locate(long).await.expect("the city is valid");
         assert_eq!(location.name, "Stockholm");
-
-        // Other fields should be None because they were filtered out
         assert!(location.country.is_none());
         assert!(location.admin1.is_none());
         assert!(location.timezone.is_none());

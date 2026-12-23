@@ -16,10 +16,7 @@ use ratatui::{
 
 use crate::{
     app::state::AppState,
-    domain::weather::{
-        AirQualityCategory, ForecastBundle, HourlyForecast, convert_temp, round_temp,
-        round_wind_speed,
-    },
+    domain::weather::{ForecastBundle, HourlyForecast, convert_temp, round_wind_speed},
     ui::{narrative::build_narrative, theme::Theme},
 };
 
@@ -28,12 +25,7 @@ mod metrics_grid;
 mod trends;
 
 use super::{
-    header::header_lines,
-    shared as hero_shared,
-    weather::{
-        HeroScale, cloud_layers_from_hourly, compass, format_cloud_layers, format_visibility,
-        pressure_trend_marker, wind_arrow,
-    },
+    header::header_lines, metrics::WeatherMetrics, shared as hero_shared, weather::HeroScale,
 };
 use daylight::daylight_line;
 use metrics_grid::build_metric_grid;
@@ -52,26 +44,6 @@ struct ExpandedTopData {
     confidence_text: String,
 }
 
-#[derive(Debug)]
-struct ExpandedMetricsData {
-    dew: i32,
-    wind_dir: String,
-    wind_arrow: char,
-    wind: i32,
-    gust: i32,
-    visibility: String,
-    pressure: i32,
-    pressure_trend: &'static str,
-    humidity: i32,
-    cloud_total: i32,
-    cloud_split: String,
-    uv_today: String,
-    precip_probability: String,
-    aqi: String,
-    aqi_category: AirQualityCategory,
-    aqi_available: bool,
-}
-
 pub fn render_weather_info_expanded(
     frame: &mut Frame,
     area: Rect,
@@ -86,19 +58,21 @@ pub fn render_weather_info_expanded(
     let trend_area = sections[2];
 
     let top_data = build_expanded_top_data(state, weather, theme, usize::from(area.width));
-    let metrics_data = build_expanded_metrics_data(state, weather);
+    let metrics = WeatherMetrics::new(weather, state.units, theme);
 
     frame.render_widget(
-        Paragraph::new(apply_top_reveal(
+        Paragraph::new(hero_shared::reveal_lines(
             build_expanded_top_lines(top_data, theme, usize::from(top_area.width)),
             state.transition_progress(),
+            0.3,
+            2.0,
         )),
         top_area,
     );
 
     frame.render_widget(
         Paragraph::new(build_metric_grid(
-            &metrics_data,
+            &metrics,
             daylight_line(weather, theme, usize::from(metrics_area.width)),
             theme,
             metrics_area,
@@ -117,25 +91,6 @@ pub fn render_weather_info_expanded(
         )),
         trend_area,
     );
-}
-
-fn apply_top_reveal(
-    lines: Vec<Line<'static>>,
-    transition_progress: Option<f32>,
-) -> Vec<Line<'static>> {
-    let progress = transition_progress.unwrap_or(1.0).clamp(0.0, 1.0);
-    if progress >= 0.999 {
-        return lines;
-    }
-
-    let visible = ((lines.len() as f32) * progress.max(0.3)).ceil() as usize;
-    let vertical_offset = ((1.0 - progress) * 2.0).round() as usize;
-    let mut revealed = Vec::with_capacity(visible + vertical_offset);
-    for _ in 0..vertical_offset {
-        revealed.push(Line::from(""));
-    }
-    revealed.extend(lines.into_iter().take(visible.max(1)));
-    revealed
 }
 
 fn expanded_sections(area: Rect) -> std::rc::Rc<[Rect]> {
@@ -184,39 +139,6 @@ fn freshness_status(state: &AppState, theme: Theme) -> (&'static str, Color) {
         crate::resilience::freshness::FreshnessState::Stale => ("⚠ Stale", theme.warning),
         crate::resilience::freshness::FreshnessState::Offline => ("⚠ Offline", theme.danger),
     }
-}
-
-fn build_expanded_metrics_data(state: &AppState, weather: &ForecastBundle) -> ExpandedMetricsData {
-    let (cloud_low, cloud_mid, cloud_high) =
-        cloud_layers_from_hourly(&weather.hourly).unwrap_or((None, None, None));
-    let (aqi, aqi_category, aqi_available) = expanded_aqi_summary(weather);
-    ExpandedMetricsData {
-        dew: round_temp(convert_temp(weather.current.dew_point_2m_c, state.units)),
-        wind_dir: compass(weather.current.wind_direction_10m).to_string(),
-        wind_arrow: wind_arrow(weather.current.wind_direction_10m),
-        wind: round_wind_speed(weather.current.wind_speed_10m),
-        gust: round_wind_speed(weather.current.wind_gusts_10m),
-        visibility: format_visibility(weather.current.visibility_m),
-        pressure: weather.current.pressure_msl_hpa.round() as i32,
-        pressure_trend: pressure_trend_marker(&weather.hourly),
-        humidity: weather.current.relative_humidity_2m.round() as i32,
-        cloud_total: weather.current.cloud_cover.round() as i32,
-        cloud_split: format_cloud_layers(cloud_low, cloud_mid, cloud_high),
-        uv_today: expanded_uv_today(weather),
-        precip_probability: expanded_precip_probability(&weather.hourly),
-        aqi,
-        aqi_category,
-        aqi_available,
-    }
-}
-
-fn expanded_uv_today(weather: &ForecastBundle) -> String {
-    weather
-        .daily
-        .first()
-        .and_then(|day| day.uv_index_max)
-        .map(|value| format!("{value:.1}"))
-        .unwrap_or_else(|| "--".to_string())
 }
 
 /// Lines in order of importance: short areas cut them from the bottom.
@@ -269,18 +191,6 @@ fn themed_bold_text_line(text: &str, color: Color) -> Line<'static> {
         text.to_string(),
         Style::default().fg(color).add_modifier(Modifier::BOLD),
     ))
-}
-
-fn expanded_precip_probability(hourly: &[HourlyForecast]) -> String {
-    hero_shared::next_precip_probability(hourly)
-}
-
-fn expanded_aqi_summary(weather: &ForecastBundle) -> (String, AirQualityCategory, bool) {
-    hero_shared::aqi_summary(weather)
-}
-
-fn expanded_aqi_color(data: &ExpandedMetricsData, theme: Theme) -> Color {
-    hero_shared::aqi_color(theme, data.aqi_category, data.aqi_available)
 }
 
 fn expanded_fetch_context(state: &AppState) -> Option<String> {

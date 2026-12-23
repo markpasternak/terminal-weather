@@ -28,8 +28,6 @@ mod quantize;
 mod resolve;
 
 #[cfg(test)]
-use basic16::auto_basic16_gradient;
-#[cfg(test)]
 use capability::detect_color_capability_from;
 #[cfg(test)]
 use contrast::{contrast_ratio, min_contrast_ratio, relative_luminance};
@@ -45,7 +43,8 @@ pub enum ColorCapability {
 
 pub type Rgb = (u8, u8, u8);
 type ThemeSeed = (Rgb, Rgb, Rgb);
-type Basic16Palette = (Color, Color, Color, Color, Color, Color);
+/// Accent, frames of panels and frames of dialogs on 16 colours.
+type Basic16Palette = (Color, Color, Color);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Theme {

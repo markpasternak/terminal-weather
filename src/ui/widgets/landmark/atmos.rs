@@ -84,16 +84,8 @@ fn build_atmos_canvas(
 
     let mut canvas = vec![vec![' '; width]; height];
     let phase = animation_phase(motion);
-    let horizon_y = paint_base_atmos_layers(
-        &mut canvas,
-        bundle,
-        &temps,
-        phase,
-        category,
-        width,
-        height,
-        motion,
-    );
+    let horizon_y =
+        paint_base_atmos_layers(&mut canvas, bundle, &temps, category, width, height, motion);
     paint_effect_atmos_layers(
         &mut canvas,
         bundle,
@@ -111,12 +103,10 @@ fn build_atmos_canvas(
     Some(canvas)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn paint_base_atmos_layers(
     canvas: &mut [Vec<char>],
     bundle: &ForecastBundle,
     temps: &[f32],
-    _phase: usize,
     category: WeatherCategory,
     width: usize,
     height: usize,
@@ -240,6 +230,16 @@ struct WeatherEffectsContext {
     height: usize,
     motion_mode: MotionMode,
     seed: SeededMotion,
+}
+
+impl WeatherEffectsContext {
+    /// The same weather with random numbers of its own.
+    fn on_lane(self, name: &str) -> Self {
+        Self {
+            seed: self.seed.lane(name),
+            ..self
+        }
+    }
 }
 
 fn animation_phase(motion: UiMotionContext) -> usize {

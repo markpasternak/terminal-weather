@@ -184,20 +184,7 @@ fn render_text_survives_minimal_bundle() {
     bundle.hourly.clear();
     bundle.daily = vec![DailyForecast {
         date: NaiveDate::from_ymd_opt(2026, 2, 12).expect("valid date"),
-        weather_code: None,
-        temperature_max_c: None,
-        temperature_min_c: None,
-        sunrise: None,
-        sunset: None,
-        uv_index_max: None,
-        precipitation_probability_max: None,
-        precipitation_sum_mm: None,
-        rain_sum_mm: None,
-        snowfall_sum_cm: None,
-        precipitation_hours: None,
-        wind_gusts_10m_max: None,
-        daylight_duration_s: None,
-        sunshine_duration_s: None,
+        ..DailyForecast::default()
     }];
     let out = render_text(&bundle, &plain_options());
     assert!(

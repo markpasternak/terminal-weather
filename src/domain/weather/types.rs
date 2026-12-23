@@ -98,6 +98,16 @@ pub struct Location {
     pub population: Option<u64>,
 }
 
+/// The full name of a place: with its region and country, as far as they are known.
+#[must_use]
+pub fn place_name(name: &str, region: Option<&str>, country: Option<&str>) -> String {
+    match (region, country) {
+        (Some(region), Some(country)) => format!("{name}, {region}, {country}"),
+        (None, Some(country)) => format!("{name}, {country}"),
+        _ => name.to_string(),
+    }
+}
+
 impl Location {
     #[must_use]
     pub fn from_coords(lat: f64, lon: f64) -> Self {
@@ -114,11 +124,7 @@ impl Location {
 
     #[must_use]
     pub fn display_name(&self) -> String {
-        match (&self.admin1, &self.country) {
-            (Some(admin), Some(country)) => format!("{}, {}, {}", self.name, admin, country),
-            (None, Some(country)) => format!("{}, {}", self.name, country),
-            _ => self.name.clone(),
-        }
+        place_name(&self.name, self.admin1.as_deref(), self.country.as_deref())
     }
 
     /// Whether both locations name the same point, whatever they are called.
@@ -148,7 +154,7 @@ pub struct CurrentConditions {
     pub low_today_c: Option<f32>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct HourlyForecast {
     pub time: NaiveDateTime,
     pub temperature_2m_c: Option<f32>,
@@ -169,7 +175,7 @@ pub struct HourlyForecast {
     pub cloud_cover_high: Option<f32>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct DailyForecast {
     pub date: NaiveDate,
     pub weather_code: Option<u8>,

@@ -77,29 +77,16 @@ pub fn build_narrative(state: &AppState, weather: &ForecastBundle) -> UiNarrativ
     }
 }
 
-fn truncate_with_ellipsis(input: &str, max_chars: usize) -> String {
-    if max_chars == 0 {
-        return String::new();
-    }
-    let count = input.chars().count();
-    if count <= max_chars {
+/// Shortens text to `max_chars` characters, with dots where it was cut.
+pub(crate) fn truncate_with_ellipsis(input: &str, max_chars: usize) -> String {
+    const DOTS: &str = "...";
+
+    if input.chars().count() <= max_chars {
         return input.to_string();
     }
-    if max_chars <= 3 {
-        return ".".repeat(max_chars);
-    }
-
-    // Performance Optimization: To truncate a string to a specific character count safely,
-    // we use char_indices() to find the byte boundary of the desired character count.
-    // This allows us to slice the string directly and allocate exactly once, avoiding
-    // the overhead of iterating over chars and repeatedly pushing to a new String.
-    if let Some((byte_idx, _)) = input.char_indices().nth(max_chars - 3) {
-        let mut out = String::with_capacity(byte_idx + 3);
-        out.push_str(&input[..byte_idx]);
-        out.push_str("...");
-        return out;
-    }
-    input.to_string()
+    let kept = max_chars.saturating_sub(DOTS.len());
+    let dots = &DOTS[..max_chars.min(DOTS.len())];
+    input.chars().take(kept).chain(dots.chars()).collect()
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 use super::{
-    ExpandedMetricsData, HeroScale, Line, Modifier, Rect, Span, Style, Theme, expanded_aqi_color,
+    super::metrics::{Metric, WeatherMetrics},
+    HeroScale, Line, Modifier, Rect, Span, Style, Theme,
 };
-use ratatui::style::Color;
 
 /// Blank cells kept between two columns.
 const MIN_COLUMN_GAP: usize = 2;
@@ -9,30 +9,10 @@ const MIN_COLUMN_GAP: usize = 2;
 /// when there is room.
 const GRID_ROWS: usize = 3;
 
-struct Metric {
-    label: &'static str,
-    value: String,
-    color: Color,
-}
-
-impl Metric {
-    fn new(label: &'static str, value: impl Into<String>, color: Color) -> Self {
-        Self {
-            label,
-            value: value.into(),
-            color,
-        }
-    }
-
-    fn width(&self) -> usize {
-        self.label.chars().count() + 1 + self.value.chars().count()
-    }
-}
-
 /// Lays the metrics out in columns sized to their content, so no value runs into
 /// the next one or falls off the edge.
 pub(super) fn build_metric_grid(
-    data: &ExpandedMetricsData,
+    data: &WeatherMetrics,
     daylight: Option<Line<'static>>,
     theme: Theme,
     area: Rect,
@@ -59,37 +39,21 @@ pub(super) fn build_metric_grid(
 }
 
 /// Columns in order of importance: narrow areas drop them from the right.
-fn metric_columns(data: &ExpandedMetricsData, theme: Theme) -> Vec<[Metric; GRID_ROWS]> {
+fn metric_columns(data: &WeatherMetrics, theme: Theme) -> Vec<[Metric; GRID_ROWS]> {
+    let rain = Metric::new("Rain", data.rain_chance.clone(), theme.info);
+    let wind = format!("{} {} {}", data.wind_arrow, data.wind, data.wind_dir);
+    let pressure = format!("{}hPa{}", data.pressure, data.pressure_trend);
     vec![
+        [rain, data.humidity.clone(), data.cloud.clone()],
         [
-            Metric::new("Rain", data.precip_probability.clone(), theme.info),
-            Metric::new("Humidity", format!("{}%", data.humidity), theme.info),
-            Metric::new(
-                "Cloud",
-                format!("{}%", data.cloud_total),
-                theme.landmark_neutral,
-            ),
+            Metric::new("Wind", wind, theme.success),
+            Metric::new("Pressure", pressure, theme.warning),
+            data.visibility.clone(),
         ],
         [
-            Metric::new(
-                "Wind",
-                format!(
-                    "{} {}/{} m/s {}",
-                    data.wind_arrow, data.wind, data.gust, data.wind_dir
-                ),
-                theme.success,
-            ),
-            Metric::new(
-                "Pressure",
-                format!("{}hPa{}", data.pressure, data.pressure_trend),
-                theme.warning,
-            ),
-            Metric::new("Visibility", data.visibility.clone(), theme.accent),
-        ],
-        [
-            Metric::new("UV", data.uv_today.clone(), theme.warning),
-            Metric::new("Dew point", format!("{}°", data.dew), theme.info),
-            Metric::new("AQI", data.aqi.clone(), expanded_aqi_color(data, theme)),
+            data.uv.clone(),
+            Metric::new("Dew point", data.dew.clone(), theme.info),
+            data.aqi.clone(),
         ],
     ]
 }
@@ -119,27 +83,18 @@ fn grid_row(
     for column in columns {
         let metric = &column[row];
         let padding = column_width(column) - metric.width() + gap;
-        spans.push(Span::styled(
-            format!("{} ", metric.label),
-            Style::default().fg(theme.muted_text),
-        ));
-        spans.push(Span::styled(
-            metric.value.clone(),
-            Style::default()
-                .fg(metric.color)
-                .add_modifier(Modifier::BOLD),
-        ));
+        spans.extend(metric.spans(theme, Modifier::BOLD));
         spans.push(Span::raw(" ".repeat(padding)));
     }
     Line::from(spans)
 }
 
-fn cloud_layer_line(data: &ExpandedMetricsData, theme: Theme) -> Line<'static> {
+fn cloud_layer_line(data: &WeatherMetrics, theme: Theme) -> Line<'static> {
     let muted = Style::default().fg(theme.muted_text);
     Line::from(vec![
         Span::styled("Cloud layers ", muted),
         Span::styled(
-            data.cloud_split.clone(),
+            data.cloud_layers.clone(),
             Style::default().fg(theme.landmark_neutral),
         ),
         Span::styled("  low/mid/high", muted),
@@ -149,18 +104,18 @@ fn cloud_layer_line(data: &ExpandedMetricsData, theme: Theme) -> Line<'static> {
 #[cfg(test)]
 mod tests {
     use super::super::super::test_support::{sample_bundle, test_cli};
-    use super::super::build_expanded_metrics_data;
     use super::*;
     use crate::{app::state::AppState, ui::theme::resolved_theme};
 
     fn grid(width: u16, height: u16) -> Vec<String> {
         let state = AppState::new(&test_cli());
-        let mut data = build_expanded_metrics_data(&state, &sample_bundle());
-        data.aqi = "210 Very Unhealthy".to_string();
+        let theme = resolved_theme(&state);
+        let mut data = WeatherMetrics::new(&sample_bundle(), state.units, theme);
+        data.aqi = Metric::new("AQI", "210 Very Unhealthy", theme.danger);
         build_metric_grid(
             &data,
             Some(Line::from("sun track")),
-            resolved_theme(&state),
+            theme,
             Rect::new(0, 0, width, height),
             HeroScale::Standard,
         )

@@ -180,13 +180,14 @@ Rendering model:
 - The loop in `src/lib.rs` owns frame timing; `AppState::frame_interval` picks the rate from what is on screen
 - Time animations with `animation_clock.elapsed_seconds`, never by counting frames, because the frame rate varies
 - `ui::render` composes the main panels, status badge, footer/command bar, and modal overlays
-- All panels take their colours from `resolved_theme`; the auto theme derives them from the sky at the place and keeps panels dark
+- All panels take their colours from `resolved_theme`; the auto theme derives them from the sky at the place and keeps panels dark. On 16 colours every theme draws on black, or on white in a light theme (`theme/basic16.rs`)
 - Hero rendering owns its background gradient and particle paint path. `hero/scene_panel.rs` fills the whole hero with a picture: its text columns are the `Stage` margin, where the scene is only a hint
-- While there is no forecast, `widgets/waiting.rs` fills the terminal: a sunrise while loading, a foggy evening after an error. It also draws terminals below 20x10
+- While there is no forecast, `widgets/waiting.rs` fills the terminal: a sunrise while loading, a foggy evening after an error. It also draws terminals below 20x10, and centers plain text on 16 colours. The panels themselves always get a `ForecastBundle`
 - `widgets/scene.rs` takes colour out of every scene when the forecast is stale or offline
 - The three hero visuals are the landscape (`vista/`), round instruments in front of it (`hero/dials.rs`) and one day of sun and moon (`vista/dome.rs`). On 16 colours they use the character scenes in `widgets/landmark/`
 - Use `shared::panel_block` for panel and dialog frames
 - The Atmos canvas is a pixel scene (`widgets/landmark/vista/`) on true-colour and 256-colour terminals, and falls back to the character scene (`widgets/landmark/atmos/`) on 16 colours
+- On 256 colours `pixel/canvas/palette.rs` mixes missing colours from two that exist, in a fixed pattern, so that skies show no bands
 - Backdrop layers in a scene use the slow clock so `VistaCache` can reuse them; only falling rain, snow and hail run every frame
 - The hourly panel draws one scene per hour (`hourly/sky.rs`), Hybrid adds a card per part of the day (`hourly/parts.rs`), and Table has the same sky dimmed behind it. On 16 colours all three use their character versions
 - The 7-day panel is a panorama: one scene per day over one skyline, drawn through `PanoramaCache`. `daily/week.rs` falls back to the table in small panels and on 16 colours

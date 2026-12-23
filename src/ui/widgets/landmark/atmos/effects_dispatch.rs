@@ -11,15 +11,7 @@ pub(super) fn paint_weather_effects(canvas: &mut [Vec<char>], ctx: WeatherEffect
     match ctx.category {
         WeatherCategory::Clear => paint_clear_effects(canvas, ctx),
         WeatherCategory::Rain => paint_rain_effects(canvas, ctx, is_freezing),
-        WeatherCategory::Snow => paint_snowfall(
-            canvas,
-            ctx.phase,
-            ctx.elapsed_seconds,
-            ctx.seed.lane("snow"),
-            ctx.motion_mode,
-            ctx.horizon_y,
-            ctx.width,
-        ),
+        WeatherCategory::Snow => paint_snowfall(canvas, ctx.on_lane("snow")),
         WeatherCategory::Fog => {
             paint_fog_banks(
                 canvas,
@@ -43,32 +35,18 @@ fn paint_clear_effects(canvas: &mut [Vec<char>], ctx: WeatherEffectsContext) {
 }
 
 fn paint_rain_effects(canvas: &mut [Vec<char>], ctx: WeatherEffectsContext, is_freezing: bool) {
-    paint_rain(
-        canvas,
-        ctx.precip_mm,
-        ctx.phase,
-        ctx.elapsed_seconds,
-        ctx.seed.lane("rain"),
-        ctx.motion_mode,
-        ctx.horizon_y,
-        ctx.width,
-    );
+    paint_rain(canvas, ctx.on_lane("rain"));
     if is_freezing {
         paint_ice_glaze(canvas, ctx.horizon_y, ctx.width);
     }
 }
 
 fn paint_thunder_effects(canvas: &mut [Vec<char>], ctx: WeatherEffectsContext, has_hail: bool) {
-    paint_rain(
-        canvas,
-        ctx.precip_mm.max(1.0),
-        ctx.phase,
-        ctx.elapsed_seconds,
-        ctx.seed.lane("storm-rain"),
-        ctx.motion_mode,
-        ctx.horizon_y,
-        ctx.width,
-    );
+    let downpour = WeatherEffectsContext {
+        precip_mm: ctx.precip_mm.max(1.0),
+        ..ctx
+    };
+    paint_rain(canvas, downpour.on_lane("storm-rain"));
     paint_lightning_bolts(
         canvas,
         ctx.phase,
@@ -79,14 +57,6 @@ fn paint_thunder_effects(canvas: &mut [Vec<char>], ctx: WeatherEffectsContext, h
         ctx.width,
     );
     if has_hail {
-        paint_hail(
-            canvas,
-            ctx.phase,
-            ctx.elapsed_seconds,
-            ctx.seed.lane("hail"),
-            ctx.motion_mode,
-            ctx.horizon_y,
-            ctx.width,
-        );
+        paint_hail(canvas, ctx.on_lane("hail"));
     }
 }

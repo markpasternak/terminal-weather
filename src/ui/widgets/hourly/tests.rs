@@ -1,5 +1,5 @@
 use super::daypart::daypart_visibility;
-use super::table::{build_optional_date_row, metric_row_specs, sanitize_precip_mm};
+use super::table::{date_row, metric_rows, sanitize_precip_mm};
 use super::*;
 use crate::{
     cli::ThemeArg,
@@ -7,7 +7,7 @@ use crate::{
     ui::theme::{ColorCapability, theme_for},
 };
 use chrono::{NaiveDate, NaiveDateTime};
-use ratatui::{Frame, Terminal, backend::TestBackend, layout::Rect, style::Style};
+use ratatui::{Frame, Terminal, backend::TestBackend, layout::Rect};
 
 #[test]
 fn width_below_70_forces_table() {
@@ -116,7 +116,7 @@ fn optional_metric_rows_keep_height_thresholds() {
         ThemeArg::Aurora,
     );
     let count_for = |height: u16| {
-        metric_row_specs(theme)
+        metric_rows(theme)
             .iter()
             .filter(|(min_height, _, _, _)| *min_height <= height)
             .count()
@@ -145,9 +145,9 @@ fn date_row_inserts_for_day_change_or_offset() {
     let same_day = vec![&hours[0], &hours[1]];
     let crosses_day = vec![&hours[1], &hours[2]];
 
-    assert!(build_optional_date_row(&same_day, 0, theme).is_none());
-    assert!(build_optional_date_row(&crosses_day, 0, theme).is_some());
-    assert!(build_optional_date_row(&same_day, 1, theme).is_some());
+    assert!(date_row(&same_day, 0, theme).is_none());
+    assert!(date_row(&crosses_day, 0, theme).is_some());
+    assert!(date_row(&same_day, 1, theme).is_some());
 }
 
 #[test]
@@ -204,9 +204,9 @@ fn bundle_with_hour_count(count: usize) -> crate::domain::weather::ForecastBundl
 fn draw_hourly(state: &AppState, width: u16, height: u16) {
     let backend = TestBackend::new(width, height);
     let mut terminal = Terminal::new(backend).expect("test terminal");
-    let cli = crate::test_support::state_test_cli();
+    let bundle = state.weather.as_ref().expect("weather");
     terminal
-        .draw(|frame| render(frame, frame.area(), state, &cli))
+        .draw(|frame| render(frame, frame.area(), state, bundle))
         .expect("draw hourly panel");
 }
 
@@ -256,14 +256,6 @@ fn collect_render_mode_results(
     let chart_short =
         render_chart_mode(frame, Rect::new(0, 0, 100, 7), state, bundle, slice, theme);
     let chart_tall = render_chart_mode(frame, Rect::new(0, 0, 100, 8), state, bundle, slice, theme);
-    render_loading_placeholder(
-        frame,
-        Rect::new(0, 0, 20, 0),
-        crate::test_support::test_motion_context(),
-        Style::default(),
-        theme.accent,
-        theme.muted_text,
-    );
     RenderModeResults {
         hybrid_short,
         hybrid_bands,
@@ -303,11 +295,7 @@ fn hourly_slice_clamps_offset_and_matches_visible_count() {
 }
 
 #[test]
-fn render_handles_loading_and_empty_hourly_states() {
-    let mut loading_state = AppState::new(&crate::test_support::state_test_cli());
-    loading_state.panel_focus = PanelFocus::Hourly;
-    draw_hourly(&loading_state, 80, 12);
-
+fn render_handles_a_forecast_without_hours() {
     let mut empty_hourly_state = AppState::new(&crate::test_support::state_test_cli());
     let mut bundle = bundle_with_hour_count(1);
     bundle.hourly.clear();

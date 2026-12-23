@@ -6,7 +6,12 @@
     clippy::cast_sign_loss
 )]
 
-use ratatui::{Frame, buffer::Buffer, layout::Rect};
+use ratatui::{
+    Frame,
+    buffer::Buffer,
+    layout::Rect,
+    style::{Color, Modifier, Style},
+};
 
 use super::{
     landmark::vista::Vista,
@@ -18,12 +23,10 @@ use crate::{
     ui::{
         MIN_RENDER_HEIGHT, MIN_RENDER_WIDTH, motion_context,
         pixel::{Rgb, Stage, label::write_over},
-        theme::ColorCapability,
+        theme::{ColorCapability, Theme, resolved_theme},
     },
 };
 
-const TITLE: Rgb = Rgb::hex(0x00ff_f4dc);
-const TEXT: Rgb = Rgb::hex(0x00e4_ebf7);
 const QUIET: Rgb = Rgb::hex(0x00a6_b4cc);
 const GLOW: Rgb = Rgb::hex(0x00ff_bf6e);
 
@@ -36,25 +39,64 @@ const SHIMMER: u16 = 28;
 /// Seconds until the sun has made most of its way up.
 const SUNRISE_SECONDS: f32 = 2.4;
 
-/// One row of text: its words, each in its own colour.
-type Row = Vec<(String, Rgb)>;
-
-/// Fills the terminal when there is no forecast yet. Returns false if there is
-/// one, or if the terminal cannot show scenes.
-pub fn render(frame: &mut Frame, area: Rect, state: &AppState) -> bool {
-    let capability = scene_colors(state).filter(|_| state.weather.is_none());
-    if let Some(capability) = capability {
-        draw_waiting(frame, area, state, capability);
-    }
-    capability.is_some()
+/// What a piece of text is for.
+#[derive(Debug, Clone, Copy)]
+enum Tone {
+    Title,
+    Text,
+    Quiet,
+    /// Part of the shimmering line, from 0 for dim to 1 for bright.
+    Shimmer(f32),
 }
 
-fn draw_waiting(frame: &mut Frame, area: Rect, state: &AppState, capability: ColorCapability) {
+impl Tone {
+    fn over_scene(self) -> Rgb {
+        match self {
+            Self::Title => Rgb::hex(0x00ff_f4dc),
+            Self::Text => Rgb::hex(0x00e4_ebf7),
+            Self::Quiet => QUIET,
+            Self::Shimmer(glow) => QUIET.mix(GLOW, glow).scale(0.62 + glow * 0.38),
+        }
+    }
+
+    fn in_theme(self, theme: Theme) -> Color {
+        match self {
+            Self::Title => theme.accent,
+            Self::Text => theme.text,
+            Self::Shimmer(glow) if glow > 0.4 => theme.accent,
+            Self::Quiet | Self::Shimmer(_) => theme.muted_text,
+        }
+    }
+}
+
+/// What the text stands on: a scene, or the bare terminal if it has 16 colours.
+#[derive(Clone, Copy)]
+enum Ground {
+    Scene(ColorCapability),
+    Plain(Theme),
+}
+
+/// One row of text: its words, each with its tone.
+type Row = Vec<(String, Tone)>;
+
+/// Fills the terminal while there is no forecast.
+pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
+    draw_waiting(frame, area, state, scene_colors(state));
+}
+
+/// Shows the weather in a few words, for terminals that are too small for the
+/// panels.
+pub fn render_tiny(frame: &mut Frame, area: Rect, state: &AppState) {
+    draw_tiny(frame, area, state, scene_colors(state));
+}
+
+fn draw_waiting(frame: &mut Frame, area: Rect, state: &AppState, colors: Option<ColorCapability>) {
     let motion = motion_context(state, "landmark");
     let failed = state.mode == AppMode::Error;
-    let vista = if failed {
-        Vista::murk(motion)
-    } else {
+    let ground = lay_ground(frame, area, state, colors, || {
+        if failed {
+            return Vista::murk(motion);
+        }
         let progress = if motion.animate {
             // In steps, so that not every frame repaints the whole terminal.
             let seconds = (motion.elapsed_seconds * 10.0).floor() / 10.0;
@@ -63,8 +105,7 @@ fn draw_waiting(frame: &mut Frame, area: Rect, state: &AppState, capability: Col
             0.8
         };
         Vista::daybreak(motion, progress)
-    };
-    paint(frame, area, state, &vista, capability);
+    });
 
     let message = if failed {
         error_rows(state)
@@ -74,7 +115,7 @@ fn draw_waiting(frame: &mut Frame, area: Rect, state: &AppState, capability: Col
     let buf = frame.buffer_mut();
     let top = area.y + (area.height / 3).saturating_sub(1);
     for (y, row) in (top..area.bottom()).zip(&message) {
-        write_centered(buf, area, y, row, capability);
+        write_centered(buf, area, y, row, ground);
     }
     let keys: &[_] = if failed {
         &[
@@ -86,45 +127,56 @@ fn draw_waiting(frame: &mut Frame, area: Rect, state: &AppState, capability: Col
     } else {
         &[("L", "cities"), ("S", "settings"), ("Q", "quit")]
     };
-    write_centered(buf, area, area.bottom() - 1, &key_row(keys), capability);
+    write_centered(buf, area, area.bottom() - 1, &key_row(keys), ground);
 }
 
-/// The weather in a few words, for terminals that are too small for the panels.
-/// Returns false if the terminal cannot show scenes.
-pub fn render_tiny(frame: &mut Frame, area: Rect, state: &AppState) -> bool {
-    let capability = scene_colors(state).filter(|_| !area.is_empty());
-    if let Some(capability) = capability {
-        draw_tiny(frame, area, state, capability);
-    }
-    capability.is_some()
-}
-
-fn draw_tiny(frame: &mut Frame, area: Rect, state: &AppState, capability: ColorCapability) {
+fn draw_tiny(frame: &mut Frame, area: Rect, state: &AppState, colors: Option<ColorCapability>) {
     let motion = motion_context(state, "landmark");
-    let vista = state.weather.as_ref().map_or_else(
-        || Vista::daybreak(motion, 0.8),
-        |bundle| Vista::from_bundle(bundle, motion, state.particles.strike()),
-    );
-    paint(frame, area, state, &vista, capability);
+    let ground = lay_ground(frame, area, state, colors, || {
+        state.weather.as_ref().map_or_else(
+            || Vista::daybreak(motion, 0.8),
+            |bundle| Vista::from_bundle(bundle, motion, state.particles.strike()),
+        )
+    });
 
     let mut rows = Vec::new();
     if let Some(bundle) = &state.weather {
         let label = weather_label_for_time(bundle.current.weather_code, bundle.current.is_day);
         let temperature = format!("{}°", bundle.current_temp(state.units));
-        rows.push(vec![(temperature, TITLE)]);
-        rows.push(vec![(label.to_string(), TEXT)]);
-        rows.push(vec![(bundle.location.name.clone(), QUIET)]);
+        rows.push(vec![(temperature, Tone::Title)]);
+        rows.push(vec![(label.to_string(), Tone::Text)]);
+        rows.push(vec![(bundle.location.name.clone(), Tone::Quiet)]);
     } else {
-        rows.push(vec![("terminal weather".to_string(), TITLE)]);
+        rows.push(vec![("terminal weather".to_string(), Tone::Title)]);
     }
     let needed = format!("{MIN_RENDER_WIDTH}x{MIN_RENDER_HEIGHT} for more");
-    rows.push(vec![(needed, QUIET)]);
+    rows.push(vec![(needed, Tone::Quiet)]);
 
     let spare = area.height.saturating_sub(rows.len() as u16);
     let buf = frame.buffer_mut();
     for (y, row) in (area.y + spare / 2..area.bottom()).zip(&rows) {
-        write_centered(buf, area, y, row, capability);
+        write_centered(buf, area, y, row, ground);
     }
+}
+
+/// Paints the scene, or fills the area where the terminal cannot show one.
+fn lay_ground(
+    frame: &mut Frame,
+    area: Rect,
+    state: &AppState,
+    colors: Option<ColorCapability>,
+    vista: impl FnOnce() -> Vista,
+) -> Ground {
+    let Some(capability) = colors else {
+        let theme = resolved_theme(state);
+        let plain = Style::default().fg(theme.text).bg(theme.surface);
+        frame.buffer_mut().set_style(area, plain);
+        return Ground::Plain(theme);
+    };
+    if !area.is_empty() {
+        paint(frame, area, state, &vista(), capability);
+    }
+    Ground::Scene(capability)
 }
 
 fn paint(
@@ -151,24 +203,25 @@ fn loading_rows(state: &AppState, seconds: f32) -> Vec<Row> {
     let shimmer = (0..SHIMMER).map(|column| {
         let away = f32::from(column) / f32::from(SHIMMER) - light;
         let glow = (-(away / 0.13).powi(2)).exp();
-        (
-            "━".to_string(),
-            QUIET.mix(GLOW, glow).scale(0.62 + glow * 0.38),
-        )
+        ("━".to_string(), Tone::Shimmer(glow))
     });
     vec![
-        vec![("terminal weather".to_string(), TITLE)],
+        vec![("terminal weather".to_string(), Tone::Title)],
         shimmer.collect(),
-        vec![(state.loading_message.clone(), TEXT)],
+        vec![(state.loading_message.clone(), Tone::Text)],
     ]
 }
 
 fn error_rows(state: &AppState) -> Vec<Row> {
-    let mut rows = vec![vec![("No weather right now".to_string(), TITLE)]];
+    let mut rows = vec![vec![("No weather right now".to_string(), Tone::Title)]];
     let reason = state.last_error.as_deref().unwrap_or("Unknown error");
-    rows.extend(wrap(reason).into_iter().map(|line| vec![(line, TEXT)]));
+    rows.extend(
+        wrap(reason)
+            .into_iter()
+            .map(|line| vec![(line, Tone::Text)]),
+    );
     if let Some(seconds) = state.refresh_meta.retry_in_seconds() {
-        rows.push(vec![(format!("Next try in {seconds}s"), QUIET)]);
+        rows.push(vec![(format!("Next try in {seconds}s"), Tone::Quiet)]);
     }
     rows
 }
@@ -196,18 +249,27 @@ fn key_row(keys: &[(&str, &str)]) -> Row {
     let words = keys.iter().enumerate().flat_map(|(index, (key, action))| {
         let gap = if index > 0 { "   " } else { "" };
         [
-            (format!("{gap}{key} "), TITLE),
-            ((*action).to_string(), QUIET),
+            (format!("{gap}{key} "), Tone::Title),
+            ((*action).to_string(), Tone::Quiet),
         ]
     });
     words.collect()
 }
 
-fn write_centered(buf: &mut Buffer, area: Rect, y: u16, row: &Row, capability: ColorCapability) {
+fn write_centered(buf: &mut Buffer, area: Rect, y: u16, row: &Row, ground: Ground) {
     let width: usize = row.iter().map(|(text, _)| text.chars().count()).sum();
     let mut x = area.x + area.width.saturating_sub(width as u16) / 2;
-    for (text, color) in row {
-        write_over(buf, area, (x, y), text, *color, capability);
+    for (text, tone) in row {
+        match ground {
+            Ground::Scene(capability) => {
+                write_over(buf, area, (x, y), text, tone.over_scene(), capability);
+            }
+            Ground::Plain(theme) => {
+                let style = Style::default().fg(tone.in_theme(theme));
+                let room = usize::from(area.right().saturating_sub(x));
+                buf.set_stringn(x, y, text, room, style.add_modifier(Modifier::BOLD));
+            }
+        }
         x += text.chars().count() as u16;
     }
 }
@@ -221,11 +283,12 @@ mod tests {
     fn draw(
         (width, height): (u16, u16),
         state: &AppState,
-        paint: fn(&mut Frame, Rect, &AppState, ColorCapability),
+        paint: fn(&mut Frame, Rect, &AppState, Option<ColorCapability>),
+        colors: Option<ColorCapability>,
     ) -> String {
         let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("terminal");
         terminal
-            .draw(|frame| paint(frame, frame.area(), state, ColorCapability::Xterm256))
+            .draw(|frame| paint(frame, frame.area(), state, colors))
             .expect("draw");
         let buf = terminal.backend().buffer();
         let row = |y| {
@@ -240,14 +303,19 @@ mod tests {
         AppState::new(&state_test_cli())
     }
 
+    /// With scenes, and on 16 colours.
+    const TERMINALS: [Option<ColorCapability>; 2] = [Some(ColorCapability::Xterm256), None];
+
     #[test]
     fn loading_says_what_happens() {
         let mut state = state();
         state.loading_message = "Fetching weather...".to_string();
-        let screen = draw((80, 24), &state, draw_waiting);
-        assert!(screen.contains("terminal weather"));
-        assert!(screen.contains("Fetching weather..."));
-        assert!(screen.contains("Q quit"));
+        for colors in TERMINALS {
+            let screen = draw((80, 24), &state, draw_waiting, colors);
+            assert!(screen.contains("terminal weather"));
+            assert!(screen.contains("Fetching weather..."));
+            assert!(screen.contains("Q quit"));
+        }
     }
 
     #[test]
@@ -255,22 +323,25 @@ mod tests {
         let mut state = state();
         state.mode = AppMode::Error;
         state.last_error = Some("No results for 'Atlantis'".to_string());
-        let screen = draw((60, 20), &state, draw_waiting);
-        assert!(screen.contains("No results for 'Atlantis'"));
-        assert!(screen.contains("R try now"));
+        for colors in TERMINALS {
+            let screen = draw((60, 20), &state, draw_waiting, colors);
+            assert!(screen.contains("No results for 'Atlantis'"));
+            assert!(screen.contains("R try now"));
+        }
     }
 
     #[test]
     fn every_tiny_size_shows_something() {
         let mut state = state();
         state.weather = Some(sample_bundle());
-        for width in 1..=19 {
-            for height in 1..=9 {
-                assert!(!draw((width, height), &state, draw_tiny).trim().is_empty());
+        for colors in TERMINALS {
+            for (width, height) in (1..=19).flat_map(|width| (1..=9).map(move |h| (width, h))) {
+                let screen = draw((width, height), &state, draw_tiny, colors);
+                assert!(!screen.trim().is_empty(), "{width}x{height}");
             }
+            let screen = draw((19, 9), &state, draw_tiny, colors);
+            assert!(screen.contains('°') && screen.contains("20x10"));
         }
-        let screen = draw((19, 9), &state, draw_tiny);
-        assert!(screen.contains('°') && screen.contains("20x10"));
     }
 
     #[test]

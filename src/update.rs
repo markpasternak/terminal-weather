@@ -144,14 +144,10 @@ fn parse_version(raw: &str) -> Option<ParsedVersion> {
     if !pre_release.as_deref().is_none_or(is_semver_prerelease) {
         return None;
     }
-    let mut parts = core.split('.');
-    let major = parts.next()?.parse::<u64>().ok()?;
-    let minor = parts.next()?.parse::<u64>().ok()?;
-    let patch = parts.next()?.parse::<u64>().ok()?;
-    if parts.next().is_some() {
+    let numbers: Result<Vec<u64>, _> = core.split('.').map(str::parse).collect();
+    let [major, minor, patch] = numbers.ok()?[..] else {
         return None;
-    }
-
+    };
     Some(ParsedVersion {
         major,
         minor,
