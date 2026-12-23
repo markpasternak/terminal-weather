@@ -202,12 +202,12 @@ async fn flow_help_shortcut_ignored_while_city_picker_typing() {
 #[tokio::test]
 async fn flow_v_cycles_hourly_view_and_wraps() {
     let mut harness = FlowHarness::fresh();
-    assert_eq!(harness.state.hourly_view_mode, HourlyViewMode::Table);
+    assert_eq!(harness.state.hourly_view_mode, HourlyViewMode::Chart);
 
     for expected in [
+        HourlyViewMode::Table,
         HourlyViewMode::Hybrid,
         HourlyViewMode::Chart,
-        HourlyViewMode::Table,
     ] {
         harness.key(KeyCode::Char('v')).await;
         assert_eq!(harness.state.hourly_view_mode, expected);
@@ -222,8 +222,8 @@ async fn flow_settings_hourly_view_updates_runtime_mode() {
 
     harness.key(KeyCode::Right).await;
 
-    assert_eq!(harness.state.hourly_view_mode, HourlyViewMode::Hybrid);
-    assert_eq!(harness.state.settings.hourly_view, HourlyViewMode::Hybrid);
+    assert_eq!(harness.state.hourly_view_mode, HourlyViewMode::Table);
+    assert_eq!(harness.state.settings.hourly_view, HourlyViewMode::Table);
 }
 
 #[tokio::test]
@@ -263,8 +263,8 @@ async fn flow_tab_cycles_panel_focus() {
 #[test]
 fn flow_cli_hourly_view_override_applies_at_runtime() {
     let mut override_cli = flow_cli();
-    override_cli.hourly_view = Some(HourlyViewArg::Chart);
+    override_cli.hourly_view = Some(HourlyViewArg::Table);
     let state = AppState::new(&override_cli);
-    assert_eq!(state.hourly_view_mode, HourlyViewMode::Chart);
-    assert_eq!(state.settings.hourly_view, HourlyViewMode::Table);
+    assert_eq!(state.hourly_view_mode, HourlyViewMode::Table);
+    assert_eq!(state.settings.hourly_view, HourlyViewMode::Chart);
 }

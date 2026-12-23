@@ -90,7 +90,7 @@ fn from_cli_defaults_hardcoded_fields() {
 
     let settings = RuntimeSettings::from_cli_defaults(&cli);
 
-    assert_eq!(settings.hourly_view, HourlyViewMode::Table);
+    assert_eq!(settings.hourly_view, HourlyViewMode::Chart);
     assert!(settings.recent_locations.is_empty());
     assert!(settings.inline_hints);
     assert!(settings.command_bar_enabled);

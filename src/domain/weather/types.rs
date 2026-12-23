@@ -59,6 +59,17 @@ impl Daypart {
             Self::Night => "Night",
         }
     }
+
+    /// The hour of day at which it starts.
+    #[must_use]
+    pub const fn first_hour(self) -> u32 {
+        match self {
+            Self::Night => 0,
+            Self::Morning => 6,
+            Self::Noon => 12,
+            Self::Evening => 18,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

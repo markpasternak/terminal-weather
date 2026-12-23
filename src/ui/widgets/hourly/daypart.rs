@@ -295,7 +295,7 @@ fn build_daypart_visibility_row(parts: &[DaypartSummary], theme: Theme) -> Row<'
     )
 }
 
-fn temp_range(summary: &DaypartSummary, units: Units) -> String {
+pub(super) fn temp_range(summary: &DaypartSummary, units: Units) -> String {
     match (summary.temp_min_c, summary.temp_max_c) {
         (Some(min), Some(max)) => {
             let min = round_temp(convert_temp(min, units));

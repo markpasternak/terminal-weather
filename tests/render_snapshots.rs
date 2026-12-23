@@ -29,7 +29,9 @@ fn fixture_bundle_with_aqi(code: u8) -> terminal_weather::domain::weather::Forec
 
 fn render_to_string(width: u16, height: u16, weather_code: u8) -> String {
     let cli = cli();
-    let state = ready_state_with_weather(&cli, fixture_bundle(weather_code));
+    let mut state = ready_state_with_weather(&cli, fixture_bundle(weather_code));
+    // The other views have snapshots of their own.
+    state.hourly_view_mode = HourlyViewMode::Table;
 
     let backend = TestBackend::new(width, height);
     let mut terminal = Terminal::new(backend).unwrap();

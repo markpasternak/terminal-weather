@@ -188,7 +188,7 @@ fn load_runtime_settings_with_missing_file_uses_defaults() {
 
     assert!(loaded_path.is_some());
     assert_eq!(loaded.units, crate::domain::weather::Units::Celsius);
-    assert_eq!(loaded.hourly_view, HourlyViewMode::Table);
+    assert_eq!(loaded.hourly_view, HourlyViewMode::Chart);
 }
 
 #[test]
@@ -203,7 +203,7 @@ fn load_runtime_settings_with_invalid_json_uses_defaults() {
 
     assert!(loaded_path.is_some());
     assert_eq!(loaded.units, crate::domain::weather::Units::Celsius);
-    assert_eq!(loaded.hourly_view, HourlyViewMode::Table);
+    assert_eq!(loaded.hourly_view, HourlyViewMode::Chart);
 }
 
 #[test]

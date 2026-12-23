@@ -66,6 +66,10 @@ impl Curve {
             let shaded = scene.mix(SHADE, (-distance / 1.5).exp() * 0.62);
             shaded.mix(color(height), smoothstep(0.95, 0.30, distance))
         });
+        canvas.clear_glyphs(|at| {
+            let near = |x| self.at(x).is_some_and(|y| (at.y - y).abs() < 2.0);
+            near(at.x - 0.5) || near(at.x + 0.5)
+        });
     }
 }
 

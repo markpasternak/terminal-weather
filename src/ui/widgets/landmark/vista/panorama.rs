@@ -8,7 +8,7 @@
 
 use std::cell::RefCell;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Timelike, Utc};
 use ratatui::{buffer::Buffer, layout::Rect};
 
 use super::{
@@ -16,7 +16,7 @@ use super::{
     paint_backdrop, weather,
 };
 use crate::domain::weather::{
-    DailyForecast, ForecastBundle, WeatherCategory, weather_code_to_category,
+    DailyForecast, ForecastBundle, HourlyForecast, WeatherCategory, weather_code_to_category,
 };
 use crate::ui::animation::UiMotionContext;
 use crate::ui::pixel::{PixelCanvas, Stage, noise::smoothstep};
@@ -25,16 +25,24 @@ use crate::ui::theme::{ColorCapability, Theme};
 /// Steps per second. The panels with a panorama are for reading, so it moves
 /// less often than the large scene.
 const STEPS: f32 = 4.0;
-/// Share of a scene in which it turns into the next one.
-const SOFTNESS: f32 = 0.22;
+
+/// Scenes from left to right, all of the same width.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Panorama {
+    scenes: Vec<Vista>,
+    /// Share of a scene in which it turns into the next one.
+    softness: f32,
+}
 
 /// Everything besides the scenes that decides what a panorama looks like.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Look {
     pub theme: Theme,
     pub capability: ColorCapability,
-    /// Which forecast the panel shows on top of the scenes.
+    /// The forecast that the panel draws on top of the scenes.
     pub fetched_at: DateTime<Utc>,
+    /// The first part of the forecast on screen.
+    pub first: usize,
     /// How much of the panorama shows, from 0 to 1.
     pub revealed: f32,
 }
@@ -46,7 +54,7 @@ pub struct PanoramaCache(RefCell<Option<Drawn>>);
 
 #[derive(Debug)]
 struct Drawn {
-    scenes: Vec<Vista>,
+    panorama: Panorama,
     look: Look,
     canvas: PixelCanvas,
     cells: Buffer,
@@ -57,7 +65,7 @@ impl PanoramaCache {
     /// It must depend on nothing but the forecast and the look.
     pub fn draw(
         &self,
-        scenes: Vec<Vista>,
+        panorama: Panorama,
         look: Look,
         area: Rect,
         buf: &mut Buffer,
@@ -66,8 +74,8 @@ impl PanoramaCache {
         let mut slot = self.0.borrow_mut();
         let earlier = slot.take().filter(|old| old.cells.area == area);
         let drawn = match earlier {
-            Some(old) if old.scenes == scenes && old.look == look => old,
-            old => Drawn::new(scenes, look, area, old.as_ref(), buf, finish),
+            Some(old) if old.panorama == panorama && old.look == look => old,
+            old => Drawn::new(panorama, look, area, old.as_ref(), buf, finish),
         };
         for position in area.positions() {
             if let (Some(to), Some(from)) = (buf.cell_mut(position), drawn.cells.cell(position)) {
@@ -80,7 +88,7 @@ impl PanoramaCache {
 
 impl Drawn {
     fn new(
-        scenes: Vec<Vista>,
+        panorama: Panorama,
         look: Look,
         area: Rect,
         earlier: Option<&Self>,
@@ -92,7 +100,7 @@ impl Drawn {
             columns: area.width,
             rows: area.height,
         };
-        let mut canvas = side_by_side(&scenes, size);
+        let mut canvas = side_by_side(&panorama, size);
         if let Some(earlier) = earlier {
             canvas.settle(&earlier.canvas);
         }
@@ -106,7 +114,7 @@ impl Drawn {
         }
         finished.render(area, &mut cells, look.capability, |_, _| look.revealed);
         Self {
-            scenes,
+            panorama,
             look,
             canvas,
             cells,
@@ -116,7 +124,7 @@ impl Drawn {
 
 /// One scene per day of the forecast.
 #[must_use]
-pub fn week_scenes(bundle: &ForecastBundle, motion: UiMotionContext) -> Vec<Vista> {
+pub fn week(bundle: &ForecastBundle, motion: UiMotionContext) -> Panorama {
     let motion = in_steps(motion);
     let days = bundle.daily.len() as f32;
     let scene = |(index, day): (usize, &DailyForecast)| Vista {
@@ -127,7 +135,116 @@ pub fn week_scenes(bundle: &ForecastBundle, motion: UiMotionContext) -> Vec<Vist
         }),
         ..Vista::at_moment(bundle, &middle_of(day, bundle), motion)
     };
-    bundle.daily.iter().enumerate().map(scene).collect()
+    Panorama {
+        scenes: bundle.daily.iter().enumerate().map(scene).collect(),
+        softness: 0.22,
+    }
+}
+
+/// One scene per hour, from `first` onwards. The sun rises, stands high and
+/// sets where its hours are, and the moon stands over the middle of the night.
+#[must_use]
+pub fn hours(
+    bundle: &ForecastBundle,
+    first: usize,
+    count: usize,
+    motion: UiMotionContext,
+) -> Panorama {
+    let motion = in_steps(motion);
+    let scene = |(index, hour): (usize, &HourlyForecast)| {
+        let moment = at_hour(hour, bundle);
+        let (hours_away, down) = light_overhead(&moment);
+        Vista {
+            stand: Some(Spot {
+                across: (index as f32 + 0.5 + hours_away) / count as f32,
+                down,
+            }),
+            ..Vista::at_moment(bundle, &moment, motion)
+        }
+    };
+    let hours = bundle.hourly.iter().skip(first).take(count);
+    Panorama {
+        scenes: hours.enumerate().map(scene).collect(),
+        softness: 1.0,
+    }
+}
+
+/// Separate scenes for single hours, given by index and weather code.
+#[must_use]
+pub fn cards(
+    bundle: &ForecastBundle,
+    picks: impl ExactSizeIterator<Item = (usize, u8)>,
+    motion: UiMotionContext,
+) -> Panorama {
+    let motion = in_steps(motion);
+    let count = picks.len() as f32;
+    let scene = |(index, (hour, code)): (usize, (usize, u8))| {
+        let moment = Moment {
+            code,
+            ..at_hour(bundle.hourly.get(hour)?, bundle)
+        };
+        Some(Vista {
+            // The left of a card has the text.
+            stand: Some(Spot {
+                across: (index as f32 + 0.80) / count,
+                down: light_overhead(&moment).1,
+            }),
+            ..Vista::at_moment(bundle, &moment, motion)
+        })
+    };
+    Panorama {
+        scenes: picks.enumerate().filter_map(scene).collect(),
+        softness: 0.0,
+    }
+}
+
+/// Hours from a moment to where the sun or the moon stands, and its height in
+/// shares of the sky from the top.
+fn light_overhead(moment: &Moment) -> (f32, f32) {
+    const NEAR_HORIZON: f32 = 1.5;
+    let (sunrise, sunset) = (moment.sunrise, moment.sunset);
+    let noon = f32::midpoint(sunrise, sunset);
+    let target = if (moment.hour - sunrise).abs() < NEAR_HORIZON {
+        (sunrise, 0.80)
+    } else if (moment.hour - sunset).abs() < NEAR_HORIZON {
+        (sunset, 0.80)
+    } else if moment.is_day {
+        (noon, 0.30)
+    } else if moment.hour > noon {
+        (noon + 12.0, 0.34)
+    } else {
+        (noon - 12.0, 0.34)
+    };
+    (target.0 - moment.hour, target.1)
+}
+
+fn at_hour(hour: &HourlyForecast, bundle: &ForecastBundle) -> Moment {
+    let (sunrise, sunset) = sun_times(bundle, Some(hour.time.date()));
+    let time = hour.time.hour() as f32;
+    Moment {
+        date: Some(hour.time.date()),
+        hour: time,
+        is_day: hour
+            .is_day
+            .unwrap_or_else(|| (sunrise..sunset).contains(&time)),
+        code: hour.weather_code.unwrap_or(bundle.current.weather_code),
+        temperature_c: hour
+            .temperature_2m_c
+            .unwrap_or(bundle.current.temperature_2m_c),
+        precipitation_mm: hour.precipitation_mm.unwrap_or(0.0),
+        visibility_m: hour.visibility_m.unwrap_or(24_000.0),
+        clouds: [
+            hour.cloud_cover,
+            hour.cloud_cover_low,
+            hour.cloud_cover_mid,
+            hour.cloud_cover_high,
+        ],
+        // The clouds of all hours drift together, or they would tear apart.
+        wind_speed: bundle.current.wind_speed_10m,
+        wind_direction: bundle.current.wind_direction_10m,
+        sunrise,
+        sunset,
+    }
 }
 
 fn in_steps(motion: UiMotionContext) -> UiMotionContext {
@@ -137,10 +254,11 @@ fn in_steps(motion: UiMotionContext) -> UiMotionContext {
     }
 }
 
-fn side_by_side(scenes: &[Vista], stage: Stage) -> PixelCanvas {
+fn side_by_side(panorama: &Panorama, stage: Stage) -> PixelCanvas {
     let mut canvas = PixelCanvas::on_stage(stage);
+    let scenes = &panorama.scenes;
     let share = canvas.width() / scenes.len().max(1) as f32;
-    let blend = share * SOFTNESS;
+    let blend = share * panorama.softness;
     for (index, scene) in scenes.iter().enumerate() {
         let start = share * index as f32;
         // Every scene covers the edge of the one before it.
@@ -236,6 +354,7 @@ mod tests {
             theme: resolved_theme(&AppState::new(&state_test_cli())),
             capability: ColorCapability::TrueColor,
             fetched_at: bundle.fetched_at,
+            first: 0,
             revealed: 1.0,
         }
     }
@@ -248,7 +367,7 @@ mod tests {
             rows: AREA.height,
         };
         let sky = |codes, x| {
-            let scenes = week_scenes(&two_days(codes), motion(0.0));
+            let scenes = week(&two_days(codes), motion(0.0));
             side_by_side(&scenes, stage).sample(Point { x, y: 1.5 })
         };
         // The second day changes the right half and leaves the left as it was.
@@ -263,7 +382,7 @@ mod tests {
         let draws = std::cell::Cell::new(0);
         let draw = |seconds, look| {
             let mut buf = Buffer::empty(AREA);
-            let scenes = week_scenes(&bundle, motion(seconds));
+            let scenes = week(&bundle, motion(seconds));
             cache.draw(scenes, look, AREA, &mut buf, |_| draws.set(draws.get() + 1));
             buf
         };
@@ -278,5 +397,26 @@ mod tests {
         };
         assert_ne!(first, draw(0.6, faded));
         assert_eq!(draws.get(), 3);
+    }
+
+    #[test]
+    fn the_sun_and_the_moon_stand_over_their_hours() {
+        let at = |hour: f32| {
+            let bundle = sample_bundle();
+            let hourly = bundle.hourly[0].clone();
+            let moment = Moment {
+                hour,
+                is_day: (6.0..20.0).contains(&hour),
+                sunrise: 6.0,
+                sunset: 20.0,
+                ..at_hour(&hourly, &bundle)
+            };
+            light_overhead(&moment)
+        };
+        assert_eq!(at(10.0), (3.0, 0.30), "noon is three hours ahead");
+        assert_eq!(at(17.0), (-4.0, 0.30));
+        assert_eq!(at(20.5), (-0.5, 0.80), "the sun has just set");
+        assert_eq!(at(23.0), (2.0, 0.34), "the night is half over at one");
+        assert_eq!(at(3.0), (-2.0, 0.34));
     }
 }

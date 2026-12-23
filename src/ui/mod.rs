@@ -179,7 +179,8 @@ fn render_main_panels(
     cli: &Cli,
     alerts: &[crate::domain::alerts::WeatherAlert],
 ) {
-    let constraints = panel_constraints(content_area, state.hourly_view_mode);
+    let draws_scenes = widgets::draws_scenes(state);
+    let constraints = panel_constraints(content_area, state.hourly_view_mode, draws_scenes);
     let alert_height = crate::ui::widgets::alerts::alert_row_height(alerts);
 
     if alert_height > 0 {
@@ -270,7 +271,15 @@ fn freshness_badge_text(label: &str, state: &AppState) -> String {
     )
 }
 
-fn panel_constraints(content_area: Rect, requested_hourly_mode: HourlyViewMode) -> [Constraint; 3] {
+fn panel_constraints(
+    content_area: Rect,
+    requested_hourly_mode: HourlyViewMode,
+    draws_scenes: bool,
+) -> [Constraint; 3] {
+    if draws_scenes && requested_hourly_mode != HourlyViewMode::Table && content_area.width >= 62 {
+        let with_cards = requested_hourly_mode == HourlyViewMode::Hybrid;
+        return scene_constraints(content_area.height, with_cards);
+    }
     let use_table_layout =
         requested_hourly_mode == HourlyViewMode::Table || content_area.width < 70;
 
@@ -292,6 +301,21 @@ fn panel_constraints(content_area: Rect, requested_hourly_mode: HourlyViewMode) 
     }
 
     default_constraints()
+}
+
+/// The hourly sky needs few rows. The rest goes to the hero and the week.
+fn scene_constraints(height: u16, with_cards: bool) -> [Constraint; 3] {
+    let hourly = match height {
+        ..26 => 8,
+        26..34 => 9,
+        34..48 => 12,
+        _ => 14,
+    };
+    [
+        Constraint::Fill(11),
+        Constraint::Length(if with_cards { hourly + 3 } else { hourly }),
+        Constraint::Fill(9),
+    ]
 }
 
 fn table_constraints(height: u16) -> [Constraint; 3] {
@@ -325,14 +349,12 @@ fn table_constraints(height: u16) -> [Constraint; 3] {
 }
 
 fn adaptive_hourly_length(height: u16, mode: HourlyViewMode) -> Option<u16> {
-    if height < 22 {
-        return None;
-    }
-
     match mode {
-        HourlyViewMode::Hybrid => Some(hybrid_hourly_length(height)),
-        HourlyViewMode::Chart => Some(chart_hourly_length(height)),
-        HourlyViewMode::Table => None,
+        HourlyViewMode::Hybrid if height >= 22 => Some(hybrid_hourly_length(height)),
+        // The chart needs eight rows and a line of context. A smaller panel shows
+        // the table, which should not take the space of a chart.
+        HourlyViewMode::Chart if height >= 28 => Some(chart_hourly_length(height)),
+        _ => None,
     }
 }
 
@@ -347,13 +369,7 @@ fn hybrid_hourly_length(height: u16) -> u16 {
 }
 
 fn chart_hourly_length(height: u16) -> u16 {
-    if height >= 36 {
-        13
-    } else if height >= 28 {
-        11
-    } else {
-        10
-    }
+    if height >= 36 { 13 } else { 11 }
 }
 
 fn default_constraints() -> [Constraint; 3] {
