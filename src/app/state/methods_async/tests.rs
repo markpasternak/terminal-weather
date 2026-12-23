@@ -313,6 +313,77 @@ fn fetch_succeeded_resets_state_and_caches_bundle() {
     assert_eq!(state.refresh_meta.consecutive_failures, 0);
 }
 
+/// A bundle whose hours are one apart, starting `first_hour` hours into the day.
+fn bundle_with_hours(first_hour: i64, count: i64) -> crate::domain::weather::ForecastBundle {
+    let mut bundle = crate::test_support::sample_bundle();
+    let template = bundle.hourly[0].clone();
+    bundle.hourly = (first_hour..first_hour + count)
+        .map(|hour| {
+            let mut entry = template.clone();
+            entry.time = template.time + chrono::Duration::hours(hour);
+            entry
+        })
+        .collect();
+    bundle
+}
+
+#[test]
+fn refresh_keeps_the_focused_hour_and_an_open_city_picker() {
+    let mut state = state();
+    state.handle_fetch_succeeded(bundle_with_hours(0, 24));
+    state.hourly_cursor = 10;
+    state.hourly_offset = 6;
+    state.city_picker_open = true;
+    let focused = state.weather.as_ref().expect("weather").hourly[10].time;
+
+    // Two hours later the same clock time sits two places earlier.
+    state.handle_fetch_succeeded(bundle_with_hours(2, 24));
+
+    let shown = state.weather.as_ref().expect("weather");
+    assert_eq!(shown.hourly[state.hourly_cursor].time, focused);
+    assert_eq!((state.hourly_cursor, state.hourly_offset), (8, 4));
+    assert!(state.city_picker_open);
+}
+
+#[test]
+fn refresh_returns_to_now_when_the_focused_hour_is_gone() {
+    let mut state = state();
+    state.handle_fetch_succeeded(bundle_with_hours(0, 24));
+    state.hourly_cursor = 1;
+
+    state.handle_fetch_succeeded(bundle_with_hours(5, 24));
+
+    assert_eq!((state.hourly_cursor, state.hourly_offset), (0, 0));
+}
+
+#[test]
+fn switching_city_starts_at_now_and_closes_the_picker() {
+    let mut state = state();
+    state.handle_fetch_succeeded(bundle_with_hours(0, 24));
+    state.hourly_cursor = 10;
+    state.city_picker_open = true;
+    let mut elsewhere = bundle_with_hours(0, 24);
+    elsewhere.location.latitude += 5.0;
+
+    state.handle_fetch_succeeded(elsewhere);
+
+    assert_eq!(state.hourly_cursor, 0);
+    assert!(!state.city_picker_open);
+}
+
+#[test]
+fn forecast_for_a_city_the_user_left_is_ignored() {
+    let mut state = state();
+    let (tx, _rx) = mpsc::channel(1);
+    let mut selected = crate::test_support::stockholm_location();
+    selected.latitude += 5.0;
+    state.selected_location = Some(selected);
+
+    state.handle_sync_event(AppEvent::FetchSucceeded(bundle_with_hours(0, 2)), &tx);
+
+    assert!(state.weather.is_none());
+}
+
 #[test]
 fn hourly_navigation_home_and_end_jump_to_bounds() {
     let mut state = weather_state_with_hours(24);

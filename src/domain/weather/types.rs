@@ -109,6 +109,13 @@ impl Location {
             _ => self.name.clone(),
         }
     }
+
+    /// Whether both locations name the same point, whatever they are called.
+    #[must_use]
+    pub fn same_coordinates(&self, other: &Self) -> bool {
+        (self.latitude - other.latitude).abs() < 1e-6
+            && (self.longitude - other.longitude).abs() < 1e-6
+    }
 }
 
 #[derive(Debug, Clone)]

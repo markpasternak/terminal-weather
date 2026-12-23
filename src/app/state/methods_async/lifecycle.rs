@@ -15,6 +15,7 @@ impl AppState {
             AppEvent::FetchStarted => self.handle_fetch_started(),
             AppEvent::GeocodeResolved(resolution) => self.handle_geocode_resolved(tx, resolution),
             AppEvent::AutoLocateFailed => self.auto_locate_failed = true,
+            AppEvent::FetchSucceeded(bundle) if self.is_superseded(&bundle) => {}
             AppEvent::FetchSucceeded(bundle) => self.handle_fetch_succeeded(bundle),
             AppEvent::FetchFailed(err) => self.handle_fetch_failed(tx, &err),
             AppEvent::Bootstrap
@@ -130,12 +131,52 @@ impl AppState {
         }
     }
 
+    /// True for a forecast that was already queued when the user switched away.
+    fn is_superseded(&self, bundle: &ForecastBundle) -> bool {
+        self.selected_location
+            .as_ref()
+            .is_some_and(|selected| !selected.same_coordinates(&bundle.location))
+    }
+
+    /// True when `bundle` updates the city on screen, rather than replacing it.
+    fn is_refresh(&self, bundle: &ForecastBundle) -> bool {
+        self.mode != AppMode::Loading
+            && self
+                .weather
+                .as_ref()
+                .is_some_and(|shown| shown.location.same_coordinates(&bundle.location))
+    }
+
+    /// Keeps the hourly panel on the hour the user was reading. A cursor on the
+    /// first hour means "now" and moves along with the forecast.
+    fn hourly_position_after_refresh(&self, bundle: &ForecastBundle) -> (usize, usize) {
+        let focused = self
+            .weather
+            .as_ref()
+            .filter(|_| self.hourly_cursor > 0)
+            .and_then(|shown| shown.hourly.get(self.hourly_cursor))
+            .map(|hour| hour.time);
+        let cursor = focused
+            .and_then(|time| bundle.hourly.iter().position(|hour| hour.time == time))
+            .unwrap_or(0);
+        let lead = self.hourly_cursor.saturating_sub(self.hourly_offset);
+        (cursor, cursor.saturating_sub(lead))
+    }
+
     pub(crate) fn handle_fetch_succeeded(&mut self, bundle: ForecastBundle) {
         let previous_signature = self
             .last_render_signature
             .clone()
             .unwrap_or_else(|| self.render_signature());
         let had_weather = self.weather.is_some();
+        if self.is_refresh(&bundle) {
+            (self.hourly_cursor, self.hourly_offset) = self.hourly_position_after_refresh(&bundle);
+        } else {
+            self.hourly_cursor = 0;
+            self.hourly_offset = 0;
+            self.city_status = None;
+            self.city_picker_open = false;
+        }
         let location = bundle.location.clone();
         let key: LocationKey = (&location).into();
         self.forecast_cache.put(key, bundle.clone());
@@ -145,12 +186,8 @@ impl AppState {
         self.last_error = None;
         self.refresh_meta.mark_success();
         self.backoff.reset();
-        self.hourly_offset = 0;
-        self.hourly_cursor = 0;
         self.push_recent_location(&location);
         self.persist_settings();
-        self.city_status = None;
-        self.city_picker_open = false;
         if self.active_transition.is_none() {
             let transition = if had_weather {
                 crate::ui::animation::SceneTransitionState::fetch_reveal(self.motion_mode)

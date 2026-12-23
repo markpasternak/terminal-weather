@@ -1,5 +1,5 @@
 use super::*;
-use anyhow::Context;
+use std::future::Future;
 
 impl AppState {
     pub(crate) async fn start_fetch(
@@ -11,16 +11,14 @@ impl AppState {
             return Ok(());
         }
         tx.send(AppEvent::FetchStarted).await?;
-        if self.try_fetch_existing_location(tx).await {
-            return Ok(());
-        }
-        if Self::try_fetch_coords(tx, cli).await? {
-            return Ok(());
-        }
-        if Self::should_auto_lookup(cli) {
+        if let Some(location) = self.selected_location.clone() {
+            self.refresh_location(tx, location);
+        } else if let (Some(lat), Some(lon)) = (cli.lat, cli.lon) {
+            self.start_coords_lookup(tx, lat, lon);
+        } else if Self::should_auto_lookup(cli) {
             self.start_auto_location_lookup(tx, cli.country_code.clone());
         } else {
-            Self::start_city_lookup(tx, cli.default_city(), cli.country_code.clone());
+            self.start_city_lookup(tx, cli.default_city(), cli.country_code.clone());
         }
         Ok(())
     }
@@ -33,46 +31,54 @@ impl AppState {
         cli.city.is_none() && cli.lat.is_none()
     }
 
-    pub(crate) async fn try_fetch_existing_location(&self, tx: &mpsc::Sender<AppEvent>) -> bool {
-        let Ok(geocoder) = GeocodeClient::new() else {
-            return false;
-        };
-        self.try_fetch_existing_location_with_geocoder(tx, &geocoder)
-            .await
+    /// Runs `lookup` in the background as the only active one.
+    ///
+    /// Starting a new lookup cancels the previous one, so a slow answer to an
+    /// old request can never replace what the user asked for since.
+    fn spawn_lookup(&mut self, lookup: impl Future<Output = ()> + Send + 'static) {
+        self.cancel_lookup();
+        self.active_lookup = Some(tokio::spawn(lookup).abort_handle());
     }
 
-    pub(crate) async fn try_fetch_existing_location_with_geocoder(
-        &self,
-        tx: &mpsc::Sender<AppEvent>,
-        geocoder: &GeocodeClient,
-    ) -> bool {
-        if let Some(location) = self.selected_location.clone() {
-            let location = resolve_saved_location_with_reverse_geocoder(geocoder, location).await;
+    pub(crate) fn cancel_lookup(&mut self) {
+        if let Some(superseded) = self.active_lookup.take() {
+            superseded.abort();
+        }
+    }
+
+    /// Fetches the forecast for a saved location. One saved as bare coordinates
+    /// gets another chance to find its place name first.
+    fn refresh_location(&mut self, tx: &mpsc::Sender<AppEvent>, location: Location) {
+        if !is_coordinate_label(&location) {
             self.fetch_forecast(tx, location);
-            return true;
+            return;
         }
-        false
+        let client = self.forecast_client();
+        let tx = tx.clone();
+        self.spawn_lookup(async move {
+            let named = match GeocodeClient::new() {
+                Ok(geocoder) => reverse_resolve_name(&geocoder, &location).await,
+                Err(_) => None,
+            };
+            let event = match named {
+                Some(named) => AppEvent::GeocodeResolved(GeocodeResolution::Selected(named)),
+                None => forecast_event(client, location).await,
+            };
+            let _ = tx.send(event).await;
+        });
     }
 
-    pub(crate) async fn try_fetch_coords(tx: &mpsc::Sender<AppEvent>, cli: &Cli) -> Result<bool> {
-        let geocoder = GeocodeClient::new().context("failed to build geocode client")?;
-        Self::try_fetch_coords_with_geocoder(tx, cli, &geocoder).await
-    }
-
-    pub(crate) async fn try_fetch_coords_with_geocoder(
-        tx: &mpsc::Sender<AppEvent>,
-        cli: &Cli,
-        geocoder: &GeocodeClient,
-    ) -> Result<bool> {
-        if let (Some(lat), Some(lon)) = (cli.lat, cli.lon) {
-            let location = resolve_coords_with_reverse_geocoder(geocoder, lat, lon).await;
-            tx.send(AppEvent::GeocodeResolved(GeocodeResolution::Selected(
-                location,
-            )))
-            .await?;
-            return Ok(true);
-        }
-        Ok(false)
+    fn start_coords_lookup(&mut self, tx: &mpsc::Sender<AppEvent>, lat: f64, lon: f64) {
+        let tx = tx.clone();
+        self.spawn_lookup(async move {
+            let location = Location::from_coords(lat, lon);
+            let named = match GeocodeClient::new() {
+                Ok(geocoder) => reverse_resolve_name(&geocoder, &location).await,
+                Err(_) => None,
+            };
+            let resolution = GeocodeResolution::Selected(named.unwrap_or(location));
+            let _ = tx.send(AppEvent::GeocodeResolved(resolution)).await;
+        });
     }
 
     pub(crate) fn start_auto_location_lookup(
@@ -81,54 +87,52 @@ impl AppState {
         country_code: Option<String>,
     ) {
         self.loading_message = "Detecting location...".to_string();
-        let tx2 = tx.clone();
-        tokio::spawn(async move {
+        let tx = tx.clone();
+        self.spawn_lookup(async move {
             if let Some(location) = crate::data::geoip::detect_location().await {
-                let _ = tx2
-                    .send(AppEvent::GeocodeResolved(GeocodeResolution::Selected(
-                        location,
-                    )))
-                    .await;
+                let resolution = GeocodeResolution::Selected(location);
+                let _ = tx.send(AppEvent::GeocodeResolved(resolution)).await;
                 return;
             }
-            resolve_city_with_geocoder(tx2.clone(), "Stockholm".to_string(), country_code).await;
-            // Sent after the fallback resolution so the resulting
-            // switch_to_location does not clear the notice it triggers.
-            let _ = tx2.send(AppEvent::AutoLocateFailed).await;
+            let fallback = city_event("Stockholm".to_string(), country_code).await;
+            // The notice goes last because switching location clears it. Both slots
+            // are reserved first: handling the fallback cancels this lookup.
+            if let (Ok(first), Ok(second)) = (tx.reserve().await, tx.reserve().await) {
+                first.send(fallback);
+                second.send(AppEvent::AutoLocateFailed);
+            }
         });
     }
 
     pub(crate) fn start_city_lookup(
+        &mut self,
         tx: &mpsc::Sender<AppEvent>,
         city: String,
         country_code: Option<String>,
     ) {
-        let tx2 = tx.clone();
-        tokio::spawn(async move {
-            resolve_city_with_geocoder(tx2, city, country_code).await;
+        let tx = tx.clone();
+        self.spawn_lookup(async move {
+            let _ = tx.send(city_event(city, country_code).await).await;
         });
     }
 
-    pub(crate) fn fetch_forecast(&self, tx: &mpsc::Sender<AppEvent>, location: Location) {
-        let client_result = self.build_forecast_client();
-        let tx2 = tx.clone();
-        tokio::spawn(async move {
-            let client = match client_result {
-                Ok(c) => c,
-                Err(err) => {
-                    let _ = tx2.send(AppEvent::FetchFailed(err.to_string())).await;
-                    return;
-                }
-            };
-            match client.fetch(location).await {
-                Ok(data) => {
-                    let _ = tx2.send(AppEvent::FetchSucceeded(data)).await;
-                }
-                Err(err) => {
-                    let _ = tx2.send(AppEvent::FetchFailed(err.to_string())).await;
-                }
-            }
+    pub(crate) fn fetch_forecast(&mut self, tx: &mpsc::Sender<AppEvent>, location: Location) {
+        let client = self.forecast_client();
+        let tx = tx.clone();
+        self.spawn_lookup(async move {
+            let _ = tx.send(forecast_event(client, location).await).await;
         });
+    }
+
+    /// Returns the shared client. Reusing it keeps connections open between
+    /// fetches, which makes switching cities faster.
+    fn forecast_client(&mut self) -> Result<ForecastClient> {
+        if let Some(client) = &self.forecast_client {
+            return Ok(client.clone());
+        }
+        let client = self.build_forecast_client()?;
+        self.forecast_client = Some(client.clone());
+        Ok(client)
     }
 
     fn build_forecast_client(&self) -> Result<ForecastClient> {
@@ -208,57 +212,38 @@ impl AppState {
     }
 }
 
-async fn resolve_coords_with_reverse_geocoder(
-    geocoder: &GeocodeClient,
-    lat: f64,
-    lon: f64,
-) -> Location {
-    match geocoder.reverse_resolve(lat, lon).await {
-        Ok(Some(location)) => location,
-        Ok(None) | Err(_) => Location::from_coords(lat, lon),
-    }
-}
-
-async fn resolve_saved_location_with_reverse_geocoder(
-    geocoder: &GeocodeClient,
-    location: Location,
-) -> Location {
-    if !is_coordinate_label(&location) {
-        return location;
-    }
-    match geocoder
+async fn reverse_resolve_name(geocoder: &GeocodeClient, location: &Location) -> Option<Location> {
+    geocoder
         .reverse_resolve(location.latitude, location.longitude)
         .await
-    {
-        Ok(Some(resolved)) => resolved,
-        Ok(None) | Err(_) => location,
-    }
+        .ok()
+        .flatten()
 }
 
 fn is_coordinate_label(location: &Location) -> bool {
     location.name.trim() == format!("{:.4}, {:.4}", location.latitude, location.longitude)
 }
 
-async fn resolve_city_with_geocoder(
-    tx: mpsc::Sender<AppEvent>,
-    city: String,
-    country_code: Option<String>,
-) {
-    let geocoder = match GeocodeClient::new() {
-        Ok(c) => c,
-        Err(err) => {
-            let _ = tx.send(AppEvent::FetchFailed(err.to_string())).await;
-            return;
-        }
+async fn city_event(city: String, country_code: Option<String>) -> AppEvent {
+    let resolution = match GeocodeClient::new() {
+        Ok(geocoder) => geocoder.resolve(city, country_code).await,
+        Err(err) => Err(err),
     };
-    match geocoder.resolve(city, country_code).await {
-        Ok(resolution) => {
-            let _ = tx.send(AppEvent::GeocodeResolved(resolution)).await;
-        }
-        Err(err) => {
-            let _ = tx.send(AppEvent::FetchFailed(err.to_string())).await;
-        }
-    }
+    resolution.map_or_else(
+        |err| AppEvent::FetchFailed(err.to_string()),
+        AppEvent::GeocodeResolved,
+    )
+}
+
+async fn forecast_event(client: Result<ForecastClient>, location: Location) -> AppEvent {
+    let forecast = match client {
+        Ok(client) => client.fetch(location).await,
+        Err(err) => Err(err),
+    };
+    forecast.map_or_else(
+        |err| AppEvent::FetchFailed(err.to_string()),
+        AppEvent::FetchSucceeded,
+    )
 }
 
 #[cfg(test)]

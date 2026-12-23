@@ -2,7 +2,6 @@ use crate::app::settings::RECENT_LOCATIONS_MAX;
 use crate::app::state::input::is_city_char;
 use crate::app::state::{AppEvent, AppMode, AppState, LocationKey, RecentLocation};
 use crate::cli::Cli;
-use crate::data::geocode::GeocodeClient;
 use crate::domain::weather::Location;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use tokio::sync::mpsc;
@@ -178,18 +177,20 @@ impl AppState {
 
         let key: LocationKey = (&location).into();
         if let Some(bundle) = self.forecast_cache.get(&key).cloned() {
-            self.handle_fetch_succeeded(bundle.clone());
-            if (chrono::Utc::now() - bundle.fetched_at) > chrono::Duration::minutes(10) {
-                let tx2 = tx.clone();
-                tokio::spawn(async move {
-                    let _ = tx2.send(AppEvent::FetchStarted).await;
-                });
+            let is_old = chrono::Utc::now() - bundle.fetched_at > chrono::Duration::minutes(10);
+            self.city_picker_open = false;
+            self.city_status = None;
+            self.cancel_lookup();
+            self.handle_fetch_succeeded(bundle);
+            if is_old {
+                self.handle_fetch_started();
                 self.fetch_forecast(tx, location);
             }
             return;
         }
 
         self.mode = AppMode::Loading;
+        self.fetch_in_flight = true;
         self.city_status = Some(format!("Switching to {}", location.display_name()));
         self.fetch_forecast(tx, location);
     }
@@ -206,24 +207,6 @@ impl AppState {
         self.loading_message = format!("Searching {city}...");
         self.refresh_meta.last_attempt = Some(chrono::Utc::now());
 
-        let geocoder_result = GeocodeClient::new();
-        let tx2 = tx.clone();
-        tokio::spawn(async move {
-            let geocoder = match geocoder_result {
-                Ok(c) => c,
-                Err(err) => {
-                    let _ = tx2.send(AppEvent::FetchFailed(err.to_string())).await;
-                    return;
-                }
-            };
-            match geocoder.resolve(city, country_code).await {
-                Ok(resolution) => {
-                    let _ = tx2.send(AppEvent::GeocodeResolved(resolution)).await;
-                }
-                Err(err) => {
-                    let _ = tx2.send(AppEvent::FetchFailed(err.to_string())).await;
-                }
-            }
-        });
+        self.start_city_lookup(tx, city, country_code);
     }
 }
