@@ -50,11 +50,11 @@ pub fn hides_panels(state: &AppState) -> bool {
 }
 
 /// Fills the terminal with the scene. While it opens or closes, the panels that
-/// were drawn before stay around it. Returns whether there is something to show.
-pub fn render(frame: &mut Frame, area: Rect, state: &AppState) -> bool {
+/// were drawn before stay around it.
+pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     let opened = state.full_screen.opened();
     let Some(bundle) = state.weather_on_screen().filter(|_| opened > 0.0) else {
-        return false;
+        return;
     };
     let panels = (opened < 1.0).then(|| frame.buffer_mut().clone());
     match scene_colors(state) {
@@ -66,7 +66,6 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) -> bool {
     if let Some(panels) = panels {
         close_in(frame.buffer_mut(), area, &panels, opened);
     }
-    true
 }
 
 fn draw_characters(frame: &mut Frame, area: Rect, bundle: &ForecastBundle, state: &AppState) {

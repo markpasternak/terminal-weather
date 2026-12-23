@@ -24,7 +24,7 @@ pub(super) fn detect_color_capability(mode: ColorArg) -> ColorCapability {
 
 pub(super) fn resolved_theme(state: &AppState) -> Theme {
     let capability = detect_color_capability(state.color_mode);
-    match (state.settings.theme, state.weather.as_ref()) {
+    match (state.theme_on_screen(), state.weather.as_ref()) {
         (ThemeArg::Auto, Some(bundle)) => auto_theme_from_bundle(bundle, capability)
             .unwrap_or_else(|| fallback_auto_theme(capability)),
         (ThemeArg::Auto, None) => fallback_auto_theme(capability),

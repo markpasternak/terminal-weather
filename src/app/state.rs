@@ -36,6 +36,8 @@ use crate::{
     update::UpdateStatus,
 };
 
+mod command_line;
+mod commands;
 mod full_screen;
 mod input;
 mod methods_async;
@@ -45,6 +47,8 @@ mod pacing;
 mod settings;
 mod sound;
 
+pub use command_line::CommandBarState;
+pub use commands::Suggestion;
 pub use full_screen::FullScreen;
 use input::command_char;
 pub(crate) use input::initial_selected_location;
@@ -95,30 +99,6 @@ impl PanelFocus {
             Self::Hourly => "Hourly",
             Self::Daily => "7-Day",
         }
-    }
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct CommandBarState {
-    pub open: bool,
-    pub buffer: String,
-    pub parse_error: Option<String>,
-}
-
-impl CommandBarState {
-    pub fn open(&mut self) {
-        self.open = true;
-        self.parse_error = None;
-        if !self.buffer.starts_with(':') {
-            self.buffer.clear();
-            self.buffer.push(':');
-        }
-    }
-
-    pub fn close(&mut self) {
-        self.open = false;
-        self.buffer.clear();
-        self.parse_error = None;
     }
 }
 

@@ -1,5 +1,6 @@
 pub mod alerts;
 pub mod city_picker;
+pub mod command_bar;
 pub mod daily;
 mod dialog;
 pub mod full_screen;

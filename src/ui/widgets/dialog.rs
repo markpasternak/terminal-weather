@@ -55,20 +55,13 @@ pub(super) struct Pane {
 impl Dialog<'_> {
     /// Opens the dialog in the middle of the screen.
     pub(super) fn open(&self, frame: &mut Frame, screen: Rect, state: &AppState) -> Pane {
-        let theme = resolved_theme(state);
-        let scenes = scene_colors(state);
         let area = self.place(screen);
-        if let Some(capability) = scenes {
-            let buf = frame.buffer_mut();
-            dim(buf, screen, DIM, capability);
-            let shadow = Rect::new(area.x + 2, area.y + 1, area.width, area.height);
-            dim(buf, shadow.intersection(screen), SHADOW, capability);
-            frost(buf, area, theme, capability);
-        } else {
-            frame.render_widget(Clear, area);
-            let filled = Style::default().bg(theme.popup_surface);
-            frame.buffer_mut().set_style(area, filled);
+        if let Some(capability) = scene_colors(state) {
+            dim(frame.buffer_mut(), screen, DIM, capability);
         }
+        let shadow = Rect::new(area.x + 2, area.y + 1, area.width, area.height);
+        let pane = Pane::lay(frame, area, shadow.intersection(screen), state);
+        let theme = pane.theme;
 
         let block = panel_block()
             .style(Style::default().fg(theme.popup_text))
@@ -84,8 +77,7 @@ impl Dialog<'_> {
         frame.render_widget(block, area);
         Pane {
             area: inner.inner(Margin::new(u16::from(inner.width > 20), 0)),
-            theme,
-            scenes,
+            ..pane
         }
     }
 
@@ -102,6 +94,25 @@ impl Dialog<'_> {
 }
 
 impl Pane {
+    /// Puts frosted glass and its shadow over what is there.
+    pub(super) fn lay(frame: &mut Frame, area: Rect, shadow: Rect, state: &AppState) -> Self {
+        let theme = resolved_theme(state);
+        let scenes = scene_colors(state);
+        if let Some(capability) = scenes {
+            dim(frame.buffer_mut(), shadow, SHADOW, capability);
+            frost(frame.buffer_mut(), area, theme, capability);
+        } else {
+            frame.render_widget(Clear, area);
+            let filled = Style::default().bg(theme.popup_surface);
+            frame.buffer_mut().set_style(area, filled);
+        }
+        Self {
+            area,
+            theme,
+            scenes,
+        }
+    }
+
     /// The bar under the selected row.
     pub(super) fn selected(&self) -> Style {
         let bold = Style::default().add_modifier(Modifier::BOLD);

@@ -193,6 +193,11 @@ Rendering model:
 - Full screen (`widgets/full_screen.rs`, state in `app/state/full_screen.rs`) draws the same hero pictures over the whole terminal. Trips through the forecast go through `ForecastBundle::ahead`, so everything that draws from `AppState::weather_on_screen` follows them
 - Dialogs (selector, settings, city picker, help) open through `widgets/dialog.rs`: frosted glass over the dimmed scene, or a filled box on 16 colours. `widgets/places.rs` draws cities as cards with a small window on their sky
 
+Command bar:
+
+- `app/state/commands.rs` has one table with every command, its help and its values. The list above the bar, completion and error messages all come from it
+- `app/state/command_line.rs` holds the typed line and earlier commands. `AppState::theme_on_screen` returns the theme that Tab is previewing, so draw with it and not with `settings.theme`
+
 Sound (`src/sound/`):
 
 - Nothing is recorded: `synth.rs` mixes the voices in `voices/` sample by sample, on the audio thread, so it must not allocate, lock or block there
