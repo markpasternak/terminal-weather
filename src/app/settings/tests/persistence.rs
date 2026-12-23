@@ -1,3 +1,5 @@
+use clap::Parser;
+
 use super::*;
 
 /// What the app loads from a settings folder that `prepare` has filled.
@@ -71,6 +73,37 @@ fn load_runtime_settings_with_explicit_override_path_reads_saved() {
     let loaded = load_from(|path| save_runtime_settings(path, &saved).expect("save settings"));
     assert_eq!(loaded.units, crate::domain::weather::Units::Fahrenheit);
     assert_eq!(loaded.hourly_view, HourlyViewMode::Chart);
+}
+
+#[test]
+fn options_win_over_saved_settings_also_with_the_value_of_a_new_start() {
+    let new = RuntimeSettings::default();
+    let saved = RuntimeSettings {
+        units: crate::domain::weather::Units::Fahrenheit,
+        theme: ThemeArg::Nord,
+        hero_visual: HeroVisualArg::GaugeCluster,
+        refresh_interval_secs: 300,
+        ..new.clone()
+    };
+    let folder = tempfile::tempdir().expect("create temp dir");
+    save_runtime_settings(&folder.path().join("settings.json"), &saved).expect("save settings");
+    let start = |options: &[&str]| {
+        let cli = crate::cli::Cli::parse_from([&["terminal-weather"], options].concat());
+        with_test_config_dir(folder.path(), || load_runtime_settings(&cli, true)).0
+    };
+
+    let options = [
+        "--units=celsius",
+        "--theme=auto",
+        "--hero-visual=atmos-canvas",
+        "--refresh-interval=600",
+    ];
+    assert_eq!(as_json(&start(&[])), as_json(&saved));
+    assert_eq!(as_json(&start(&options)), as_json(&new));
+}
+
+fn as_json(settings: &RuntimeSettings) -> serde_json::Value {
+    serde_json::to_value(settings).expect("serialize settings")
 }
 
 #[test]
