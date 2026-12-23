@@ -1,13 +1,15 @@
 //! Non-interactive `--one-shot` mode: resolves a location, fetches a forecast,
-//! and prints a styled text snapshot or machine-readable JSON to stdout.
+//! and prints a styled text snapshot or machine-readable JSON to stdout. With
+//! `--demo` the weather is made up, and nothing goes over the network.
 
 use anyhow::{Context, Result};
 
+use crate::app::demo;
 use crate::cli::{Cli, ColorArg, FormatArg, IconMode};
 use crate::data::forecast::ForecastClient;
 use crate::data::geocode::GeocodeClient;
 use crate::domain::alerts::AlertSeverity;
-use crate::domain::weather::{GeocodeResolution, Location, Units};
+use crate::domain::weather::{ForecastBundle, GeocodeResolution, Location, Units};
 
 const HOURLY_STRIP_HOURS: usize = 24;
 const RAIN_CHANCE_VISIBLE_THRESHOLD: f32 = 20.0;
@@ -15,13 +17,11 @@ const MAX_ALERT_LINES: usize = 2;
 const JSON_SCHEMA_VERSION: u32 = 1;
 
 pub(crate) async fn run(cli: &Cli) -> Result<()> {
-    let geocoder = GeocodeClient::new()?;
-    let location = resolve_location(cli, &geocoder).await?;
-    let client = ForecastClient::from_overrides(
-        cli.forecast_url.as_deref(),
-        cli.air_quality_url.as_deref(),
-    )?;
-    let bundle = client.fetch(location).await?;
+    let bundle = if cli.demo {
+        made_up_forecast(cli.city.as_deref())?
+    } else {
+        fetch_forecast(cli).await?
+    };
     let options = RenderOptions::from_cli(cli);
 
     match cli.format {
@@ -29,6 +29,30 @@ pub(crate) async fn run(cli: &Cli) -> Result<()> {
         FormatArg::Text => print!("{}", render_text(&bundle, &options)),
     }
     Ok(())
+}
+
+async fn fetch_forecast(cli: &Cli) -> Result<ForecastBundle> {
+    let geocoder = GeocodeClient::new()?;
+    let location = resolve_location(cli, &geocoder).await?;
+    let client = ForecastClient::from_overrides(
+        cli.forecast_url.as_deref(),
+        cli.air_quality_url.as_deref(),
+    )?;
+    client.fetch(location).await
+}
+
+/// The weather of the walkthrough, at `city` or where the walkthrough starts.
+fn made_up_forecast(city: Option<&str>) -> Result<ForecastBundle> {
+    let forecasts = demo::forecasts();
+    let names: Vec<_> = forecasts
+        .iter()
+        .map(|it| it.location.name.clone())
+        .collect();
+    let is_wanted = |name: &str| city.is_none_or(|city| name.eq_ignore_ascii_case(city.trim()));
+    forecasts
+        .into_iter()
+        .find(|bundle| is_wanted(&bundle.location.name))
+        .with_context(|| format!("--demo has made-up weather only for {}", names.join(", ")))
 }
 
 async fn resolve_location(cli: &Cli, geocoder: &GeocodeClient) -> Result<Location> {
@@ -69,6 +93,8 @@ pub(crate) struct RenderOptions {
     pub units: Units,
     pub icon_mode: IconMode,
     pub days: usize,
+    /// Where the weather comes from.
+    pub source: &'static str,
     pub paint: Paint,
 }
 
@@ -78,6 +104,7 @@ impl RenderOptions {
             units: cli.units.map_or(Units::Celsius, Units::from),
             icon_mode: icon_mode_from_cli(cli),
             days: usize::from(cli.days),
+            source: if cli.demo { "made up" } else { "Open-Meteo" },
             paint: Paint {
                 enabled: color_enabled(cli.effective_color_mode()),
             },

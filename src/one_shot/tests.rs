@@ -20,6 +20,7 @@ fn plain_options() -> RenderOptions {
         units: Units::Celsius,
         icon_mode: IconMode::Unicode,
         days: 7,
+        source: "Open-Meteo",
         paint: Paint { enabled: false },
     }
 }

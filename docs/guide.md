@@ -186,6 +186,12 @@ terminal-weather --one-shot Tokyo
 terminal-weather --one-shot --days 3 "San Francisco"
 ```
 
+To try a script without a network, add `--demo`. The weather is made up then: a fair day in Stockholm, or rain in Reykjavik, snow in Sapporo and a storm in Singapore if you name one of them.
+
+```bash
+terminal-weather --one-shot --demo Sapporo
+```
+
 `--format json` has the place, the current weather, 24 hours, 7 days or as many as `--days` says, the air quality and the alerts. `schema_version` is 1, and changes only if a field that you may rely on does.
 
 ```bash
@@ -228,7 +234,7 @@ terminal-weather --completions fish > ~/.config/fish/completions/terminal-weathe
 | `--one-shot` | Print the forecast and exit |
 | `--format <text\|json>` | Format of `--one-shot` |
 | `--days <1-7>` | Days that `--one-shot` prints |
-| `--demo` | Show the walkthrough and exit |
+| `--demo` | Show the walkthrough and exit. With `--one-shot`, print its weather |
 | `--check` | Show what your terminal can do, and what to change for full colour |
 | `--completions <shell>` | Print completions for a shell |
 | `--config-path` | Print where the settings are |

@@ -189,7 +189,7 @@ pub struct Cli {
     #[arg(long, value_enum)]
     pub sound: Option<SoundMode>,
 
-    /// Show a walkthrough of the app with made-up weather, and exit
+    /// Show a walkthrough of the app with made-up weather; with --one-shot, print that weather
     #[arg(long)]
     pub demo: bool,
 

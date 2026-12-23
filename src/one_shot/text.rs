@@ -22,7 +22,7 @@ pub(crate) fn render_text(bundle: &ForecastBundle, options: &RenderOptions) -> S
     render_hourly_strip(&mut out, bundle, options);
     render_daily(&mut out, bundle, options);
     let paint = options.paint;
-    let _ = writeln!(out, "  {}", paint.dim("data: Open-Meteo"));
+    let _ = writeln!(out, "  {}", paint.dim(&format!("data: {}", options.source)));
     out
 }
 
