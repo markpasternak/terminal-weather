@@ -1,11 +1,15 @@
 #![allow(clippy::missing_errors_doc)]
 
+use std::time::Duration;
+
 use anyhow::{Context, Result};
 use chrono::Utc;
 use reqwest::Client;
 use serde::Deserialize;
 
-use crate::data::http::{API_BODY_LIMIT_BYTES, apply_loopback_proxy_policy, read_capped_body};
+use crate::data::http::{
+    API_BODY_LIMIT_BYTES, build_http_client, ensure_trusted_url, read_capped_body,
+};
 use crate::domain::weather::{
     AirQualityReading, CurrentConditions, DailyForecast, ForecastBundle, HourlyForecast, Location,
     parse_date, parse_datetime,
@@ -25,13 +29,21 @@ pub struct ForecastClient {
 
 impl ForecastClient {
     pub fn new() -> Result<Self> {
-        let (base_url, air_quality_url) = resolve_api_urls(|key| std::env::var(key).ok());
-        Self::with_urls(base_url, air_quality_url)
+        Self::from_overrides(None, None)
     }
 
-    pub fn with_base_url(base_url: impl Into<String>) -> Result<Self> {
-        let (_, air_quality_url) = resolve_api_urls(|key| std::env::var(key).ok());
-        Self::with_urls(base_url, air_quality_url)
+    /// Resolves each endpoint as override, then environment variable, then the
+    /// built-in Open-Meteo default.
+    pub fn from_overrides(
+        forecast_url: Option<&str>,
+        air_quality_url: Option<&str>,
+    ) -> Result<Self> {
+        let (env_forecast_url, env_air_quality_url) =
+            resolve_api_urls(|key| std::env::var(key).ok());
+        Self::with_urls(
+            forecast_url.map_or(env_forecast_url, str::to_string),
+            air_quality_url.map_or(env_air_quality_url, str::to_string),
+        )
     }
 
     pub fn with_urls(
@@ -40,27 +52,18 @@ impl ForecastClient {
     ) -> Result<Self> {
         let base_url = base_url.into();
         let air_quality_url = air_quality_url.into();
-        let client_builder = Client::builder()
-            .user_agent(concat!("terminal-weather/", env!("CARGO_PKG_VERSION")))
-            .timeout(std::time::Duration::from_secs(10))
-            .redirect(reqwest::redirect::Policy::none());
-        let client = apply_loopback_proxy_policy(
-            client_builder,
-            &[base_url.as_str(), air_quality_url.as_str()],
-        )
-        .build()
-        .context("failed to build forecast client")?;
+        ensure_trusted_url("forecast", &base_url)?;
+        ensure_trusted_url("air quality", &air_quality_url)?;
+        let client = build_http_client(
+            "forecast",
+            Duration::from_secs(10),
+            &[&base_url, &air_quality_url],
+        )?;
         Ok(Self {
             client,
             base_url,
             air_quality_url,
         })
-    }
-
-    #[must_use]
-    pub fn with_air_quality_url(mut self, url: impl Into<String>) -> Self {
-        self.air_quality_url = url.into();
-        self
     }
 
     pub async fn fetch(&self, location: Location) -> Result<ForecastBundle> {
@@ -438,5 +441,29 @@ mod tests {
                 .expect("failed to build forecast client for test");
         assert_eq!(client.base_url, "https://example.com/forecast");
         assert_eq!(client.air_quality_url, "https://example.com/aq");
+    }
+
+    #[test]
+    fn from_overrides_applies_each_endpoint_independently() {
+        let client = ForecastClient::from_overrides(None, Some("https://example.com/aq"))
+            .expect("https override is trusted");
+        assert_eq!(client.air_quality_url, "https://example.com/aq");
+        assert_ne!(client.base_url, client.air_quality_url);
+    }
+
+    #[test]
+    fn cleartext_remote_endpoints_are_rejected_for_both_apis() {
+        for (forecast_url, air_quality_url, label) in [
+            ("http://example.com/f", "https://example.com/aq", "forecast"),
+            (
+                "https://example.com/f",
+                "http://example.com/aq",
+                "air quality",
+            ),
+        ] {
+            let err = ForecastClient::with_urls(forecast_url, air_quality_url)
+                .expect_err("cleartext endpoint must be refused");
+            assert!(err.to_string().starts_with(label), "{err}");
+        }
     }
 }

@@ -2,6 +2,9 @@
 set -euo pipefail
 
 UPLOAD="${TW_CODACY_UPLOAD:-0}"
+# Upload an existing report without building anything, so CI can keep Codacy
+# tokens away from the step that runs build scripts and tests.
+UPLOAD_ONLY="${TW_CODACY_UPLOAD_ONLY:-0}"
 REPORT_PATH="${TW_COVERAGE_REPORT_PATH:-coverage/lcov.info}"
 LANGUAGE="${TW_CODACY_LANGUAGE:-rust}"
 BRANCH_COVERAGE="${TW_COVERAGE_BRANCH:-1}"
@@ -230,45 +233,57 @@ print_install_help() {
   echo "error: cargo-llvm-cov is required (install with: cargo install --locked cargo-llvm-cov)"
 }
 
-if ! cargo llvm-cov --version >/dev/null 2>&1; then
-  print_install_help
-  exit 2
-fi
-
-load_coverage_thresholds
-
-NIGHTLY_TOOLCHAIN="${TW_COVERAGE_NIGHTLY_TOOLCHAIN:-nightly-2026-04-18}"
-
-mkdir -p "$(dirname "$REPORT_PATH")"
-
-echo "Generating LCOV report at ${REPORT_PATH}"
-if [[ "$BRANCH_COVERAGE" -eq 1 ]]; then
-  if ! command -v rustup >/dev/null 2>&1; then
-    echo "error: rustup is required for branch coverage mode"
+generate_report() {
+  if ! cargo llvm-cov --version >/dev/null 2>&1; then
+    print_install_help
     exit 2
   fi
 
-  if ! rustup toolchain list | grep -q "^${NIGHTLY_TOOLCHAIN}"; then
-    echo "info: installing ${NIGHTLY_TOOLCHAIN} toolchain for branch coverage"
-    rustup toolchain install "${NIGHTLY_TOOLCHAIN}" --profile minimal
+  load_coverage_thresholds
+
+  NIGHTLY_TOOLCHAIN="${TW_COVERAGE_NIGHTLY_TOOLCHAIN:-nightly-2026-04-18}"
+
+  mkdir -p "$(dirname "$REPORT_PATH")"
+
+  echo "Generating LCOV report at ${REPORT_PATH}"
+  if [[ "$BRANCH_COVERAGE" -eq 1 ]]; then
+    if ! command -v rustup >/dev/null 2>&1; then
+      echo "error: rustup is required for branch coverage mode"
+      exit 2
+    fi
+
+    if ! grep -q "^${NIGHTLY_TOOLCHAIN}" <<<"$(rustup toolchain list)"; then
+      echo "info: installing ${NIGHTLY_TOOLCHAIN} toolchain for branch coverage"
+      rustup toolchain install "${NIGHTLY_TOOLCHAIN}" --profile minimal
+    fi
+
+    echo "info: ensuring llvm-tools-preview for ${NIGHTLY_TOOLCHAIN}"
+    rustup component add llvm-tools-preview --toolchain "${NIGHTLY_TOOLCHAIN}"
+
+    cargo +"${NIGHTLY_TOOLCHAIN}" llvm-cov --workspace --all-features --lcov --branch --output-path "$REPORT_PATH" -- --test-threads=1
+  else
+    if ! grep -q '^llvm-tools-preview' <<<"$(rustup component list --installed)"; then
+      echo "info: installing llvm-tools-preview"
+      rustup component add llvm-tools-preview
+    fi
+
+    cargo llvm-cov --workspace --all-features --lcov --output-path "$REPORT_PATH" -- --test-threads=1
   fi
 
-  echo "info: ensuring llvm-tools-preview for ${NIGHTLY_TOOLCHAIN}"
-  rustup component add llvm-tools-preview --toolchain "${NIGHTLY_TOOLCHAIN}"
+  collect_coverage_metrics "$REPORT_PATH"
+  print_coverage_summary "$REPORT_PATH"
+  enforce_coverage_thresholds
+}
 
-  cargo +"${NIGHTLY_TOOLCHAIN}" llvm-cov --workspace --all-features --lcov --branch --output-path "$REPORT_PATH" -- --test-threads=1
+if [[ "$UPLOAD_ONLY" -eq 1 ]]; then
+  UPLOAD=1
+  if [[ ! -s "$REPORT_PATH" ]]; then
+    warn_or_fail_upload "no coverage report to upload at ${REPORT_PATH}"
+    exit 0
+  fi
 else
-  if ! rustup component list --installed | grep -q '^llvm-tools-preview'; then
-    echo "info: installing llvm-tools-preview"
-    rustup component add llvm-tools-preview
-  fi
-
-  cargo llvm-cov --workspace --all-features --lcov --output-path "$REPORT_PATH" -- --test-threads=1
+  generate_report
 fi
-
-collect_coverage_metrics "$REPORT_PATH"
-print_coverage_summary "$REPORT_PATH"
-enforce_coverage_thresholds
 
 if [[ "$UPLOAD" -eq 1 ]]; then
   if ! validate_codacy_auth; then

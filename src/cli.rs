@@ -3,7 +3,7 @@
 use clap::{Parser, ValueEnum};
 use serde::{Deserialize, Serialize};
 
-use crate::ui::animation::MotionMode;
+use crate::{data::http::ensure_trusted_url, ui::animation::MotionMode};
 
 #[derive(Debug, Clone, Copy, ValueEnum, PartialEq, Eq)]
 pub enum UnitsArg {
@@ -214,6 +214,12 @@ impl Cli {
         if self.lon.is_some_and(|lon| !(-180.0..=180.0).contains(&lon)) {
             anyhow::bail!("Longitude must be between -180 and 180");
         }
+        if let Some(url) = self.forecast_url.as_deref() {
+            ensure_trusted_url("--forecast-url", url)?;
+        }
+        if let Some(url) = self.air_quality_url.as_deref() {
+            ensure_trusted_url("--air-quality-url", url)?;
+        }
 
         Ok(())
     }
@@ -330,6 +336,21 @@ mod tests {
             ..Cli::parse_from(["terminal-weather"])
         };
         assert!(cli.validate().is_ok());
+    }
+
+    #[test]
+    fn validate_requires_https_for_remote_endpoint_overrides() {
+        for flag in ["--forecast-url", "--air-quality-url"] {
+            let cleartext =
+                Cli::parse_from(["terminal-weather", flag, "http://weather.example/v1"]);
+            let err = cleartext.validate().expect_err("cleartext override");
+            assert!(err.to_string().starts_with(flag), "{err}");
+
+            for trusted in ["https://weather.example/v1", "http://127.0.0.1:8080/v1"] {
+                let cli = Cli::parse_from(["terminal-weather", flag, trusted]);
+                assert!(cli.validate().is_ok(), "{flag} {trusted}");
+            }
+        }
     }
 
     #[test]

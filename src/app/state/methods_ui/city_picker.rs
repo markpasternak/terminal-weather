@@ -1,3 +1,4 @@
+use crate::app::settings::RECENT_LOCATIONS_MAX;
 use crate::app::state::input::is_city_char;
 use crate::app::state::{AppEvent, AppMode, AppState, LocationKey, RecentLocation};
 use crate::cli::Cli;
@@ -6,7 +7,6 @@ use crate::domain::weather::Location;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use tokio::sync::mpsc;
 
-const HISTORY_MAX: usize = 12;
 const CITY_PICKER_VISIBLE_MAX: usize = 9;
 
 pub(crate) fn handle_vertical_nav(selected: &mut usize, max_index: usize, code: KeyCode) -> bool {
@@ -124,7 +124,9 @@ impl AppState {
             .recent_locations
             .retain(|existing| !existing.same_place(&entry));
         self.settings.recent_locations.insert(0, entry);
-        self.settings.recent_locations.truncate(HISTORY_MAX);
+        self.settings
+            .recent_locations
+            .truncate(RECENT_LOCATIONS_MAX);
         self.city_history_selected = self
             .city_history_selected
             .min(self.settings.recent_locations.len().saturating_sub(1));
