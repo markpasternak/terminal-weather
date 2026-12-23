@@ -17,9 +17,11 @@ name: Release
 permissions:
   contents: read
 
+# A release that is being published must run to its end: stopping it could leave
+# a GitHub release without files, or the Homebrew tap behind.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # This task will run whenever you push a git tag that looks like a version
 # like "1.0.0", "v0.1.0-prerelease.1", "my-app/0.1.0", "releases/v1.0.0", etc.
