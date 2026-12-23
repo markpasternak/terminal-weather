@@ -296,6 +296,7 @@ impl AppState {
             KeyCommand::SetFahrenheit => self.set_units(Units::Fahrenheit),
             KeyCommand::SetCelsius => self.set_units(Units::Celsius),
             KeyCommand::CycleHourlyView => self.command_cycle_hourly_view(),
+            KeyCommand::CycleHeroVisual => self.command_cycle_hero_visual(),
             KeyCommand::Quit | KeyCommand::Refresh => {}
         }
     }
@@ -320,6 +321,12 @@ impl AppState {
 
     fn command_cycle_hourly_view(&mut self) {
         self.settings.hourly_view = cycle(&HOURLY_VIEW_OPTIONS, self.hourly_view_mode, 1);
+        self.apply_runtime_settings();
+        self.persist_settings();
+    }
+
+    fn command_cycle_hero_visual(&mut self) {
+        self.settings.hero_visual = cycle(&HERO_VISUAL_OPTIONS, self.settings.hero_visual, 1);
         self.apply_runtime_settings();
         self.persist_settings();
     }

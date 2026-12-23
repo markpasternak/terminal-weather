@@ -4,7 +4,7 @@ expression: "render_with_hourly_mode_to_string(120, 40, 61, HourlyViewMode::Hybr
 ---
 ╭Current · L cities · S settings · ? help──────────────────────────────────────────────────────────────────────────────╮
 │ ▀▀▜▛°C  Slight rain                                     │                                                            │
-│  ▗▛     H:9°  L:3°  Feels 6°                            │  Atmos Canvas · Rain                             ‹V›       │
+│  ▗▛     H:9°  L:3°  Feels 6°                            │  Atmos Canvas · Rain                             ‹H›       │
 │  █      Stockholm, Stockholm, Sweden                    │                         ░                        7°C ☂     │
 │ Now action: keep precipitation gear ready               │                        ░░░▒▒░                      ╱       │
 │ Next change in 8h: Temperature rises to 9°C             │      ░▒▒▒▒░           ░░◉░░▒░╱               ░▒▒▒▒▒░       │

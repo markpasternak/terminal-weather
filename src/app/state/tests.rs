@@ -46,7 +46,7 @@ fn initial_selected_location_respects_cli_city_override() {
 fn settings_hint_explains_hero_visual() {
     let mut state = AppState::new(&crate::test_support::state_test_cli());
     state.settings_selected = super::SettingsSelection::HeroVisual;
-    assert!(state.settings_hint().contains("Current panel right side"));
+    assert!(state.settings_hint().contains("Current panel:"));
 }
 
 #[test]

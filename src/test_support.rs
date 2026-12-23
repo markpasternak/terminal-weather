@@ -144,6 +144,10 @@ pub(crate) fn sample_bundle() -> ForecastBundle {
     }
 }
 
+pub(crate) fn test_theme() -> crate::ui::theme::Theme {
+    crate::ui::theme::resolved_theme(&crate::app::state::AppState::new(&state_test_cli()))
+}
+
 pub(crate) fn test_motion_context() -> UiMotionContext {
     UiMotionContext {
         elapsed_seconds: 1.0,

@@ -3,7 +3,7 @@ source: tests/render_snapshots.rs
 expression: "render_with_hourly_mode_to_string(80, 24, 61, HourlyViewMode::Chart)"
 ---
 ╭Current · L cities · S settings · ? help──────────────────────────────────────╮
-│▀▀▜▛°C  Slight rain                          │Atmos Canvas · Rain     ‹V›     │
+│▀▀▜▛°C  Slight rain                          │Atmos Canvas · Rain     ‹H›     │
 │ ▗▛     H:9°  L:3°  Feels 6°                 │    .--.                        │
 │ █      Stockholm, Stockholm, Sweden         │ .-(____)-.                     │
 │Now action: keep precipitation gear ready    │   / / / /                      │

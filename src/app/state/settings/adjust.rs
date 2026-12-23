@@ -1,8 +1,8 @@
 use super::super::AppState;
 use super::super::SettingsEntry;
 use super::options::{
-    HOURLY_VIEW_OPTIONS, REFRESH_OPTIONS, SETTINGS_ORDER, SettingsSelection, THEME_LABELS,
-    THEME_OPTIONS,
+    HERO_VISUAL_OPTIONS, HOURLY_VIEW_OPTIONS, REFRESH_OPTIONS, SETTINGS_ORDER, SettingsSelection,
+    THEME_LABELS, THEME_OPTIONS,
 };
 use crate::cli::{HeroVisualArg, IconMode, ThemeArg};
 use crate::domain::weather::{HourlyViewMode, Units};
@@ -116,11 +116,7 @@ fn adjust_hourly_view_setting(state: &mut AppState, direction: i8) -> bool {
 fn adjust_hero_visual_setting(state: &mut AppState, direction: i8) -> bool {
     adjust_cycle_setting(
         &mut state.settings.hero_visual,
-        &[
-            HeroVisualArg::AtmosCanvas,
-            HeroVisualArg::GaugeCluster,
-            HeroVisualArg::SkyObservatory,
-        ],
+        &HERO_VISUAL_OPTIONS,
         direction,
     )
 }
@@ -212,13 +208,13 @@ fn hero_visual_name(mode: HeroVisualArg) -> &'static str {
 fn hero_visual_hint(mode: HeroVisualArg) -> &'static str {
     match mode {
         HeroVisualArg::AtmosCanvas => {
-            "Current panel right side: data-driven terrain + condition sky overlays"
+            "Current panel: a landscape in the light and the weather of this moment (H switches)"
         }
         HeroVisualArg::GaugeCluster => {
-            "Current panel right side: live instrument panel (temp, humidity, wind, pressure, UV)"
+            "Current panel: round instruments for temperature, wind, rain, pressure, UV and air (H switches)"
         }
         HeroVisualArg::SkyObservatory => {
-            "Current panel right side: sun/moon arc with observatory timeline and astronomy metrics"
+            "Current panel: the paths of the sun and the moon over one day (H switches)"
         }
     }
 }

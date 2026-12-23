@@ -3,7 +3,7 @@ source: tests/render_snapshots.rs
 expression: "render_help_to_string(100, 30, 61)"
 ---
 ╭Current · L cities · S settings · ? help──────────────────────────────────────────────────────────╮
-│▀▀▜▛°C  Slight rain                            │  Atmos Canvas · Rain                   ‹V›       │
+│▀▀▜▛°C  Slight rain                            │  Atmos Canvas · Rain                   ‹H›       │
 │ ▗▛     ╭Help────────────────────────────────────────────────────────────────────────────╮        │
 │ █      │Start here                                                                      │        │
 │Now acti│1) Read top-left triad: now action, next change, confidence/freshness           │        │
@@ -28,7 +28,7 @@ expression: "render_help_to_string(100, 30, 61)"
 │Thu  ☂  │Customize visuals                                                               │        │
 │Fri  ☂  │Open settings with S for theme, icons, and hourly view                          │        │
 │Sat  ☂  │Use V to cycle hourly views quickly                                             │        │
-│Sun  ☂  │Type :theme <name> or :view <table|hybrid|chart>                                │        │
+│Sun  ☂  │Use H to switch between landscape, instruments and sun path                     │        │
 │Mon  ☂  ╰────────────────────────────────────────────────────────────────────────────────╯        │
 │Tue  ☂   3°    ····━━━━━━━━━━━━━━━━━━━━━━━━━━━╸·· 13°    5.5                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

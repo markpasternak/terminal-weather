@@ -32,6 +32,7 @@ fn command_from_char_maps_known_commands() {
     assert_eq!(command_from_char('f'), Some(KeyCommand::SetFahrenheit));
     assert_eq!(command_from_char('c'), Some(KeyCommand::SetCelsius));
     assert_eq!(command_from_char('v'), Some(KeyCommand::CycleHourlyView));
+    assert_eq!(command_from_char('h'), Some(KeyCommand::CycleHeroVisual));
     assert_eq!(command_from_char('x'), None);
 }
 
@@ -142,6 +143,23 @@ async fn handle_char_command_cycles_hourly_view() {
         .await
         .expect("v command");
     assert_eq!(state.hourly_view_mode, HourlyViewMode::Table);
+}
+
+#[tokio::test]
+async fn h_cycles_the_hero_visual_and_wraps() {
+    let mut state = state();
+    let (tx, _rx) = mpsc::channel(2);
+    let cli = crate::test_support::state_test_cli();
+    let first = state.settings.hero_visual;
+    let mut seen = Vec::new();
+    for _ in 0..3 {
+        let key = KeyEvent::new(KeyCode::Char('h'), KeyModifiers::NONE);
+        let pressed = state.handle_char_command(key, &tx, &cli).await;
+        pressed.expect("h command");
+        seen.push(state.settings.hero_visual);
+    }
+    assert_eq!(seen[2], first);
+    assert!(seen[0] != first && seen[1] != first && seen[0] != seen[1]);
 }
 
 #[test]

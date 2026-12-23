@@ -211,17 +211,20 @@ fn hail_strength(weather_code: u8) -> f32 {
 }
 
 /// Hours of sunrise and sunset on a date, or on the nearest day that has them.
-#[allow(clippy::cast_precision_loss)]
 pub(super) fn sun_times(bundle: &ForecastBundle, date: Option<NaiveDate>) -> (f32, f32) {
+    let first = bundle.daily.first().map(|day| day.date);
+    date.and_then(|date| known_sun_times(bundle, date))
+        .or_else(|| known_sun_times(bundle, first?))
+        .map_or((6.0, 18.0), |[sunrise, sunset]| (sunrise, sunset))
+}
+
+/// Hours of sunrise and sunset on a date. In polar day and night there are none.
+#[allow(clippy::cast_precision_loss)]
+pub(super) fn known_sun_times(bundle: &ForecastBundle, date: NaiveDate) -> Option<[f32; 2]> {
     let hours = |time: NaiveDateTime| time.hour() as f32 + time.minute() as f32 / 60.0;
-    let day = bundle
-        .daily
-        .iter()
-        .find(|day| Some(day.date) == date)
-        .or_else(|| bundle.daily.first());
-    day.and_then(|day| Some((hours(day.sunrise?), hours(day.sunset?))))
-        .filter(|(sunrise, sunset)| sunrise < sunset)
-        .unwrap_or((6.0, 18.0))
+    let day = bundle.daily.iter().find(|day| day.date == date)?;
+    let times = [hours(day.sunrise?), hours(day.sunset?)];
+    (times[0] < times[1]).then_some(times)
 }
 
 /// The forecast decides whether it is day. The clock only says how far along,
@@ -320,7 +323,7 @@ fn fog_strength(visibility_m: f32, category: WeatherCategory) -> f32 {
 }
 
 #[allow(clippy::cast_possible_truncation)]
-fn place_seed(bundle: &ForecastBundle) -> u32 {
+pub(super) fn place_seed(bundle: &ForecastBundle) -> u32 {
     let tenth = |degrees: f64| (degrees * 10.0).round() as i32;
     let place = (
         tenth(bundle.location.latitude),

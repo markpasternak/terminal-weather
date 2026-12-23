@@ -1,11 +1,12 @@
 pub mod background;
+mod dials;
 mod header;
 pub mod landmark_panel;
 mod numerals;
+mod scene_panel;
 mod shared;
 #[cfg(test)]
 mod test_support;
-mod vista_panel;
 pub mod weather;
 pub mod weather_expanded;
 
@@ -47,12 +48,12 @@ fn inset_rect(r: Rect, dw: u16, dh: u16) -> Rect {
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState, _cli: &Cli) {
     let theme = resolved_theme(state);
     let inner = panel_block().inner(area);
-    let columns = split_hero_columns(inner);
     let capability = detect_color_capability(state.color_mode);
-    let has_scene = vista_panel::fits(inner, state, capability);
+    let has_scene = scene_panel::fits(inner, state, capability);
+    let columns = split_hero_columns(inner, has_scene);
     render_hero_background(frame, area, state, theme, !has_scene);
     if has_scene {
-        vista_panel::render(frame, inner, columns[0].width, state, capability);
+        scene_panel::render(frame, inner, columns[0].width, state, (theme, capability));
     }
 
     let title_prefix = if state.panel_focus == crate::app::state::PanelFocus::Hero {
@@ -238,8 +239,11 @@ fn cloud_mix(density: CloudDensity) -> f32 {
     }
 }
 
-fn split_hero_columns(inner: Rect) -> Vec<Rect> {
-    if inner.width < 58 || inner.height < 8 {
+/// The text on the left and the picture on the right. A scene still works in few
+/// rows, while the character visuals need more.
+fn split_hero_columns(inner: Rect, has_scene: bool) -> Vec<Rect> {
+    let rows = if has_scene { 6 } else { 8 };
+    if inner.width < 58 || inner.height < rows {
         return vec![inner];
     }
 

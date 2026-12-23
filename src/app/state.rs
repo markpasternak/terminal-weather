@@ -31,7 +31,7 @@ use crate::{
     ui::animation::{AnimationClockState, MotionMode, SceneTransitionState, WeatherMotionProfile},
     ui::layout::visible_hour_count,
     ui::particles::ParticleEngine,
-    ui::widgets::landmark::vista::{PanoramaCache, VistaCache},
+    ui::widgets::landmark::vista::{PanoramaCache, VistaCache, dome::DomeCache},
     update::UpdateStatus,
 };
 
@@ -46,7 +46,7 @@ use input::command_char;
 pub(crate) use input::initial_selected_location;
 pub(crate) use settings::SETTINGS_ORDER;
 pub use settings::SettingsSelection;
-use settings::{HOURLY_VIEW_OPTIONS, cycle};
+use settings::{HERO_VISUAL_OPTIONS, HOURLY_VIEW_OPTIONS, cycle};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppMode {
@@ -182,6 +182,7 @@ pub struct AppState {
     pub motion_mode: MotionMode,
     pub active_transition: Option<SceneTransitionState>,
     pub vista_cache: VistaCache,
+    pub dome_cache: DomeCache,
     pub week_cache: PanoramaCache,
     pub hours_cache: PanoramaCache,
     pub parts_cache: PanoramaCache,
@@ -254,6 +255,7 @@ impl AppState {
             motion_mode: settings.motion_mode,
             active_transition: None,
             vista_cache: VistaCache::default(),
+            dome_cache: DomeCache::default(),
             week_cache: PanoramaCache::default(),
             hours_cache: PanoramaCache::default(),
             parts_cache: PanoramaCache::default(),

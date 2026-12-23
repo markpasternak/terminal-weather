@@ -115,7 +115,8 @@ impl Light {
     }
 }
 
-fn clear_sky(hours: f32) -> SkyColors {
+/// The sky without clouds, by the hours that the sun has been up.
+pub(super) fn clear_sky(hours: f32) -> SkyColors {
     let after = CLEAR_SKIES.partition_point(|(at, _)| *at <= hours);
     match (
         CLEAR_SKIES.get(after.wrapping_sub(1)),

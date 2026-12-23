@@ -82,7 +82,7 @@ fn render_title_bar(frame: &mut Frame, area: Rect, has_title: bool, label: &str,
         width: area.width,
         height: 1,
     };
-    let hint = "‹V›";
+    let hint = "‹H›";
     let label_max = area.width as usize - hint.len() - 2;
     let truncated_label: String = label.chars().take(label_max).collect();
     let pad = area
