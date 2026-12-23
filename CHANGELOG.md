@@ -2,38 +2,67 @@
 
 ## [Unreleased]
 
-`terminal-weather` unreleased work focuses on the scriptable surface and defense-in-depth. One-shot output grows from a plain snapshot into a colored dashboard with a machine-readable twin, and the network/config paths pick up several hardening fixes.
+The app becomes a window on the weather. Every panel is now a scene that shows what the forecast says, down to the height of the sun and the thickness of the clouds, and there is a full screen and sound to go with it. It starts at once with the last forecast, needs less of your machine, and works in every terminal that the last version worked in.
 
-### Highlights
+### Scenes
 
-- `--one-shot` output is now styled and much richer: colored temperatures, wind direction, sunrise/sunset, UV, air quality, derived weather alerts, a next-change insight line, a colored 24-hour temperature strip with rain-chance band, and per-day min/max range bars scaled to the week.
-- New `--format json` emits a stable versioned schema (location, current, 24 hourly entries, daily, air quality, alerts) for `jq`, status bars, and automation.
-- One-shot now auto-detects your location via GeoIP when the city is omitted, matching interactive behavior, and honors `--forecast-url`/`--air-quality-url` overrides.
-- New `--days <1-7>`, `--completions <shell>` (bash/zsh/fish/etc. via clap_complete), and `--config-path` flags.
+- The current weather stands in front of a landscape of mountains, a lake and a cabin, drawn in four pixels per character. Sun, moon and stars stand where they stand at the place, and clouds, rain, snow, fog, wind and lightning follow the forecast.
+- `H` shows eight instruments, and then one day of sun and moon with its hours of light. The phase of the moon is right now. It was off before.
+- The hourly chart has the sky of every hour behind it. *Hybrid* has a card for each part of the day, and the table lies on the same sky, dimmed.
+- The 7-day panel is one landscape under seven skies, with the highs and lows as a curve.
+- Loading and errors fill the screen with a scene as well, and dialogs open as frosted glass over it. A forecast that is too old loses its colour.
+- The `auto` theme takes its colours from the sky at the place and the hour, and keeps the panels dark enough to read.
 
-### UX and quality improvements
+### New
 
-- One-shot color respects `--color`, `NO_COLOR`, `TERM=dumb`, and TTY detection, so piped output stays clean.
-- Fetch errors now lead with an actionable hint ("Can't reach the weather service - check your connection") while preserving the technical detail; unknown-city errors suggest the next step.
-- When GeoIP auto-detection fails, the footer now says so instead of silently showing Stockholm.
-- `Home`/`End` jump the hourly cursor to now / the last hour, and the wide footer advertises the `F/C` unit toggle.
+- **Full screen:** `Z`, `:full` or `--full-screen`. The arrow keys go through the forecast hour by hour, and `Space` plays it as a time-lapse.
+- **Sound:** `M` or `--sound` for rain, wind, thunder, water, birds, crickets and an owl, made while they play and in step with the forecast. `-` and `+` change the volume. Sound is off by default. On Linux it plays through `pacat`, `pw-cat`, `aplay` or `play`.
+- **Command bar:** it lists what fits while you type, completes with `Tab`, shows themes before you choose them, and remembers earlier commands.
+- **City picker:** recent places are cards with a window on their sky. Typing filters them, and `Ctrl+Z` brings back a removed one.
+- **Instant start:** the last forecast is on screen at once, also without a network, while the app fetches a new one.
+- **Walkthrough:** `--demo` shows the whole app in a minute, with made-up weather and without a network.
+- **Scripts:** `--one-shot` has colours, alerts, the next 24 hours and the days ahead, and finds your place if you name none. `--format json` has the same in a stable format, and `--days`, `--completions` and `--config-path` are new.
+- **Documentation:** a [guide](docs/guide.md) with every key, command and option, and a site around it.
+
+### Changed
+
+- The hourly panel starts as a chart. Your saved choice stays.
+- `Delete` in the city picker removes the picked place. It used to remove all of them, which now has its own line in the list.
+- Alerts take turns, four seconds each.
+- Lightning lights up the sky instead of the whole panel.
+- `Home` and `End` go to now and to the last hour, and the footer shows only the keys that fit.
+- Errors say what to do next, and the app tells you if it could not find out where you are.
+
+### Fixed
+
+- Options win over saved settings, also when they name a default. `--units celsius` did nothing with Fahrenheit saved.
+- Temperature colours and the change over the next 6 hours were wrong in Fahrenheit.
+- Windows gets true colour in Windows Terminal and in its console, and keeps its settings, in `%APPDATA%\terminal-weather`.
+- `--demo` leaves your saved settings alone. It used to delete them.
+- Settings that the app cannot read cost only the values that are wrong, and the file as it was stays as `settings.json.bak`.
+- Hero metrics and the hybrid hourly view no longer overlap in small windows.
+- A search or a slow network no longer stops the screen, and an old answer no longer replaces a newer one.
+
+### Lighter
+
+- The app draws as often as the scene needs: 20 times a second in the rain, and far less under a clear sky.
+- In VS Code and other terminals made with xterm.js, scenes use fewer shades, so that the memory of the terminal stays small.
+- 256 colours show the same scenes without bands in the sky, and 16 colours get plain panels on black or white.
 
 ### Security
 
-- Text sanitization now also strips Unicode bidi controls and zero-width characters from network-sourced names, closing a Trojan-Source-style spoofing vector.
-- The update-check URL override is validated by parsing the URL (scheme and exact loopback host) instead of prefix matching; the GeoIP endpoint override (`TERMINAL_WEATHER_GEOIP_URL`) uses the same rule.
-- Settings are written atomically (temp file + rename), so a crash can no longer truncate `settings.json`.
-- Forecast, geocoding, and GeoIP clients no longer follow HTTP redirects.
-- `--forecast-url`, `--air-quality-url`, and their environment variables must be HTTPS or loopback again. The check was dropped by accident, so location coordinates could be sent in cleartext. Untrusted endpoints now fail with a clear error.
-- All HTTP clients, including the update check, share one hardened configuration: HTTPS only, no redirects, bounded time and response size.
-- Dependencies with 20 published advisories (TLS, HTTP/2, JSON, and URL parsing among them) are updated to patched releases, and a scheduled workflow now audits them.
-- Settings are written through an unpredictable, exclusively created temp file, so a planted symlink cannot redirect the write. Saved places are validated and cleaned on load.
+- Dependencies with 20 published advisories (TLS, HTTP/2, JSON and URL parsing among them) are updated, and a scheduled workflow audits them every week.
+- `--forecast-url`, `--air-quality-url` and their environment variables must be HTTPS or loopback again. The check was dropped by accident, so location coordinates could be sent in cleartext.
+- All HTTP clients share one hardened configuration: HTTPS only, no redirects, bounded time and response size. The addresses for the update check and for GeoIP are parsed and checked in the same way.
+- Settings are written to an exclusively created temporary file and then moved, so that neither a crash nor a planted symlink can damage them. Saved places are validated on load, and only you can read the files.
+- Names from the network lose Unicode bidi controls and zero-width characters, which could be used to disguise text.
 - CI exposes the Codacy tokens only to the upload step instead of to every build script and test.
 
-### Maintenance
+### For contributors
 
-- One-shot rendering moved to a dedicated `src/one_shot.rs` module; sparkline/block-ramp math and the capped HTTP body reader are now shared helpers instead of five copies.
-- Removed the unused `thiserror` dependency, dead theme-spec fields, and production `expect()` calls in the auto palette.
+- Tests also run on macOS and Windows for every pull request.
+- `scripts/record-demo.sh` records the walkthrough for the README and the site.
+- `cpal` is new for sound on macOS and Windows, and `thiserror` is gone.
 
 ## [0.9.0] - 2026-03-07
 
