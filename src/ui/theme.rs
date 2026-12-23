@@ -33,7 +33,7 @@ use capability::detect_color_capability_from;
 #[cfg(test)]
 use contrast::{contrast_ratio, min_contrast_ratio, relative_luminance};
 use contrast::{ensure_contrast, ensure_contrast_multi, luma, mix_rgb};
-pub use quantize::quantize;
+pub use quantize::{quantize, terminal_rgb};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColorCapability {
@@ -42,7 +42,7 @@ pub enum ColorCapability {
     Basic16,
 }
 
-type Rgb = (u8, u8, u8);
+pub type Rgb = (u8, u8, u8);
 type ThemeSeed = (Rgb, Rgb, Rgb);
 type Basic16Palette = (Color, Color, Color, Color, Color, Color);
 

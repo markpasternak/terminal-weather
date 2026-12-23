@@ -30,7 +30,9 @@ fn should_force_basic16(mode: ColorArg, term: Option<&str>, no_color: Option<&st
 fn supports_truecolor(colorterm: Option<&str>, term: Option<&str>) -> bool {
     let colorterm = colorterm.unwrap_or_default().to_lowercase();
     let term = term.unwrap_or_default().to_lowercase();
-    truecolor_hint(&colorterm) || truecolor_hint(&term)
+    truecolor_hint(&colorterm)
+        || truecolor_hint(&term)
+        || TRUECOLOR_TERMINALS.iter().any(|name| term.contains(name))
 }
 
 fn truecolor_hint(value: &str) -> bool {
@@ -39,6 +41,10 @@ fn truecolor_hint(value: &str) -> bool {
         || value.contains("-direct")
         || value.ends_with("direct")
 }
+
+/// Terminals that always draw true colour. Their name still arrives over SSH,
+/// where `COLORTERM` usually gets lost.
+const TRUECOLOR_TERMINALS: [&str; 5] = ["kitty", "ghostty", "alacritty", "wezterm", "foot"];
 
 fn supports_256_color(term: Option<&str>) -> bool {
     term.unwrap_or_default().to_lowercase().contains("256color")

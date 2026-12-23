@@ -256,6 +256,13 @@ fn detect_color_capability_respects_mode_and_env_overrides() {
             ColorCapability::TrueColor,
         ),
         (
+            ColorArg::Auto,
+            Some("xterm-kitty"),
+            None,
+            None,
+            ColorCapability::TrueColor,
+        ),
+        (
             ColorArg::Never,
             Some("xterm-256color"),
             Some("truecolor"),
