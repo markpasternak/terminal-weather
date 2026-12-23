@@ -285,23 +285,17 @@ fn temp_color_covers_all_five_bands() {
         ColorCapability::TrueColor,
         ThemeArg::Nord,
     );
-    // Each branch: <= -8, <= 2, <= 16, <= 28, > 28
-    let freezing = temp_color(&theme, -10.0);
-    let cold = temp_color(&theme, 0.0);
-    let mild = temp_color(&theme, 10.0);
-    let warm = temp_color(&theme, 22.0);
-    let hot = temp_color(&theme, 35.0);
-
-    // All should return a Color (just verify they differ)
-    assert_ne!(freezing, hot);
-    assert_ne!(cold, warm);
-    assert_ne!(mild, hot);
-    // Boundary checks — result should equal the expected field
-    assert_eq!(freezing, theme.temp_freezing);
-    assert_eq!(cold, theme.temp_cold);
-    assert_eq!(mild, theme.temp_mild);
-    assert_eq!(warm, theme.temp_warm);
-    assert_eq!(hot, theme.temp_hot);
+    // The five theme colours are the stops of the scale.
+    assert_eq!(temp_color(&theme, -12.0), theme.temp_freezing);
+    assert_eq!(temp_color(&theme, -1.0), theme.temp_cold);
+    assert_eq!(temp_color(&theme, 10.0), theme.temp_mild);
+    assert_eq!(temp_color(&theme, 21.0), theme.temp_warm);
+    assert_eq!(temp_color(&theme, 32.0), theme.temp_hot);
+    // Beyond them the outer colours stay.
+    assert_eq!(temp_color(&theme, -40.0), theme.temp_freezing);
+    assert_eq!(temp_color(&theme, 50.0), theme.temp_hot);
+    // Every degree in between has its own shade.
+    assert_ne!(temp_color(&theme, 14.0), temp_color(&theme, 15.0));
 }
 
 #[test]

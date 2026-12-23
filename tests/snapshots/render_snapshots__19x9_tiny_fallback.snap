@@ -2,7 +2,7 @@
 source: tests/render_snapshots.rs
 expression: "render_to_string(19, 9, 0)"
 ---
-┌terminal weather─┐
+╭terminal weather─╮
 │terminal-weather │
 │ .--.   .--.     │
 │ (tw)---(wx)     │
@@ -10,4 +10,4 @@ expression: "render_to_string(19, 9, 0)"
 │                 │
 │7° Clear sky     │
 │Now action: keep │
-└─────────────────┘
+╰─────────────────╯

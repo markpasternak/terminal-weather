@@ -6,12 +6,20 @@ use crate::domain::weather::ForecastBundle;
 use crate::test_support::sample_bundle;
 use crate::ui::animation::{MotionMode, SeededMotion, UiMotionContext};
 use crate::ui::particles::Strike;
-use crate::ui::pixel::{PixelCanvas, Rgb};
+use crate::ui::pixel::{PixelCanvas, Rgb, Stage};
 use crate::ui::theme::ColorCapability;
 
 const SUNRISE: u32 = 6;
 const SUNSET: u32 = 18;
-const SIZE: (u16, u16) = (60, 14);
+const SIZE: Stage = stage(60, 14);
+
+const fn stage(columns: u16, rows: u16) -> Stage {
+    Stage {
+        margin: 0,
+        columns,
+        rows,
+    }
+}
 
 fn motion(seconds: f32) -> UiMotionContext {
     UiMotionContext {
@@ -56,12 +64,16 @@ fn bundle(code: u8, hour: u32) -> ForecastBundle {
 
 fn scene(bundle: &ForecastBundle, seconds: f32) -> PixelCanvas {
     let vista = Vista::from_bundle(bundle, motion(seconds), None);
-    VistaCache::default().paint(&vista, SIZE.0, SIZE.1)
+    VistaCache::default().paint(&vista, SIZE)
 }
 
 fn cells(canvas: &PixelCanvas) -> Buffer {
-    let (columns, rows) = canvas.size();
-    let area = Rect::new(0, 0, columns, rows);
+    let Stage {
+        margin,
+        columns,
+        rows,
+    } = canvas.stage();
+    let area = Rect::new(0, 0, margin + columns, rows);
     let mut buf = Buffer::empty(area);
     canvas.render(area, &mut buf, ColorCapability::TrueColor, |_, _| 1.0);
     buf
@@ -73,7 +85,7 @@ fn brightness(buf: &Buffer) -> f32 {
         .iter()
         .filter_map(|cell| Rgb::from_color(cell.bg))
         .map(Rgb::luma);
-    let count = f32::from(SIZE.0) * f32::from(SIZE.1);
+    let count = f32::from(SIZE.columns) * f32::from(SIZE.rows);
     lumas.sum::<f32>() / count
 }
 
@@ -88,12 +100,12 @@ fn count_symbols(buf: &Buffer, symbols: &[&str]) -> usize {
 fn every_condition_paints_at_every_hour_and_size() {
     for code in [0, 2, 3, 45, 56, 61, 65, 71, 75, 77, 95, 99, 200] {
         for hour in [0, 5, 6, 12, 17, 18, 23] {
-            for (columns, rows) in [(22, 6), (60, 14), (140, 22)] {
+            for size in [stage(22, 6), SIZE, Stage { margin: 50, ..SIZE }] {
                 let bundle = bundle(code, hour);
                 let strike = Some(Strike { age: 0.0, id: 3 });
                 let vista = Vista::from_bundle(&bundle, motion(40.0), strike);
-                let canvas = VistaCache::default().paint(&vista, columns, rows);
-                assert_eq!(canvas.size(), (columns, rows));
+                let canvas = VistaCache::default().paint(&vista, size);
+                assert_eq!(canvas.stage(), size);
             }
         }
     }
@@ -203,7 +215,7 @@ fn lightning_lights_up_storms_only() {
     let strike = Some(Strike { age: 0.02, id: 4 });
     let shown = |code, strike| {
         let vista = Vista::from_bundle(&bundle(code, 23), motion(1.0), strike);
-        brightness(&cells(&VistaCache::default().paint(&vista, SIZE.0, SIZE.1)))
+        brightness(&cells(&VistaCache::default().paint(&vista, SIZE)))
     };
     assert!(shown(95, strike) > shown(95, None) + 15.0);
     assert!((shown(0, strike) - shown(0, None)).abs() < f32::EPSILON);
@@ -226,9 +238,22 @@ fn cached_backdrop_matches_a_fresh_scene() {
     // Two frames within one step of the slow clock, then one in the next.
     for seconds in [5.01, 5.04, 5.21] {
         let vista = Vista::from_bundle(&wet, motion(seconds), None);
-        let cached = cells(&cache.paint(&vista, SIZE.0, SIZE.1));
+        let cached = cells(&cache.paint(&vista, SIZE));
         assert_eq!(cached, cells(&scene(&wet, seconds)), "at {seconds}");
     }
     let resized = Vista::from_bundle(&wet, motion(5.21), None);
-    assert_eq!(cache.paint(&resized, 30, 8).size(), (30, 8));
+    assert_eq!(cache.paint(&resized, stage(30, 8)).stage(), stage(30, 8));
+}
+
+#[test]
+fn scenery_runs_on_through_the_margin() {
+    let bundle = bundle(0, 12);
+    let wide = Stage { margin: 40, ..SIZE };
+    let vista = Vista::from_bundle(&bundle, motion(0.0), None);
+    let canvas = VistaCache::default().paint(&vista, wide);
+    let plain = scene(&bundle, 0.0);
+    let point = |x: f32| crate::ui::pixel::canvas::Point { x, y: 25.0 };
+    // The stage itself does not change, and the lake continues to its left.
+    assert_eq!(canvas.sample(point(20.0)), plain.sample(point(20.0)));
+    assert!(canvas.sample(point(-30.0)).luma() > 10.0);
 }

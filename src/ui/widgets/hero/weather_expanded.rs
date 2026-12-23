@@ -18,35 +18,30 @@ use crate::{
     app::state::AppState,
     domain::weather::{
         AirQualityCategory, ForecastBundle, HourlyForecast, convert_temp, round_temp,
-        round_wind_speed, weather_code_to_category, weather_label_for_time,
+        round_wind_speed,
     },
-    ui::{
-        narrative::build_narrative,
-        theme::{Theme, condition_color},
-    },
+    ui::{narrative::build_narrative, theme::Theme},
 };
 
+mod daylight;
 mod metrics_grid;
 mod trends;
 
 use super::{
+    header::header_lines,
     shared as hero_shared,
     weather::{
         HeroScale, cloud_layers_from_hourly, compass, format_cloud_layers, format_visibility,
-        pressure_trend_marker,
+        pressure_trend_marker, wind_arrow,
     },
 };
+use daylight::daylight_line;
 use metrics_grid::build_metric_grid;
-use trends::{build_expanded_trend_lines, collect_trend_series};
+use trends::build_expanded_trend_lines;
 
 #[derive(Debug)]
 struct ExpandedTopData {
-    temp: i32,
-    unit_symbol: &'static str,
-    condition: String,
-    condition_color: Color,
-    location: String,
-    high_low: Option<(i32, i32)>,
+    header: Vec<Line<'static>>,
     freshness: &'static str,
     freshness_color: Color,
     updated: String,
@@ -59,9 +54,9 @@ struct ExpandedTopData {
 
 #[derive(Debug)]
 struct ExpandedMetricsData {
-    feels: i32,
     dew: i32,
     wind_dir: String,
+    wind_arrow: char,
     wind: i32,
     gust: i32,
     visibility: String,
@@ -72,22 +67,9 @@ struct ExpandedMetricsData {
     cloud_split: String,
     uv_today: String,
     precip_probability: String,
-    sunrise: String,
-    sunset: String,
     aqi: String,
     aqi_category: AirQualityCategory,
     aqi_available: bool,
-}
-
-#[derive(Debug)]
-struct ExpandedTrendsData {
-    chart_width: usize,
-    temp_values: Vec<f32>,
-    pressure_values: Vec<f32>,
-    gust_values: Vec<f32>,
-    precip_values: Vec<f32>,
-    cloud_values: Vec<f32>,
-    visibility_values: Vec<f32>,
 }
 
 pub fn render_weather_info_expanded(
@@ -96,7 +78,6 @@ pub fn render_weather_info_expanded(
     state: &AppState,
     theme: Theme,
     weather: &ForecastBundle,
-    code: u8,
 ) {
     let scale = HeroScale::for_area(area);
     let sections = expanded_sections(area);
@@ -104,14 +85,12 @@ pub fn render_weather_info_expanded(
     let metrics_area = sections[1];
     let trend_area = sections[2];
 
-    let top_data = build_expanded_top_data(state, weather, theme, code);
+    let top_data = build_expanded_top_data(state, weather, theme, usize::from(area.width));
     let metrics_data = build_expanded_metrics_data(state, weather);
-
-    let trends_data = collect_trend_series(weather, state.units, trend_area, scale);
 
     frame.render_widget(
         Paragraph::new(apply_top_reveal(
-            build_expanded_top_lines(&top_data, theme, usize::from(top_area.width)),
+            build_expanded_top_lines(top_data, theme, usize::from(top_area.width)),
             state.transition_progress(),
         )),
         top_area,
@@ -120,9 +99,9 @@ pub fn render_weather_info_expanded(
     frame.render_widget(
         Paragraph::new(build_metric_grid(
             &metrics_data,
+            daylight_line(weather, theme, usize::from(metrics_area.width)),
             theme,
-            metrics_area.width,
-            metrics_area.height,
+            metrics_area,
             scale,
         )),
         metrics_area,
@@ -130,9 +109,10 @@ pub fn render_weather_info_expanded(
 
     frame.render_widget(
         Paragraph::new(build_expanded_trend_lines(
-            &trends_data,
-            trend_area.height,
             weather,
+            state.units,
+            trend_area,
+            scale.chart_max_width(),
             theme,
         )),
         trend_area,
@@ -160,9 +140,9 @@ fn apply_top_reveal(
 
 fn expanded_sections(area: Rect) -> std::rc::Rc<[Rect]> {
     let (top, metrics, trends) = match area.height {
-        20.. => (6, 5, 4),
-        16..=19 => (5, 4, 4),
-        _ => (4, 4, 3),
+        20.. => (7, 5, 4),
+        16..=19 => (6, 4, 4),
+        _ => (5, 4, 3),
     };
     Layout::vertical([
         Constraint::Length(top),
@@ -176,21 +156,12 @@ fn build_expanded_top_data(
     state: &AppState,
     weather: &ForecastBundle,
     theme: Theme,
-    code: u8,
+    width: usize,
 ) -> ExpandedTopData {
     let (freshness, freshness_color) = freshness_status(state, theme);
     let narrative = build_narrative(state, weather);
     ExpandedTopData {
-        temp: weather.current_temp(state.units),
-        unit_symbol: if state.units == crate::domain::weather::Units::Celsius {
-            "C"
-        } else {
-            "F"
-        },
-        condition: weather_label_for_time(code, weather.current.is_day).to_string(),
-        condition_color: condition_color(&theme, weather_code_to_category(code)),
-        location: weather.location.display_name(),
-        high_low: weather.high_low(state.units),
+        header: header_lines(state, weather, theme, width),
         freshness,
         freshness_color,
         updated: hero_shared::updated_age_label(state),
@@ -220,12 +191,9 @@ fn build_expanded_metrics_data(state: &AppState, weather: &ForecastBundle) -> Ex
         cloud_layers_from_hourly(&weather.hourly).unwrap_or((None, None, None));
     let (aqi, aqi_category, aqi_available) = expanded_aqi_summary(weather);
     ExpandedMetricsData {
-        feels: round_temp(convert_temp(
-            weather.current.apparent_temperature_c,
-            state.units,
-        )),
         dew: round_temp(convert_temp(weather.current.dew_point_2m_c, state.units)),
         wind_dir: compass(weather.current.wind_direction_10m).to_string(),
+        wind_arrow: wind_arrow(weather.current.wind_direction_10m),
         wind: round_wind_speed(weather.current.wind_speed_10m),
         gust: round_wind_speed(weather.current.wind_gusts_10m),
         visibility: format_visibility(weather.current.visibility_m),
@@ -236,8 +204,6 @@ fn build_expanded_metrics_data(state: &AppState, weather: &ForecastBundle) -> Ex
         cloud_split: format_cloud_layers(cloud_low, cloud_mid, cloud_high),
         uv_today: expanded_uv_today(weather),
         precip_probability: expanded_precip_probability(&weather.hourly),
-        sunrise: expanded_sun_time(weather, |day| day.sunrise),
-        sunset: expanded_sun_time(weather, |day| day.sunset),
         aqi,
         aqi_category,
         aqi_available,
@@ -253,29 +219,14 @@ fn expanded_uv_today(weather: &ForecastBundle) -> String {
         .unwrap_or_else(|| "--".to_string())
 }
 
-fn expanded_sun_time(
-    weather: &ForecastBundle,
-    projection: impl Fn(&crate::domain::weather::DailyForecast) -> Option<chrono::NaiveDateTime>,
-) -> String {
-    weather
-        .daily
-        .first()
-        .and_then(projection)
-        .map(|value| value.format("%H:%M").to_string())
-        .unwrap_or_else(|| "--:--".to_string())
-}
-
 /// Lines in order of importance: short areas cut them from the bottom.
 fn build_expanded_top_lines(
-    data: &ExpandedTopData,
+    mut data: ExpandedTopData,
     theme: Theme,
     width: usize,
 ) -> Vec<Line<'static>> {
-    let mut top_lines = vec![
-        expanded_temp_condition_line(data, theme),
-        expanded_location_line(data, theme),
-        expanded_status_line(data, theme, width),
-    ];
+    let mut top_lines = std::mem::take(&mut data.header);
+    top_lines.push(expanded_status_line(&data, theme, width));
     if let Some(fetch_context) = &data.fetch_context {
         top_lines.push(themed_text_line(fetch_context, theme.warning));
     }
@@ -285,34 +236,6 @@ fn build_expanded_top_lines(
     }
     top_lines.push(themed_text_line(&data.confidence_text, theme.muted_text));
     top_lines
-}
-
-fn expanded_temp_condition_line(data: &ExpandedTopData, theme: Theme) -> Line<'static> {
-    Line::from(vec![
-        Span::styled(
-            format!("{}°{}  ", data.temp, data.unit_symbol),
-            Style::default().fg(theme.text).add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(
-            data.condition.clone(),
-            Style::default()
-                .fg(data.condition_color)
-                .add_modifier(Modifier::BOLD),
-        ),
-    ])
-}
-
-fn expanded_location_line(data: &ExpandedTopData, theme: Theme) -> Line<'static> {
-    if let Some((high, low)) = data.high_low {
-        return Line::from(vec![
-            Span::styled(
-                format!("H:{high}°  L:{low}°  "),
-                Style::default().fg(theme.text),
-            ),
-            Span::styled(data.location.clone(), Style::default().fg(theme.muted_text)),
-        ]);
-    }
-    themed_text_line(&data.location, theme.muted_text)
 }
 
 fn expanded_status_line(data: &ExpandedTopData, theme: Theme, width: usize) -> Line<'static> {

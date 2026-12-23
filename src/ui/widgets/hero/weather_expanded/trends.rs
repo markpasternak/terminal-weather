@@ -1,149 +1,162 @@
 use super::*;
+use crate::ui::{
+    blocks::{BLOCK_RAMP, DOTTED_BLOCK_RAMP, normalized, ramp_char, value_bounds},
+    pixel::blend,
+    theme::temp_color,
+};
 
-pub(super) fn collect_trend_series(
+const LABEL_COLUMNS: u16 = 8;
+const RANGE_COLUMNS: u16 = 14;
+const HOURS: usize = 24;
+
+/// One value over the next 24 hours, drawn as a row of bars.
+struct Trend {
+    label: &'static str,
+    values: Vec<f32>,
+    range: String,
+    color: TrendColor,
+}
+
+#[derive(Clone, Copy)]
+enum TrendColor {
+    /// Bars take the colour of their temperature. Values are in Celsius.
+    Temperature,
+    /// Bars go from a muted shade at the lowest value to the full colour.
+    Shade(Color),
+}
+
+/// Trends in order of importance, then the summary lines. Short areas cut them
+/// from the bottom.
+pub(super) fn build_expanded_trend_lines(
     weather: &ForecastBundle,
     units: crate::domain::weather::Units,
-    trend_area: Rect,
-    scale: HeroScale,
-) -> ExpandedTrendsData {
-    let chart_width = trend_area
-        .width
-        .saturating_sub(scale.chart_left_padding())
-        .clamp(12, scale.chart_max_width()) as usize;
-    let temp_values = collect_hourly_series(&weather.hourly, |hour| temp_series_value(hour, units));
-    let pressure_values = collect_hourly_series(&weather.hourly, |hour| hour.pressure_msl_hpa);
-    let gust_values = collect_hourly_series(&weather.hourly, |hour| hour.wind_gusts_10m);
-    let precip_values = collect_hourly_series(&weather.hourly, |hour| hour.precipitation_mm);
-    let cloud_values = collect_hourly_series(&weather.hourly, |hour| hour.cloud_cover);
-    let visibility_values = collect_hourly_series(&weather.hourly, visibility_series_value);
-
-    ExpandedTrendsData {
-        chart_width,
-        temp_values,
-        pressure_values,
-        gust_values,
-        precip_values,
-        cloud_values,
-        visibility_values,
-    }
-}
-
-fn collect_hourly_series(
-    hourly: &[HourlyForecast],
-    projection: impl Fn(&HourlyForecast) -> Option<f32>,
-) -> Vec<f32> {
-    hourly
-        .iter()
-        .take(24)
-        .filter_map(projection)
-        .collect::<Vec<_>>()
-}
-
-fn temp_series_value(hour: &HourlyForecast, units: crate::domain::weather::Units) -> Option<f32> {
-    hour.temperature_2m_c
-        .map(|value| convert_temp(value, units))
-}
-
-fn visibility_series_value(hour: &HourlyForecast) -> Option<f32> {
-    hour.visibility_m.map(|value| value / 1000.0)
-}
-
-pub(super) fn build_expanded_trend_lines(
-    data: &ExpandedTrendsData,
-    trend_height: u16,
-    weather: &ForecastBundle,
+    area: Rect,
+    max_width: u16,
     theme: Theme,
 ) -> Vec<Line<'static>> {
-    let mut trend_lines = vec![
-        trend_line(
-            "Temp   ",
-            &data.temp_values,
-            data.chart_width,
-            theme.accent,
-            theme,
-        ),
-        trend_line(
-            "Press  ",
-            &data.pressure_values,
-            data.chart_width,
-            theme.info,
-            theme,
-        ),
-    ];
-
-    append_optional_trend_lines(&mut trend_lines, data, trend_height, theme);
-    append_trend_summary_lines(&mut trend_lines, data, trend_height, weather, theme);
-    trend_lines
+    let width = area
+        .width
+        .saturating_sub(LABEL_COLUMNS + RANGE_COLUMNS)
+        .clamp(12, max_width);
+    let mut lines: Vec<_> = trends(weather, units, theme)
+        .iter()
+        .map(|trend| trend_line(trend, usize::from(width), theme))
+        .collect();
+    append_next_precip_line(&mut lines, weather, theme);
+    append_peak_gust_line(&mut lines, weather, theme);
+    lines.truncate(usize::from(area.height));
+    lines
 }
 
-fn trend_line(
-    label: &'static str,
-    values: &[f32],
-    width: usize,
-    color: Color,
-    theme: Theme,
-) -> Line<'static> {
-    Line::from(vec![
-        Span::styled(label, Style::default().fg(theme.muted_text)),
-        Span::styled(sparkline(values, width), Style::default().fg(color)),
-    ])
-}
-
-fn append_optional_trend_lines(
-    lines: &mut Vec<Line<'static>>,
-    data: &ExpandedTrendsData,
-    trend_height: u16,
-    theme: Theme,
-) {
-    let options: [(u16, &str, &[f32], Color); 4] = [
-        (3, "Gust   ", &data.gust_values, theme.warning),
-        (4, "Precip ", &data.precip_values, theme.info),
-        (5, "Cloud  ", &data.cloud_values, theme.landmark_neutral),
-        (6, "Vis km ", &data.visibility_values, theme.success),
-    ];
-    for (min_height, label, values, color) in options {
-        if trend_height >= min_height {
-            lines.push(trend_line(label, values, data.chart_width, color, theme));
-        }
-    }
-}
-
-fn append_trend_summary_lines(
-    lines: &mut Vec<Line<'static>>,
-    data: &ExpandedTrendsData,
-    trend_height: u16,
+fn trends(
     weather: &ForecastBundle,
+    units: crate::domain::weather::Units,
     theme: Theme,
-) {
-    if trend_height >= 7 {
-        append_temp_span_line(lines, &data.temp_values, theme);
+) -> Vec<Trend> {
+    let hourly = &weather.hourly;
+    let temperatures = hourly_series(hourly, |hour| hour.temperature_2m_c);
+    let shown: Vec<_> = temperatures
+        .iter()
+        .map(|celsius| convert_temp(*celsius, units))
+        .collect();
+    let shade = |label, unit, color, pick: fn(&HourlyForecast) -> Option<f32>| {
+        let values = hourly_series(hourly, pick);
+        Trend {
+            label,
+            range: range_label(&values, unit),
+            values,
+            color: TrendColor::Shade(color),
+        }
+    };
+    vec![
+        Trend {
+            label: "Temp",
+            values: temperatures,
+            range: range_label(&shown, "°"),
+            color: TrendColor::Temperature,
+        },
+        shade("Precip", "mm", theme.info, |hour| hour.precipitation_mm),
+        shade("Gust", "m/s", theme.warning, |hour| {
+            hour.wind_gusts_10m.map(|kmh| kmh / 3.6)
+        }),
+        shade("Cloud", "%", theme.landmark_neutral, |hour| {
+            hour.cloud_cover
+        }),
+        shade("Press", "hPa", theme.accent, |hour| hour.pressure_msl_hpa),
+        shade("Vis", "km", theme.success, |hour| {
+            hour.visibility_m.map(|metres| metres / 1000.0)
+        }),
+    ]
+}
+
+fn hourly_series(
+    hourly: &[HourlyForecast],
+    pick: impl Fn(&HourlyForecast) -> Option<f32>,
+) -> Vec<f32> {
+    hourly.iter().take(HOURS).filter_map(pick).collect()
+}
+
+fn range_label(values: &[f32], unit: &str) -> String {
+    let Some((min, max)) = value_bounds(values.iter().copied()) else {
+        return "--".to_string();
+    };
+    if max > 0.0 && max < 10.0 && unit == "mm" {
+        return format!("{min:.1}–{max:.1}{unit}");
     }
-    if trend_height >= 8 {
-        append_next_precip_line(lines, weather, theme);
-    }
-    if trend_height >= 9 {
-        append_peak_gust_line(lines, weather, theme);
-    }
-    if trend_height >= 10 {
-        append_pressure_span_line(lines, &data.pressure_values, theme);
+    let (min, max) = (min.round() as i32, max.round() as i32);
+    if min == max {
+        format!("{max}{unit}")
+    } else if min < 0 {
+        // A dash after a minus sign is hard to read.
+        format!("{min}..{max}{unit}")
+    } else {
+        format!("{min}–{max}{unit}")
     }
 }
 
-fn append_temp_span_line(lines: &mut Vec<Line<'static>>, values: &[f32], theme: Theme) {
-    if let Some((min_temp, max_temp)) = value_span(values) {
-        lines.push(Line::from(vec![
-            Span::styled("24h span ", Style::default().fg(theme.muted_text)),
+fn trend_line(trend: &Trend, width: usize, theme: Theme) -> Line<'static> {
+    let muted = Style::default().fg(theme.muted_text);
+    let label = format!("{:<1$}", trend.label, usize::from(LABEL_COLUMNS));
+    let mut spans = vec![Span::styled(label, muted)];
+    spans.extend(trend_bars(trend, width, theme));
+    spans.push(Span::styled(format!("  {}", trend.range), muted));
+    Line::from(spans)
+}
+
+fn trend_bars(trend: &Trend, width: usize, theme: Theme) -> Vec<Span<'static>> {
+    let muted = Style::default().fg(theme.muted_text);
+    let Some((min, max)) = value_bounds(trend.values.iter().copied()) else {
+        return vec![Span::styled("·".repeat(width), muted)];
+    };
+    // Rain starts at nothing. The others only show how they change.
+    let (min, ramp) = if trend.label == "Precip" {
+        (0.0, &DOTTED_BLOCK_RAMP)
+    } else {
+        (min, &BLOCK_RAMP)
+    };
+    (0..width)
+        .map(|cell| {
+            let value = value_at(&trend.values, cell as f32 / width.max(2) as f32);
+            let level = normalized(value, min, max);
+            let color = match trend.color {
+                TrendColor::Temperature => temp_color(&theme, value),
+                TrendColor::Shade(color) => blend(theme.border, color, 0.35 + level * 0.65),
+            };
             Span::styled(
-                format!("{}°..{}°", round_temp(min_temp), round_temp(max_temp)),
-                Style::default().fg(theme.accent),
-            ),
-            Span::raw("  "),
-            Span::styled(
-                format!("Δ{}°", round_temp(max_temp - min_temp)),
-                Style::default().fg(theme.warning),
-            ),
-        ]));
-    }
+                ramp_char(level, ramp).to_string(),
+                Style::default().fg(color),
+            )
+        })
+        .collect()
+}
+
+/// The value at a share of the series, between two hours if need be.
+fn value_at(values: &[f32], share: f32) -> f32 {
+    let at = share * values.len().saturating_sub(1) as f32;
+    let index = at as usize;
+    let here = values.get(index).copied().unwrap_or_default();
+    let next = values.get(index + 1).copied().unwrap_or(here);
+    here + (next - here) * at.fract()
 }
 
 fn append_next_precip_line(lines: &mut Vec<Line<'static>>, weather: &ForecastBundle, theme: Theme) {
@@ -164,35 +177,6 @@ fn append_peak_gust_line(lines: &mut Vec<Line<'static>>, weather: &ForecastBundl
             Style::default().fg(theme.warning),
         ),
     ]));
-}
-
-fn append_pressure_span_line(lines: &mut Vec<Line<'static>>, values: &[f32], theme: Theme) {
-    lines.push(Line::from(vec![
-        Span::styled("Pressure ", Style::default().fg(theme.muted_text)),
-        Span::styled(
-            pressure_span_summary(values),
-            Style::default().fg(theme.success),
-        ),
-    ]));
-}
-
-fn sparkline(values: &[f32], width: usize) -> String {
-    if width == 0 {
-        return String::new();
-    }
-    if values.is_empty() {
-        return "·".repeat(width);
-    }
-    crate::ui::widgets::shared::sparkline_blocks(values, width)
-}
-
-pub(super) fn value_span(values: &[f32]) -> Option<(f32, f32)> {
-    if values.is_empty() {
-        return None;
-    }
-    let min = values.iter().copied().fold(f32::INFINITY, f32::min);
-    let max = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-    Some((min, max))
 }
 
 pub(super) fn next_precip_summary(hourly: &[HourlyForecast]) -> String {
@@ -231,13 +215,6 @@ pub(super) fn peak_gust_summary(hourly: &[HourlyForecast]) -> String {
         .unwrap_or_else(|| "--".to_string())
 }
 
-pub(super) fn pressure_span_summary(values: &[f32]) -> String {
-    value_span(values).map_or_else(
-        || "--".to_string(),
-        |(min, max)| format!("{min:.0}..{max:.0}hPa"),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,46 +247,62 @@ mod tests {
         }
     }
 
-    #[test]
-    fn sparkline_zero_width_returns_empty() {
-        assert_eq!(sparkline(&[1.0, 2.0, 3.0], 0), String::new());
+    fn bars(values: &[f32], width: usize) -> Vec<Span<'static>> {
+        let trend = Trend {
+            label: "Temp",
+            values: values.to_vec(),
+            range: String::new(),
+            color: TrendColor::Temperature,
+        };
+        let state = crate::app::state::AppState::new(&crate::test_support::state_test_cli());
+        trend_bars(&trend, width, crate::ui::theme::resolved_theme(&state))
+    }
+
+    fn text(spans: &[Span]) -> String {
+        spans.iter().map(|span| span.content.as_ref()).collect()
     }
 
     #[test]
-    fn sparkline_empty_values_returns_dots() {
-        let out = sparkline(&[], 5);
-        assert_eq!(out.chars().count(), 5);
-        assert!(out.chars().all(|c| c == '·'));
+    fn bars_with_zero_width_are_empty() {
+        assert_eq!(text(&bars(&[1.0, 2.0, 3.0], 0)), "");
     }
 
     #[test]
-    fn sparkline_with_data_produces_correct_length() {
-        let out = sparkline(&[1.0, 2.0, 3.0], 8);
-        assert_eq!(out.chars().count(), 8);
+    fn missing_values_show_as_dots() {
+        assert_eq!(text(&bars(&[], 5)), "·····");
     }
 
     #[test]
-    fn value_span_empty_returns_none() {
-        assert!(value_span(&[]).is_none());
+    fn bars_fill_the_width_and_follow_the_values() {
+        let shown = text(&bars(&[1.0, 2.0, 3.0], 8));
+        assert_eq!(shown.chars().count(), 8);
+        assert!(shown.starts_with('▁') && !shown.ends_with('▁'), "{shown}");
     }
 
     #[test]
-    fn value_span_single_returns_same_min_max() {
-        let (min, max) = value_span(&[5.0]).unwrap();
-        assert!((min - 5.0).abs() < f32::EPSILON);
-        assert!((max - 5.0).abs() < f32::EPSILON);
+    fn warm_hours_look_different_from_cold_hours() {
+        let bars = bars(&[-15.0, 35.0], 12);
+        assert_ne!(bars[0].style.fg, bars[11].style.fg);
     }
 
     #[test]
-    fn pressure_span_summary_returns_placeholder_for_empty() {
-        assert_eq!(pressure_span_summary(&[]), "--");
+    fn values_run_smoothly_between_hours() {
+        assert!((value_at(&[0.0, 10.0], 0.5) - 5.0).abs() < 0.001);
+        assert!((value_at(&[4.0], 0.9) - 4.0).abs() < 0.001);
+        assert!(value_at(&[], 0.5).abs() < 0.001);
     }
 
     #[test]
-    fn pressure_span_summary_formats_range() {
-        let out = pressure_span_summary(&[1000.0, 1010.0]);
-        assert!(out.contains("1000"));
-        assert!(out.contains("1010"));
+    fn range_labels_name_both_ends() {
+        assert_eq!(range_label(&[], "hPa"), "--");
+        assert_eq!(
+            range_label(&[1008.2, 1012.9, 1010.0], "hPa"),
+            "1008–1013hPa"
+        );
+        assert_eq!(range_label(&[5.0], "°"), "5°");
+        assert_eq!(range_label(&[-4.0, 3.0], "°"), "-4..3°");
+        assert_eq!(range_label(&[0.0, 2.44], "mm"), "0.0–2.4mm");
+        assert_eq!(range_label(&[0.0, 0.0], "mm"), "0mm");
     }
 
     #[test]

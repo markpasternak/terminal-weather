@@ -294,7 +294,9 @@ fn build_temp_row(
         let temp = h.temperature_2m_c.map(|t| convert_temp(t, units));
         let is_cursor = cursor_in_view == Some(idx);
         let mut style = Style::default()
-            .fg(temp.map_or(theme.muted_text, |t| temp_color(&theme, t)))
+            .fg(h
+                .temperature_2m_c
+                .map_or(theme.muted_text, |t| temp_color(&theme, t)))
             .add_modifier(Modifier::BOLD);
         if is_cursor {
             style = style.add_modifier(Modifier::UNDERLINED);

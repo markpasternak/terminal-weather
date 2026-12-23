@@ -19,13 +19,9 @@ use crate::{
     app::state::{AppMode, AppState},
     domain::weather::{
         AirQualityCategory, ForecastBundle, HourlyForecast, convert_temp, round_temp,
-        round_wind_speed, weather_code_to_category, weather_label_for_time,
+        round_wind_speed,
     },
-    ui::{
-        motion_context,
-        narrative::build_narrative,
-        theme::{Theme, condition_color},
-    },
+    ui::{motion_context, narrative::build_narrative, theme::Theme},
 };
 
 mod loading;
@@ -35,10 +31,12 @@ mod metrics;
 use metric_lines::{WeatherMetricsData, push_metric_lines};
 pub use metrics::{
     cloud_layers_from_hourly, compass, format_cloud_layers, format_visibility,
-    pressure_trend_marker,
+    pressure_trend_marker, wind_arrow,
 };
 
-use super::{shared as hero_shared, weather_expanded::render_weather_info_expanded};
+use super::{
+    header::header_lines, shared as hero_shared, weather_expanded::render_weather_info_expanded,
+};
 use loading::render_loading_choreography;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,10 +69,6 @@ impl HeroScale {
         }
     }
 
-    pub fn chart_left_padding(self) -> u16 {
-        if matches!(self, Self::Deluxe) { 10 } else { 12 }
-    }
-
     pub fn chart_max_width(self) -> u16 {
         if matches!(self, Self::Deluxe) {
             120
@@ -84,22 +78,16 @@ impl HeroScale {
     }
 }
 
-pub fn render_weather_info(
-    frame: &mut Frame,
-    area: Rect,
-    state: &AppState,
-    theme: Theme,
-    code: u8,
-) {
+pub fn render_weather_info(frame: &mut Frame, area: Rect, state: &AppState, theme: Theme) {
     let motion = motion_context(state, "hero-weather");
     let scale = HeroScale::for_area(area);
     if let Some(weather) = &state.weather {
         if area.height >= 13 && area.width >= 48 {
-            render_weather_info_expanded(frame, area, state, theme, weather, code);
+            render_weather_info_expanded(frame, area, state, theme, weather);
             return;
         }
         let lines = apply_transition_reveal(
-            build_weather_lines(state, weather, theme, code, scale),
+            build_weather_lines(state, weather, theme, usize::from(area.width), scale),
             motion.transition_progress,
         );
         frame.render_widget(Paragraph::new(lines), area);
@@ -117,10 +105,10 @@ fn build_weather_lines(
     state: &AppState,
     weather: &ForecastBundle,
     theme: Theme,
-    code: u8,
+    width: usize,
     scale: HeroScale,
 ) -> Vec<Line<'static>> {
-    let mut lines = build_header_lines(state, weather, theme, code, scale);
+    let mut lines = header_lines(state, weather, theme, width);
     append_insight_lines(&mut lines, state, weather, theme);
     let metrics = collect_weather_metrics(state, weather);
     push_metric_lines(
@@ -178,87 +166,6 @@ fn append_insight_lines(
             narrative.reliability
         ),
         Style::default().fg(theme.muted_text),
-    )));
-}
-
-fn build_header_lines(
-    state: &AppState,
-    weather: &ForecastBundle,
-    theme: Theme,
-    code: u8,
-    scale: HeroScale,
-) -> Vec<Line<'static>> {
-    let mut lines = Vec::new();
-    let (temp, unit_symbol) = current_temp_display(state, weather);
-    let weather_label = weather_label_for_time(code, weather.current.is_day);
-    let weather_color = condition_color(&theme, weather_code_to_category(code));
-    append_header_main_line(
-        &mut lines,
-        scale,
-        theme,
-        temp,
-        unit_symbol,
-        weather_label,
-        weather_color,
-    );
-    if let Some((high, low)) = weather.high_low(state.units) {
-        lines.push(Line::from(Span::styled(
-            format!("H:{high}°  L:{low}°"),
-            Style::default().fg(theme.text),
-        )));
-    }
-    lines.push(Line::from(Span::styled(
-        weather.location.display_name(),
-        Style::default().fg(theme.text),
-    )));
-    lines
-}
-
-fn current_temp_display(state: &AppState, weather: &ForecastBundle) -> (i32, &'static str) {
-    (
-        weather.current_temp(state.units),
-        if state.units == crate::domain::weather::Units::Celsius {
-            "C"
-        } else {
-            "F"
-        },
-    )
-}
-
-fn append_header_main_line(
-    lines: &mut Vec<Line<'static>>,
-    scale: HeroScale,
-    theme: Theme,
-    temp: i32,
-    unit_symbol: &'static str,
-    weather_label: &'static str,
-    weather_color: Color,
-) {
-    if matches!(scale, HeroScale::Deluxe) {
-        lines.push(Line::from(vec![
-            Span::styled(
-                format!("{temp}°{unit_symbol}"),
-                Style::default().fg(theme.text).add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("  ·  "),
-            Span::styled(
-                weather_label,
-                Style::default()
-                    .fg(weather_color)
-                    .add_modifier(Modifier::BOLD),
-            ),
-        ]));
-        return;
-    }
-    lines.push(Line::from(vec![Span::styled(
-        format!("{temp}°{unit_symbol}"),
-        Style::default().fg(theme.text).add_modifier(Modifier::BOLD),
-    )]));
-    lines.push(Line::from(Span::styled(
-        weather_label,
-        Style::default()
-            .fg(weather_color)
-            .add_modifier(Modifier::BOLD),
     )));
 }
 

@@ -15,6 +15,7 @@ use crate::{
     app::state::AppState,
     cli::{ColorArg, ThemeArg},
     domain::weather::WeatherCategory,
+    ui::pixel::blend,
 };
 
 mod auto;
@@ -117,18 +118,21 @@ fn weather_category_color(theme: &Theme, category: WeatherCategory) -> Color {
     }
 }
 
-pub fn temp_color(theme: &Theme, temp: f32) -> Color {
-    if temp <= -8.0 {
-        theme.temp_freezing
-    } else if temp <= 2.0 {
-        theme.temp_cold
-    } else if temp <= 16.0 {
-        theme.temp_mild
-    } else if temp <= 28.0 {
-        theme.temp_warm
-    } else {
-        theme.temp_hot
-    }
+/// Colour for a temperature in Celsius. It runs smoothly through the five
+/// temperature colours of the theme.
+pub fn temp_color(theme: &Theme, celsius: f32) -> Color {
+    let stops = [
+        (-12.0, theme.temp_freezing),
+        (-1.0, theme.temp_cold),
+        (10.0, theme.temp_mild),
+        (21.0, theme.temp_warm),
+        (32.0, theme.temp_hot),
+    ];
+    let next = stops
+        .partition_point(|(degrees, _)| *degrees < celsius)
+        .clamp(1, stops.len() - 1);
+    let ((low, cooler), (high, warmer)) = (stops[next - 1], stops[next]);
+    blend(cooler, warmer, (celsius - low) / (high - low))
 }
 
 #[cfg(test)]

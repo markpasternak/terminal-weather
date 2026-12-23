@@ -1,7 +1,7 @@
 use chrono::{NaiveDateTime, Timelike};
 
 use super::{AutoPaletteAnchor, AutoPhase, AutoThemeSignal};
-use crate::ui::theme::{Rgb, data::ThemeAppearance, extended::ThemePalette, mix_rgb};
+use crate::ui::theme::{Rgb, data::ThemeAppearance, extended::ThemePalette, luma, mix_rgb};
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct AutoBlend {
@@ -21,7 +21,6 @@ struct OverlayFactors {
 
 #[derive(Debug, Clone, Copy)]
 struct SurfaceTokens {
-    appearance: ThemeAppearance,
     surface: Rgb,
     surface_alt: Rgb,
     popup_surface: Rgb,
@@ -108,7 +107,26 @@ const ANCHOR_STOPS: [(AutoPhase, Rgb, Rgb, Rgb, Rgb); 8] = [
 
 pub(super) fn auto_theme_palette(signal: &AutoThemeSignal<'_>) -> ThemePalette {
     let blended = apply_weather_overlays(signal, blend_auto_palette(signal));
-    palette_from_blend(blended)
+    palette_from_blend(AutoBlend {
+        top: deepen(blended.top),
+        bottom: deepen(blended.bottom),
+        ..blended
+    })
+}
+
+/// Turns a sky colour into a dark shade of itself. Charts and the landscape glow
+/// on dark panels, and the hue still tells the hour. A bright sky stays a little
+/// brighter than a night sky.
+fn deepen(sky: Rgb) -> Rgb {
+    let brightness = luma(sky.0, sky.1, sky.2);
+    let target = brightness.min(17.0 + brightness * 0.13);
+    let shade = mix_rgb((0, 0, 0), sky, target / brightness.max(1.0));
+    let grey = target as u8;
+    let vivid = |channel: u8| {
+        let pushed = f32::from(grey) + (f32::from(channel) - f32::from(grey)) * 1.15;
+        pushed.clamp(0.0, 255.0) as u8
+    };
+    (vivid(shade.0), vivid(shade.1), vivid(shade.2))
 }
 
 pub(super) fn blend_auto_palette(signal: &AutoThemeSignal<'_>) -> AutoBlend {
@@ -251,7 +269,8 @@ fn palette_from_blend(blended: AutoBlend) -> ThemePalette {
     let accent_tokens = accent_tokens(surface_tokens, accent, ambient);
 
     ThemePalette {
-        appearance: surface_tokens.appearance,
+        // Panels are always dark, see `deepen`.
+        appearance: ThemeAppearance::Dark,
         top,
         bottom,
         surface: surface_tokens.surface,
@@ -280,22 +299,14 @@ fn palette_from_blend(blended: AutoBlend) -> ThemePalette {
 }
 
 fn surface_tokens(top: Rgb, bottom: Rgb, ambient: Rgb) -> SurfaceTokens {
-    let appearance = appearance_for(top, bottom);
-    let base_surface = mix_rgb(top, bottom, 0.78);
-    let surface = mix_rgb(base_surface, ambient, surface_mix(appearance));
-    let surface_alt = mix_rgb(
-        mix_rgb(top, bottom, 0.60),
-        ambient,
-        alt_surface_mix(appearance),
-    );
+    let surface_alt = mix_rgb(mix_rgb(top, bottom, 0.60), ambient, 0.24);
 
     SurfaceTokens {
-        appearance,
-        surface,
+        surface: mix_rgb(mix_rgb(top, bottom, 0.78), ambient, 0.16),
         surface_alt,
-        popup_surface: popup_surface_for(surface_alt, appearance),
-        text_hint: text_hint_for(appearance),
-        muted_hint: muted_hint_for(appearance, ambient),
+        popup_surface: mix_rgb(surface_alt, (11, 16, 28), 0.18),
+        text_hint: (236, 241, 250),
+        muted_hint: mix_rgb((184, 194, 209), ambient, 0.10),
     }
 }
 
@@ -310,28 +321,10 @@ fn accent_tokens(surface_tokens: SurfaceTokens, accent: Rgb, ambient: Rgb) -> Ac
         temp_hot: mix_rgb((247, 123, 111), ambient, 0.08),
         landmark_warm: mix_rgb((255, 220, 150), accent, 0.16),
         landmark_cool: mix_rgb((152, 206, 255), ambient, 0.22),
-        landmark_neutral: mix_rgb(
-            surface_tokens.muted_hint,
-            ambient,
-            landmark_neutral_mix(surface_tokens.appearance),
-        ),
-        particle: particle_for(surface_tokens.appearance, ambient),
-        border: border_for(
-            surface_tokens.appearance,
-            surface_tokens.surface_alt,
-            ambient,
-            accent,
-            0.28,
-            0.18,
-        ),
-        popup_border: border_for(
-            surface_tokens.appearance,
-            surface_tokens.popup_surface,
-            ambient,
-            accent,
-            0.24,
-            0.24,
-        ),
+        landmark_neutral: mix_rgb(surface_tokens.muted_hint, ambient, 0.24),
+        particle: mix_rgb(ambient, (210, 226, 245), 0.32),
+        border: mix_rgb(surface_tokens.surface_alt, accent, 0.18),
+        popup_border: mix_rgb(surface_tokens.popup_surface, accent, 0.24),
         range_track: mix_rgb(surface_tokens.muted_hint, ambient, 0.12),
     }
 }
@@ -418,72 +411,4 @@ const FALLBACK_PHASE_MINUTES: [u16; 8] = [
 fn minutes_since_midnight(value: NaiveDateTime) -> u16 {
     let minutes = value.hour() * 60 + value.minute();
     u16::try_from(minutes).unwrap_or(u16::MAX)
-}
-
-fn appearance_for(top: Rgb, bottom: Rgb) -> ThemeAppearance {
-    let avg_luma = ((top.0 as f32 + bottom.0 as f32) + (top.1 as f32 + bottom.1 as f32)) / 4.0;
-    if avg_luma >= 150.0 {
-        ThemeAppearance::Light
-    } else {
-        ThemeAppearance::Dark
-    }
-}
-
-fn popup_surface_for(surface_alt: Rgb, appearance: ThemeAppearance) -> Rgb {
-    if appearance.is_light() {
-        mix_rgb(surface_alt, (246, 248, 251), 0.14)
-    } else {
-        mix_rgb(surface_alt, (11, 16, 28), 0.18)
-    }
-}
-
-fn text_hint_for(appearance: ThemeAppearance) -> Rgb {
-    if appearance.is_light() {
-        (16, 22, 34)
-    } else {
-        (236, 241, 250)
-    }
-}
-
-fn muted_hint_for(appearance: ThemeAppearance, ambient: Rgb) -> Rgb {
-    if appearance.is_light() {
-        (77, 91, 112)
-    } else {
-        mix_rgb((184, 194, 209), ambient, 0.10)
-    }
-}
-
-fn surface_mix(appearance: ThemeAppearance) -> f32 {
-    if appearance.is_light() { 0.18 } else { 0.16 }
-}
-
-fn alt_surface_mix(appearance: ThemeAppearance) -> f32 {
-    if appearance.is_light() { 0.28 } else { 0.24 }
-}
-
-fn landmark_neutral_mix(appearance: ThemeAppearance) -> f32 {
-    if appearance.is_light() { 0.18 } else { 0.24 }
-}
-
-fn particle_for(appearance: ThemeAppearance, ambient: Rgb) -> Rgb {
-    if appearance.is_light() {
-        mix_rgb(ambient, (255, 255, 255), 0.24)
-    } else {
-        mix_rgb(ambient, (210, 226, 245), 0.32)
-    }
-}
-
-fn border_for(
-    appearance: ThemeAppearance,
-    surface: Rgb,
-    ambient: Rgb,
-    accent: Rgb,
-    light_mix: f32,
-    dark_mix: f32,
-) -> Rgb {
-    if appearance.is_light() {
-        mix_rgb(surface, ambient, light_mix)
-    } else {
-        mix_rgb(surface, accent, dark_mix)
-    }
 }

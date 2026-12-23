@@ -10,9 +10,10 @@ use ratatui::{
     layout::{Alignment, Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Cell, Paragraph, Row, Table},
+    widgets::{Cell, Paragraph, Row, Table},
 };
 
+use crate::ui::widgets::shared::panel_block;
 use crate::{
     app::state::{AppState, PanelFocus},
     cli::Cli,
@@ -45,8 +46,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, _cli: &Cli) {
 fn render_hourly_loading(frame: &mut Frame, area: Rect, state: &AppState) {
     let theme = resolved_theme(state);
     let panel_style = Style::default().fg(theme.text).bg(theme.surface);
-    let block = Block::default()
-        .borders(Borders::ALL)
+    let block = panel_block()
         .title(
             if state.panel_focus == crate::app::state::PanelFocus::Hourly {
                 "▶ Hourly"
@@ -108,8 +108,7 @@ fn render_hourly_block(
     panel_style: Style,
     theme: Theme,
 ) -> Rect {
-    let block = Block::default()
-        .borders(Borders::ALL)
+    let block = panel_block()
         .title(title)
         .style(panel_style)
         .border_style(Style::default().fg(theme.border).bg(theme.surface));

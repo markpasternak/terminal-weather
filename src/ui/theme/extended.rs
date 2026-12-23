@@ -309,7 +309,7 @@ fn separate_from_accent(warning: Rgb, accent: Rgb) -> Rgb {
 
     let warm_accent = accent.0 > 180 && accent.1 > 140 && accent.2 < 160;
     if warm_accent {
-        (214, 92, 92)
+        (240, 134, 66)
     } else if luma(accent.0, accent.1, accent.2) > 150.0 {
         mix_rgb(warning, (176, 56, 56), 0.55)
     } else {

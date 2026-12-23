@@ -1,7 +1,7 @@
 #![allow(clippy::cast_precision_loss)]
 #![allow(dead_code)]
 
-use chrono::{NaiveDate, NaiveDateTime, Utc};
+use chrono::{DateTime, NaiveDate, NaiveDateTime};
 use terminal_weather::{
     app::state::{AppMode, AppState},
     cli::{Cli, ColorArg, HeroVisualArg, ThemeArg, UnitsArg},
@@ -75,7 +75,8 @@ pub fn fixture_bundle(profile: FixtureProfile, weather_code: u8) -> ForecastBund
         hourly: fixture_hourly(profile, base_time, weather_code),
         daily: fixture_daily(profile, base_date, weather_code),
         air_quality: None,
-        fetched_at: Utc::now(),
+        // A fixed minute, because the daylight track shows it.
+        fetched_at: DateTime::UNIX_EPOCH,
     }
 }
 

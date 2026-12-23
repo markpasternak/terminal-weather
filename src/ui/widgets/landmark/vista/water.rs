@@ -19,15 +19,7 @@ pub(super) fn paint(canvas: &mut PixelCanvas, vista: &Vista, light: &Light, grou
     let source = light_source(vista, canvas, ground);
     let ice = smoothstep(-2.0, -8.0, vista.temperature_c);
     let chop = (0.35 + vista.wind.abs() * 1.3 + vista.rain * 0.4) * (1.0 - ice);
-    let from = Point {
-        x: 0.0,
-        y: ground.horizon,
-    };
-    let to = Point {
-        x: ground.width,
-        y: ground.height,
-    };
-    canvas.cover_box(from, to, |at| {
+    canvas.cover_rows(ground.horizon, ground.height, |at| {
         let depth = at.y - ground.horizon;
         let near = depth / (ground.height - ground.horizon);
         let ripple = wave(at, near, vista) * chop;

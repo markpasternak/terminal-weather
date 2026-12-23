@@ -45,7 +45,6 @@ pub struct ParticleEngine {
     accumulator: f32,
     spawn_counter: u64,
     storm_charge: f32,
-    flash_timer: f32,
     storm_cooldown: f32,
     strike: Option<Strike>,
     strikes: u32,
@@ -61,7 +60,6 @@ impl ParticleEngine {
             accumulator: 0.0,
             spawn_counter: 0,
             storm_charge: 0.0,
-            flash_timer: 0.0,
             storm_cooldown: 0.0,
             strike: None,
             strikes: 0,
@@ -73,7 +71,6 @@ impl ParticleEngine {
         self.accumulator = 0.0;
         self.spawn_counter = 0;
         self.storm_charge = 0.0;
-        self.flash_timer = 0.0;
         self.storm_cooldown = 0.0;
         self.strike = None;
     }
@@ -85,11 +82,6 @@ impl ParticleEngine {
         if mode_changed || matches!(motion_mode, MotionMode::Off) {
             self.reset();
         }
-    }
-
-    #[must_use]
-    pub fn flash_active(&self) -> bool {
-        !self.no_flash && self.motion_mode.allows_flash() && self.flash_timer > 0.0
     }
 
     /// The bolt that lights the scene right now, if any.
@@ -116,14 +108,12 @@ impl ParticleEngine {
 
         let Some(profile) = profile else {
             self.advance_particles(dt);
-            self.flash_timer = (self.flash_timer - dt).max(0.0);
             return;
         };
 
-        self.maybe_trigger_flash(profile, dt, seed);
+        self.maybe_strike(profile, dt, seed);
         self.spawn_for_profile(profile, seed);
         self.advance_particles(dt);
-        self.flash_timer = (self.flash_timer - dt).max(0.0);
     }
 
     fn spawn_for_profile(&mut self, profile: WeatherMotionProfile, seed: u64) {
@@ -175,7 +165,7 @@ impl ParticleEngine {
         });
     }
 
-    fn maybe_trigger_flash(&mut self, profile: WeatherMotionProfile, dt: f32, seed: u64) {
+    fn maybe_strike(&mut self, profile: WeatherMotionProfile, dt: f32, seed: u64) {
         if profile.category != WeatherCategory::Thunder
             || self.no_flash
             || !self.motion_mode.allows_flash()
@@ -192,12 +182,12 @@ impl ParticleEngine {
         }
 
         let storm_seed = SeededMotion::new(seed).lane("storm");
-        let threshold = 0.55 + storm_seed.unit(self.spawn_counter / 2 + 11) * 0.95;
+        // A bolt every two to seven seconds, sooner in a strong storm.
+        let threshold = 3.0 + storm_seed.unit(self.spawn_counter / 2 + 11) * 4.5;
         if self.storm_charge < threshold {
             return;
         }
 
-        self.flash_timer = 0.08 + profile.intensity * 0.08;
         self.strikes = self.strikes.wrapping_add(1);
         self.strike = Some(Strike {
             age: 0.0,
@@ -458,7 +448,6 @@ mod tests {
         for tick in 0..20 {
             engine.update(Some(profile), Duration::from_millis(80), 500 + tick);
         }
-        assert!(!engine.flash_active());
         assert_eq!(engine.strike(), None);
     }
 
@@ -469,12 +458,12 @@ mod tests {
             ..rain_profile()
         };
         let mut engine = ParticleEngine::new(MotionMode::Cinematic, false);
-        let strike = (0..100)
+        let strike = (0..200)
             .find_map(|_| {
                 engine.update(Some(profile), Duration::from_millis(50), 7);
                 engine.strike()
             })
-            .expect("a storm strikes within five seconds");
+            .expect("a storm strikes within ten seconds");
         assert!(strike.brightness() > 0.9);
         engine.update(None, Duration::from_millis(250), 7);
         let later = engine.strike().expect("afterglow");

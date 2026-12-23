@@ -3,7 +3,9 @@ use super::super::test_support::{
     assert_fetch_context_truncates_long_multiline_errors, assert_last_updated_placeholder,
     sample_bundle, test_cli,
 };
-use super::{compass, fetch_context_line, format_visibility, freshness_flag, last_updated_label};
+use super::{
+    compass, fetch_context_line, format_visibility, freshness_flag, last_updated_label, wind_arrow,
+};
 use crate::{
     app::state::AppState,
     cli::ThemeArg,
@@ -45,6 +47,13 @@ fn compass_rounds_directions() {
     assert_eq!(compass(0.0), "N");
     assert_eq!(compass(44.0), "NE");
     assert_eq!(compass(225.0), "SW");
+}
+
+#[test]
+fn wind_arrow_points_downwind() {
+    assert_eq!(wind_arrow(270.0), '→');
+    assert_eq!(wind_arrow(0.0), '↓');
+    assert_eq!(wind_arrow(-45.0), '↘');
 }
 
 #[test]

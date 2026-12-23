@@ -177,7 +177,7 @@ fn drops(
     fall: impl Fn(f32) -> f32,
     slant: f32,
 ) -> Vec<Drop> {
-    let (width, height) = (canvas.width(), canvas.height());
+    let (width, height) = (canvas.full_width(), canvas.height());
     (0..(count * vista.density) as i32)
         .map(|index| {
             let nearness = hash(index, 1, seed);
@@ -185,7 +185,7 @@ fn drops(
             // A new lane on every pass keeps drops from falling in columns.
             let lane = hash(index, travel.floor() as i32 + 7, seed);
             let y = travel.fract() * height;
-            let x = (lane * width + y * slant).rem_euclid(width);
+            let x = canvas.left() + (lane * width + y * slant).rem_euclid(width);
             Drop {
                 at: Point { x, y },
                 nearness,
@@ -197,7 +197,7 @@ fn drops(
 fn paint_rain(canvas: &mut PixelCanvas, vista: &Vista, light: &Light) {
     let slant = vista.wind * 0.8;
     let symbol = rain_symbol(slant);
-    let count = canvas.width() * canvas.height() * (0.022 + vista.rain * 0.055);
+    let count = canvas.full_width() * canvas.height() * (0.022 + vista.rain * 0.055);
     let color = Rgb::hex(0x00d4_e4f8).lit_by(light.ambient.mix(Rgb::WHITE, 0.45));
     let speed = |nearness: f32| 26.0 + nearness * 22.0;
     for drop in drops(canvas, vista, count, 0xE1, speed, slant) {
@@ -231,12 +231,12 @@ fn paint_ripples(canvas: &mut PixelCanvas, vista: &Vista, light: &Light, ground:
         return;
     }
     let lake = ground.height - ground.horizon;
-    let count = (ground.width * (0.18 + vista.rain * 0.42) * vista.density) as i32;
+    let count = (canvas.full_width() * (0.18 + vista.rain * 0.42) * vista.density) as i32;
     for index in 0..count {
         let clock = vista.slow_seconds / LASTS + hash(index, 1, 0xB1);
         let (round, age) = (clock.floor() as i32, clock.fract());
         let center = Point {
-            x: hash(index, round, 0xB2) * ground.width,
+            x: canvas.left() + hash(index, round, 0xB2) * canvas.full_width(),
             y: ground.horizon + 0.8 + hash(index, round, 0xB3) * (lake - 1.0),
         };
         let size = 0.4 + age * 2.1;
@@ -257,7 +257,7 @@ fn paint_ripples(canvas: &mut PixelCanvas, vista: &Vista, light: &Light, ground:
 }
 
 fn paint_snow(canvas: &mut PixelCanvas, vista: &Vista, light: &Light) {
-    let count = canvas.width() * canvas.height() * (0.035 + vista.snow * 0.060);
+    let count = canvas.full_width() * canvas.height() * (0.035 + vista.snow * 0.060);
     let color = Rgb::WHITE.lit_by(light.ambient.mix(Rgb::WHITE, 0.55));
     let speed = |nearness: f32| 1.7 + nearness * 3.6;
     for (index, flake) in (0..).zip(drops(canvas, vista, count, 0xC1, speed, vista.wind * 1.6)) {
@@ -283,7 +283,7 @@ fn snow_symbol(nearness: f32, own: f32) -> char {
 }
 
 fn paint_hail(canvas: &mut PixelCanvas, vista: &Vista, light: &Light) {
-    let count = canvas.width() * canvas.height() * 0.022 * vista.hail;
+    let count = canvas.full_width() * canvas.height() * 0.022 * vista.hail;
     let color = Rgb::WHITE.lit_by(light.ambient.mix(Rgb::WHITE, 0.6));
     let speed = |nearness: f32| 32.0 + nearness * 14.0;
     for stone in drops(canvas, vista, count, 0xA1, speed, vista.wind * 0.4) {

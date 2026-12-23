@@ -15,58 +15,38 @@ use ratatui::{
 
 use crate::ui::{particles::Particle, pixel::Rgb, theme::ColorCapability};
 
+const LIGHTNING: Rgb = Rgb::hex(0x00c8_d4ff);
+
 pub struct GradientBackground<'a> {
     pub top: Color,
     pub bottom: Color,
     pub text: Color,
     pub particle: Color,
     pub particles: &'a [Particle],
-    pub flash: bool,
-    pub flash_bg: Color,
-    pub flash_fg: Color,
+    /// Light from a lightning bolt, from 0 to 1.
+    pub glow: f32,
     pub capability: ColorCapability,
 }
 
 impl Widget for GradientBackground<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        if self.flash {
-            paint_flash_background(area, buf, self.flash_bg);
-            return;
-        }
-
-        paint_gradient_background(area, buf, self.top, self.bottom, self.capability);
+        let lit = |color| {
+            let color = Rgb::from_color(color).unwrap_or_default();
+            color.screen(LIGHTNING, self.glow * 0.22)
+        };
+        let (top, bottom) = (lit(self.top), lit(self.bottom));
+        paint_gradient_background(area, buf, top, bottom, self.capability);
         paint_particles(area, buf, self.particles, self.particle);
-    }
-}
-
-fn paint_flash_background(area: Rect, buf: &mut Buffer, flash_bg: Color) {
-    let style = Style::default().bg(flash_bg);
-    let mut blank_cell = Cell::default();
-    let _ = blank_cell.set_symbol(" ");
-    blank_cell.set_style(style);
-
-    for y in area.top()..area.bottom() {
-        for x in area.left()..area.right() {
-            // OPTIMIZATION: directly assigning a cloned, pre-configured dummy cell to memory
-            // is significantly faster (~3x) than chained builder updates (cell.set_symbol(" ").set_style(style))
-            // because it avoids repeatedly dropping and updating strings internally.
-            if let Some(cell) = buf.cell_mut((x, y)) {
-                *cell = blank_cell.clone();
-            }
-        }
     }
 }
 
 fn paint_gradient_background(
     area: Rect,
     buf: &mut Buffer,
-    top: Color,
-    bottom: Color,
+    top: Rgb,
+    bottom: Rgb,
     capability: ColorCapability,
 ) {
-    let bg_top = Rgb::from_color(top).unwrap_or_default();
-    let bg_bottom = Rgb::from_color(bottom).unwrap_or_default();
-
     // OPTIMIZATION: Precompute inverse height to replace division with multiplication in the loop.
     // Also hoist area property access.
     let height_f = area.height.saturating_sub(1) as f32;
@@ -82,7 +62,7 @@ fn paint_gradient_background(
     for y in area_top..area_bottom {
         // Inline gradient_ratio logic: (y - top) / (height - 1)
         let t = (y - area_top) as f32 * inv_height;
-        let color = bg_top.mix(bg_bottom, t).to_color(capability);
+        let color = top.mix(bottom, t).to_color(capability);
         let style = Style::default().bg(color);
         blank_cell.set_style(style);
 
@@ -141,9 +121,7 @@ mod tests {
             text: Color::White,
             particle: Color::White,
             particles,
-            flash: false,
-            flash_bg: Color::Yellow,
-            flash_fg: Color::Black,
+            glow: 0.0,
             capability,
         }
     }
@@ -209,10 +187,14 @@ mod tests {
     }
 
     #[test]
-    fn flash_covers_the_whole_area() {
+    fn lightning_brightens_the_gradient_without_hiding_it() {
+        let area = Rect::new(0, 0, 2, 9);
+        let dark = draw(background(ColorCapability::TrueColor, &[]), area);
         let mut widget = background(ColorCapability::TrueColor, &[]);
-        widget.flash = true;
-        let buf = draw(widget, Rect::new(0, 0, 3, 3));
-        assert!(buf.content.iter().all(|cell| cell.bg == Color::Yellow));
+        widget.glow = 1.0;
+        let lit = draw(widget, area);
+        let luma = |buf: &Buffer, y| Rgb::from_color(buf[(0, y)].bg).map_or(0.0, Rgb::luma);
+        assert!(luma(&lit, 0) > luma(&dark, 0) + 12.0);
+        assert!(luma(&lit, 8) > luma(&lit, 0), "the gradient still shows");
     }
 }

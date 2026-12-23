@@ -72,12 +72,15 @@ impl ReliabilitySummary {
         };
         let age = self
             .age_minutes
-            .map_or_else(|| "--".to_string(), |mins| format!("{}m", mins.max(0)));
+            .map(|minutes| format!(" · age {}m", minutes.max(0)));
         let retry = self
             .retry_in_seconds
-            .map_or_else(|| "--".to_string(), |secs| format!("{secs}s"));
-
-        format!("Data {state_label} · age {age} · retry {retry}")
+            .map(|seconds| format!(" · retry {seconds}s"));
+        format!(
+            "Data {state_label}{}{}",
+            age.unwrap_or_default(),
+            retry.unwrap_or_default()
+        )
     }
 }
 
@@ -89,4 +92,24 @@ pub struct NowcastInsight {
     pub reliability: ReliabilitySummary,
     pub confidence: InsightConfidence,
     pub next_6h_summary: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reliability_line_leaves_out_what_is_unknown() {
+        let mut summary = ReliabilitySummary {
+            state: FreshnessState::Fresh,
+            age_minutes: None,
+            retry_in_seconds: None,
+            consecutive_failures: 0,
+        };
+        assert_eq!(summary.line(), "Data fresh");
+        summary.state = FreshnessState::Offline;
+        summary.age_minutes = Some(12);
+        summary.retry_in_seconds = Some(30);
+        assert_eq!(summary.line(), "Data offline · age 12m · retry 30s");
+    }
 }

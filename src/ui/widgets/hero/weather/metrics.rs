@@ -9,6 +9,20 @@ pub fn compass(deg: f32) -> &'static str {
     DIRS[idx]
 }
 
+/// Points where the wind blows to. `deg` is where it comes from.
+pub fn wind_arrow(deg: f32) -> char {
+    match compass(deg) {
+        "N" => '↓',
+        "NE" => '↙',
+        "E" => '←',
+        "SE" => '↖',
+        "S" => '↑',
+        "SW" => '↗',
+        "W" => '→',
+        _ => '↘',
+    }
+}
+
 pub fn format_visibility(meters: f32) -> String {
     if !meters.is_finite() || meters <= 0.0 {
         return "--".to_string();
