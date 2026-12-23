@@ -1,9 +1,16 @@
+//! Rain, snow and drifting specks for character scenes, and the lightning of
+//! every storm.
+
 use std::time::Duration;
 
 use crate::{
     domain::weather::WeatherCategory,
     ui::animation::{MotionMode, SeededMotion, WeatherMotionProfile},
 };
+
+mod spawn;
+
+use spawn::{lane_name, particle_count, spawn_interval, spawn_particle};
 
 #[derive(Debug, Clone)]
 pub struct Particle {
@@ -125,7 +132,7 @@ impl ParticleEngine {
     }
 
     fn spawn_batch(&mut self, profile: WeatherMotionProfile, seed: u64) {
-        let base_seed = SeededMotion::new(seed).lane(category_label(profile.category));
+        let base_seed = SeededMotion::new(seed).lane(lane_name(profile.category));
         let density_scale = self.motion_mode.particle_density_scale();
         let count = particle_count(profile, density_scale);
 
@@ -195,199 +202,6 @@ impl ParticleEngine {
         });
         self.storm_charge = 0.0;
         self.storm_cooldown = 0.35 + storm_seed.unit(self.spawn_counter + 97) * 1.1;
-    }
-}
-
-fn spawn_interval(mode: MotionMode, category: WeatherCategory) -> f32 {
-    scale_spawn_interval(base_spawn_interval(category), mode)
-}
-
-fn base_spawn_interval(category: WeatherCategory) -> f32 {
-    match category {
-        WeatherCategory::Rain | WeatherCategory::Thunder => 0.030,
-        WeatherCategory::Snow => 0.050,
-        WeatherCategory::Fog => 0.075,
-        WeatherCategory::Cloudy => 0.090,
-        WeatherCategory::Clear | WeatherCategory::Unknown => 0.120,
-    }
-}
-
-fn scale_spawn_interval(base: f32, mode: MotionMode) -> f32 {
-    match mode {
-        MotionMode::Cinematic => base,
-        MotionMode::Standard => base * 1.15,
-        MotionMode::Reduced => base * 1.8,
-        MotionMode::Off => f32::INFINITY,
-    }
-}
-
-#[allow(clippy::cast_precision_loss, clippy::cast_sign_loss)]
-fn particle_count(profile: WeatherMotionProfile, density_scale: f32) -> usize {
-    let base = match profile.category {
-        WeatherCategory::Clear => 1,
-        WeatherCategory::Cloudy | WeatherCategory::Fog => 2,
-        WeatherCategory::Rain => 4,
-        WeatherCategory::Snow => 3,
-        WeatherCategory::Thunder => 5,
-        WeatherCategory::Unknown => 0,
-    };
-
-    let scaled = (base as f32
-        + profile.intensity * 5.0
-        + profile.wind_strength * 2.0
-        + profile.gustiness * 1.5)
-        * density_scale;
-    scaled.round().clamp(0.0, 10.0) as usize
-}
-
-fn spawn_particle(
-    profile: WeatherMotionProfile,
-    seed: SeededMotion,
-    index: u64,
-    motion_mode: MotionMode,
-) -> Option<Particle> {
-    match profile.category {
-        WeatherCategory::Rain | WeatherCategory::Thunder => {
-            Some(spawn_rain_particle(profile, seed, index, motion_mode))
-        }
-        WeatherCategory::Snow => Some(spawn_snow_particle(profile, seed, index, motion_mode)),
-        WeatherCategory::Fog => Some(spawn_fog_particle(profile, seed, index)),
-        WeatherCategory::Cloudy => spawn_cloud_mote(profile, seed, index, motion_mode),
-        WeatherCategory::Clear => spawn_clear_mote(profile, seed, index, motion_mode),
-        WeatherCategory::Unknown => None,
-    }
-}
-
-fn spawn_rain_particle(
-    profile: WeatherMotionProfile,
-    seed: SeededMotion,
-    index: u64,
-    motion_mode: MotionMode,
-) -> Particle {
-    let cinematic = motion_mode.is_cinematic();
-    let x = seed.unit(index);
-    let lane_bias = seed.signed(index + 1) * 0.006;
-    let vy = 0.020 + profile.intensity * 0.014 + seed.unit(index + 2) * 0.008;
-    let vx = profile.wind_drift_x * 0.020 + lane_bias;
-    let glyph = if cinematic && seed.unit(index + 3) > 0.72 {
-        '/'
-    } else if seed.unit(index + 4) > 0.55 {
-        '╱'
-    } else {
-        '│'
-    };
-    Particle {
-        x,
-        y: -seed.unit(index + 5) * 0.12,
-        vx,
-        vy,
-        glyph,
-        ttl: 1.2,
-        age: 0.0,
-    }
-}
-
-fn spawn_snow_particle(
-    profile: WeatherMotionProfile,
-    seed: SeededMotion,
-    index: u64,
-    motion_mode: MotionMode,
-) -> Particle {
-    let x = seed.unit(index);
-    let sway = seed.signed(index + 1) * 0.010;
-    let wind = profile.wind_drift_x * 0.008;
-    let vy = 0.004 + seed.unit(index + 2) * 0.004;
-    let glyph = if motion_mode.is_cinematic() && !profile.is_day && seed.unit(index + 3) > 0.72 {
-        '✦'
-    } else if seed.unit(index + 4) > 0.55 {
-        '*'
-    } else {
-        '•'
-    };
-    Particle {
-        x,
-        y: -seed.unit(index + 5) * 0.10,
-        vx: wind + sway,
-        vy,
-        glyph,
-        ttl: 3.4,
-        age: 0.0,
-    }
-}
-
-fn spawn_fog_particle(profile: WeatherMotionProfile, seed: SeededMotion, index: u64) -> Particle {
-    let glyph = if seed.unit(index + 3) > 0.65 {
-        '░'
-    } else {
-        '·'
-    };
-    Particle {
-        x: seed.unit(index),
-        y: 0.20 + seed.unit(index + 1) * 0.70,
-        vx: profile.wind_drift_x * 0.010 + seed.signed(index + 2) * 0.0025,
-        vy: seed.signed(index + 4) * 0.0005,
-        glyph,
-        ttl: 4.8,
-        age: 0.0,
-    }
-}
-
-fn spawn_cloud_mote(
-    profile: WeatherMotionProfile,
-    seed: SeededMotion,
-    index: u64,
-    motion_mode: MotionMode,
-) -> Option<Particle> {
-    if matches!(motion_mode, MotionMode::Reduced | MotionMode::Off) {
-        return None;
-    }
-
-    let glyph = if seed.unit(index + 1) > 0.58 {
-        '░'
-    } else {
-        '·'
-    };
-    Some(Particle {
-        x: seed.unit(index),
-        y: 0.08 + seed.unit(index + 2) * 0.40,
-        vx: profile.wind_drift_x * 0.007 + 0.002 + seed.signed(index + 3) * 0.0015,
-        vy: seed.signed(index + 4) * 0.0004,
-        glyph,
-        ttl: 5.6,
-        age: 0.0,
-    })
-}
-
-fn spawn_clear_mote(
-    profile: WeatherMotionProfile,
-    seed: SeededMotion,
-    index: u64,
-    motion_mode: MotionMode,
-) -> Option<Particle> {
-    if !motion_mode.is_cinematic() || !profile.is_day || profile.wind_strength > 0.55 {
-        return None;
-    }
-
-    Some(Particle {
-        x: seed.unit(index),
-        y: 0.10 + seed.unit(index + 1) * 0.45,
-        vx: 0.003 + profile.wind_drift_x * 0.003 + seed.signed(index + 2) * 0.001,
-        vy: -0.0007 + seed.signed(index + 3) * 0.0003,
-        glyph: '·',
-        ttl: 4.2,
-        age: 0.0,
-    })
-}
-
-fn category_label(category: WeatherCategory) -> &'static str {
-    match category {
-        WeatherCategory::Clear => "clear",
-        WeatherCategory::Cloudy => "cloudy",
-        WeatherCategory::Rain => "rain",
-        WeatherCategory::Snow => "snow",
-        WeatherCategory::Fog => "fog",
-        WeatherCategory::Thunder => "thunder",
-        WeatherCategory::Unknown => "unknown",
     }
 }
 

@@ -1,274 +1,90 @@
-use crate::ui::animation::{MotionMode, SeededMotion};
+use super::WeatherEffectsContext;
+use crate::ui::animation::MotionMode;
 
-#[allow(clippy::too_many_arguments)]
-pub(in super::super) fn paint_rain(
-    canvas: &mut [Vec<char>],
-    precip_mm: f32,
-    phase: usize,
-    elapsed_seconds: f32,
-    seed: SeededMotion,
-    motion_mode: MotionMode,
-    horizon_y: usize,
-    w: usize,
-) {
-    if w == 0 || horizon_y < 3 {
-        return;
-    }
-    let phase = phase / 3;
-    let profile = rain_profile(precip_mm);
-    let columns = rain_columns(profile.density, motion_mode);
-    for x in 0..w {
-        let lane_shift = (seed.unit(x as u64 + 5) * columns as f32) as usize;
-        if !(x + phase + lane_shift).is_multiple_of(columns) {
-            continue;
-        }
-        paint_rain_column(
-            canvas,
-            x,
-            phase,
-            elapsed_seconds,
-            seed,
-            horizon_y,
-            profile.drops,
-            profile.glyph,
-        );
-    }
-    paint_rain_splashes(canvas, horizon_y, w, phase, seed, columns);
+/// Characters of the sky that something may fall through.
+const SKY: [char; 5] = [' ', '·', '░', '▒', '▓'];
+const FLAKES: [char; 6] = ['*', '✶', '✦', '❅', '❆', '*'];
+
+/// Whether there is any sky to fall through.
+fn has_sky(ctx: WeatherEffectsContext) -> bool {
+    ctx.width > 0 && ctx.horizon_y >= 3
 }
 
-struct RainProfile {
-    density: usize,
-    drops: usize,
+/// Puts `glyph` into the sky, unless something else is there or the row is below
+/// the horizon.
+fn put(
+    canvas: &mut [Vec<char>],
+    ctx: WeatherEffectsContext,
+    (x, y): (usize, usize),
     glyph: char,
+    over: &[char],
+) {
+    let row = canvas.get_mut(y).filter(|_| y < ctx.horizon_y);
+    if let Some(cell) = row
+        .and_then(|row| row.get_mut(x))
+        .filter(|c| over.contains(c))
+    {
+        *cell = glyph;
+    }
 }
 
-fn rain_profile(precip_mm: f32) -> RainProfile {
-    let (density, drops, glyph) = if precip_mm >= 5.0 {
-        (2, 3, '/')
-    } else if precip_mm >= 1.0 {
-        (3, 2, '╱')
-    } else {
-        (5, 1, '╱')
+/// Puts `glyph` on every place of the row that `lands` picks, over characters
+/// from `over`.
+fn mark_row(
+    row: Option<&mut Vec<char>>,
+    width: usize,
+    glyph: char,
+    over: &[char],
+    lands: impl Fn(usize) -> bool,
+) {
+    let cells = row.into_iter().flatten().take(width).enumerate();
+    for (_, cell) in cells.filter(|(x, cell)| over.contains(cell) && lands(*x)) {
+        *cell = glyph;
+    }
+}
+
+pub(in super::super) fn paint_rain(canvas: &mut [Vec<char>], ctx: WeatherEffectsContext) {
+    if !has_sky(ctx) {
+        return;
+    }
+    let (density, drops, glyph) = rain_strength(ctx.precip_mm);
+    let phase = ctx.phase / 3;
+    let spacing = rain_spacing(density, ctx.motion_mode);
+    let columns = (0..ctx.width).filter(|x| {
+        let shift = (ctx.seed.unit(*x as u64 + 5) * spacing as f32) as usize;
+        (x + phase + shift).is_multiple_of(spacing)
+    });
+    for x in columns {
+        for drop in 0..drops {
+            put(canvas, ctx, (x, rain_row(ctx, x, drop)), glyph, &SKY);
+        }
+    }
+    let splash = |x: usize| {
+        let lane = (ctx.seed.unit(x as u64 + 41) * 3.0) as usize;
+        (x + phase / 5 + lane).is_multiple_of(spacing + 1)
     };
-    RainProfile {
-        density,
-        drops,
-        glyph,
+    let ground = canvas.get_mut(ctx.horizon_y);
+    mark_row(ground, ctx.width, '≈', &['─', ' '], splash);
+}
+
+/// Columns between drops, drops per column and how each looks.
+fn rain_strength(millimeters: f32) -> (usize, usize, char) {
+    match millimeters {
+        5.0.. => (2, 3, '/'),
+        1.0.. => (3, 2, '╱'),
+        _ => (5, 1, '╱'),
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn paint_rain_column(
-    canvas: &mut [Vec<char>],
-    x: usize,
-    phase: usize,
-    elapsed_seconds: f32,
-    seed: SeededMotion,
-    horizon_y: usize,
-    drops: usize,
-    ch: char,
-) {
-    let h = canvas.len();
-    for d in 0..drops {
-        let fall_offset = (elapsed_seconds * (10.0 + d as f32 * 1.8)).round() as usize;
-        let y_offset = phase
-            .wrapping_add(fall_offset)
-            .wrapping_add(x * 3)
-            .wrapping_add(d * 4)
-            .wrapping_add((seed.unit((x + d) as u64 + 17) * 7.0) as usize)
-            % horizon_y.max(2);
-        let y = 1 + y_offset;
-        if y < h
-            && y < horizon_y
-            && let Some(cell) = canvas.get_mut(y).and_then(|row| row.get_mut(x))
-            && matches!(*cell, ' ' | '·' | '░' | '▒' | '▓')
-        {
-            *cell = ch;
-        }
-    }
+/// The row of one of the drops in column `x`.
+fn rain_row(ctx: WeatherEffectsContext, x: usize, drop: usize) -> usize {
+    let fallen = ctx.elapsed_seconds * (10.0 + drop as f32 * 1.8);
+    let start = (ctx.seed.unit((x + drop) as u64 + 17) * 7.0) as usize;
+    let y = ctx.phase / 3 + fallen.round() as usize + x * 3 + drop * 4 + start;
+    1 + y % ctx.horizon_y
 }
 
-fn paint_rain_splashes(
-    canvas: &mut [Vec<char>],
-    horizon_y: usize,
-    width: usize,
-    phase: usize,
-    seed: SeededMotion,
-    density: usize,
-) {
-    if horizon_y >= canvas.len() {
-        return;
-    }
-    for (x, cell) in canvas[horizon_y].iter_mut().enumerate().take(width) {
-        let lane = (seed.unit(x as u64 + 41) * 3.0) as usize;
-        let cadence = density.saturating_add(1);
-        if x.wrapping_add(phase / 5)
-            .wrapping_add(lane)
-            .is_multiple_of(cadence)
-            && matches!(*cell, '─' | ' ')
-        {
-            *cell = '≈';
-        }
-    }
-}
-
-pub(in super::super) fn paint_snowfall(
-    canvas: &mut [Vec<char>],
-    phase: usize,
-    elapsed_seconds: f32,
-    seed: SeededMotion,
-    motion_mode: MotionMode,
-    horizon_y: usize,
-    w: usize,
-) {
-    if w == 0 || horizon_y < 3 {
-        return;
-    }
-    let ctx = SnowLayerContext {
-        phase: phase / 20,
-        elapsed_seconds,
-        seed,
-        horizon_y,
-        width: w,
-        height: canvas.len(),
-    };
-    let flakes = ['*', '✶', '✦', '❅', '❆', '*'];
-    let layer_count = if motion_mode.is_cinematic() { 3 } else { 2 };
-    for layer in 0..layer_count {
-        paint_snow_layer(canvas, ctx, &flakes, layer);
-    }
-    paint_snow_accumulation(canvas, horizon_y, w, ctx.height);
-}
-
-pub(in super::super) fn paint_hail(
-    canvas: &mut [Vec<char>],
-    phase: usize,
-    elapsed_seconds: f32,
-    seed: SeededMotion,
-    motion_mode: MotionMode,
-    horizon_y: usize,
-    w: usize,
-) {
-    if w == 0 || horizon_y < 3 {
-        return;
-    }
-    let phase = phase / 2;
-    let h = canvas.len();
-    paint_hailstones(
-        canvas,
-        phase,
-        elapsed_seconds,
-        seed,
-        motion_mode,
-        horizon_y,
-        w,
-        h,
-    );
-    paint_hail_bounce_marks(canvas, phase, seed, horizon_y, w, h);
-}
-
-#[allow(clippy::too_many_arguments)]
-fn paint_hailstones(
-    canvas: &mut [Vec<char>],
-    phase: usize,
-    elapsed_seconds: f32,
-    seed: SeededMotion,
-    motion_mode: MotionMode,
-    horizon_y: usize,
-    w: usize,
-    h: usize,
-) {
-    let spacing = if motion_mode.is_cinematic() { 3 } else { 4 };
-    for x in 0..w {
-        if !(x + phase + (seed.unit(x as u64 + 3) * 2.0) as usize).is_multiple_of(spacing) {
-            continue;
-        }
-        let y = 1
-            + (phase
-                + (elapsed_seconds * 12.0) as usize
-                + x * 3
-                + (seed.unit(x as u64 + 7) * 5.0) as usize)
-                % horizon_y.max(2);
-        if let Some(cell) = hailstone_cell(canvas, x, y, horizon_y, h) {
-            *cell = '●';
-        }
-    }
-}
-
-fn hailstone_cell(
-    canvas: &mut [Vec<char>],
-    x: usize,
-    y: usize,
-    horizon_y: usize,
-    height: usize,
-) -> Option<&mut char> {
-    if y >= height || y >= horizon_y {
-        return None;
-    }
-    let cell = canvas.get_mut(y).and_then(|row| row.get_mut(x))?;
-    if matches!(*cell, ' ' | '░' | '▒') {
-        Some(cell)
-    } else {
-        None
-    }
-}
-
-fn paint_hail_bounce_marks(
-    canvas: &mut [Vec<char>],
-    phase: usize,
-    seed: SeededMotion,
-    horizon_y: usize,
-    width: usize,
-    height: usize,
-) {
-    if horizon_y >= height {
-        return;
-    }
-    for (x, cell) in canvas[horizon_y].iter_mut().enumerate().take(width) {
-        if (x + phase / 4 + (seed.unit(x as u64 + 13) * 2.0) as usize).is_multiple_of(5)
-            && *cell == '─'
-        {
-            *cell = '●';
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-struct SnowLayerContext {
-    phase: usize,
-    elapsed_seconds: f32,
-    seed: SeededMotion,
-    horizon_y: usize,
-    width: usize,
-    height: usize,
-}
-
-fn paint_snow_layer(
-    canvas: &mut [Vec<char>],
-    ctx: SnowLayerContext,
-    flakes: &[char],
-    layer: usize,
-) {
-    let fall_speed = 1 + layer;
-    let spacing = 5 + layer * 2;
-    for x in 0..ctx.width {
-        let drift_lane = (ctx.seed.unit((x + layer) as u64 + 31) * 3.0) as usize;
-        if !(x + layer * 7 + drift_lane).is_multiple_of(spacing) {
-            continue;
-        }
-        let sway =
-            ((ctx.elapsed_seconds * (1.6 + layer as f32 * 0.4)).sin() * 2.0).round() as usize;
-        let y_off = (ctx.phase * fall_speed + x * 5 + layer * 11 + sway) % ctx.horizon_y.max(2);
-        let y = 1 + y_off;
-        if y < ctx.height && y < ctx.horizon_y && matches!(canvas[y][x], ' ' | '░' | '▒' | '▓')
-        {
-            let flake = flakes[(x + layer + ctx.phase + drift_lane) % flakes.len()];
-            canvas[y][x] = flake;
-        }
-    }
-}
-
-fn rain_columns(density: usize, motion_mode: MotionMode) -> usize {
+fn rain_spacing(density: usize, motion_mode: MotionMode) -> usize {
     match motion_mode {
         MotionMode::Cinematic => density.max(2),
         MotionMode::Standard => (density + 1).max(3),
@@ -277,19 +93,54 @@ fn rain_columns(density: usize, motion_mode: MotionMode) -> usize {
     }
 }
 
-fn paint_snow_accumulation(
-    canvas: &mut [Vec<char>],
-    horizon_y: usize,
-    width: usize,
-    height: usize,
-) {
-    let top = horizon_y.saturating_sub(1);
-    if top >= height {
+pub(in super::super) fn paint_snowfall(canvas: &mut [Vec<char>], ctx: WeatherEffectsContext) {
+    if !has_sky(ctx) {
         return;
     }
-    for cell in canvas[top].iter_mut().take(width) {
-        if matches!(*cell, '▁' | ' ') {
-            *cell = '·';
-        }
+    let layers = if ctx.motion_mode.is_cinematic() { 3 } else { 2 };
+    for layer in 0..layers {
+        paint_snow_layer(canvas, ctx, layer);
     }
+    // What has fallen lies on the ground.
+    let ground = canvas.get_mut(ctx.horizon_y - 1);
+    mark_row(ground, ctx.width, '·', &['▁', ' '], |_| true);
+}
+
+/// Layers further back are denser and fall more slowly.
+fn paint_snow_layer(canvas: &mut [Vec<char>], ctx: WeatherEffectsContext, layer: usize) {
+    let phase = ctx.phase / 20;
+    let spacing = 5 + layer * 2;
+    let sway = (ctx.elapsed_seconds * (1.6 + layer as f32 * 0.4)).sin() * 2.0;
+    for x in 0..ctx.width {
+        let lane = (ctx.seed.unit((x + layer) as u64 + 31) * 3.0) as usize;
+        if !(x + layer * 7 + lane).is_multiple_of(spacing) {
+            continue;
+        }
+        let y = phase * (1 + layer) + x * 5 + layer * 11 + sway.round() as usize;
+        let flake = FLAKES[(x + layer + phase + lane) % FLAKES.len()];
+        let over = &[' ', '░', '▒', '▓'];
+        put(canvas, ctx, (x, 1 + y % ctx.horizon_y), flake, over);
+    }
+}
+
+pub(in super::super) fn paint_hail(canvas: &mut [Vec<char>], ctx: WeatherEffectsContext) {
+    if !has_sky(ctx) {
+        return;
+    }
+    let phase = ctx.phase / 2;
+    let shift = |x: usize, lane: u64, reach: f32| (ctx.seed.unit(x as u64 + lane) * reach) as usize;
+    let spacing = if ctx.motion_mode.is_cinematic() { 3 } else { 4 };
+    for x in (0..ctx.width).filter(|x| (x + phase + shift(*x, 3, 2.0)).is_multiple_of(spacing)) {
+        let y = phase + (ctx.elapsed_seconds * 12.0) as usize + x * 3 + shift(x, 7, 5.0);
+        let over = &[' ', '░', '▒'];
+        put(canvas, ctx, (x, 1 + y % ctx.horizon_y), '●', over);
+    }
+    // Some stones bounce off the ground.
+    mark_row(
+        canvas.get_mut(ctx.horizon_y),
+        ctx.width,
+        '●',
+        &['─'],
+        |x| (x + phase / 4 + shift(x, 13, 2.0)).is_multiple_of(5),
+    );
 }
