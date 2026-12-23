@@ -1,6 +1,7 @@
 ---
 layout: guide
-description: All keys, commands and options of terminal weather, and what it needs from your terminal.
+title: "terminal weather guide: keys, options and terminals"
+description: Every key, command and option of terminal weather, which terminals show it in full colour, and how to set up tmux and SSH.
 ---
 
 # Guide
@@ -117,28 +118,46 @@ Try them with `:theme` and <kbd>Tab</kbd>, or start with one: `terminal-weather 
 
 ## What your terminal needs
 
-A terminal with UTF-8 is enough. The app finds out how many colours it has and draws for that:
+Any terminal with UTF-8 will do. You need no plugin, no special font and no particular shell: bash, zsh, fish and PowerShell all work. These terminals show every scene in full colour, without any setup:
 
-| Colours | What you see | Terminals |
-|---------|--------------|-----------|
-| True colour | Every scene in full | Ghostty, iTerm2, kitty, WezTerm, Alacritty, foot, GNOME Terminal, Konsole, Windows Terminal |
-| True colour, in steps | The same scenes in fewer shades | VS Code, Cursor, Hyper, Tabby |
-| 256 colours | The same scenes, mixed from the colours there are | Older versions of Apple's Terminal, tmux and `screen` as they come |
-| 16 colours | Charts, tables and drawings on plain black, or on white with a light theme | Linux console, `TERM=xterm`, `NO_COLOR` |
+| On | In full colour |
+|----|----------------|
+| macOS | Ghostty, iTerm2, kitty, WezTerm, Alacritty, Warp, and Apple's Terminal from macOS 26 on |
+| Windows | Windows Terminal, also with WSL |
+| Linux | GNOME Terminal, Ptyxis, Konsole, Ghostty, kitty, foot, Alacritty, WezTerm, Warp |
+| Editors | Zed, and in slightly fewer shades VS Code and Cursor |
+
+Where there are fewer colours, the app finds out and draws for that:
+
+| Colours | What you see | For example |
+|---------|--------------|-------------|
+| 256 | The same scenes, mixed from the colours there are | Apple's Terminal before macOS 26, tmux and `screen` as they come |
+| 16 | Charts, tables and drawings on plain black, or on white with a light theme | Linux console, `TERM=xterm`, `NO_COLOR` |
 
 ![The app in 256 colours](media/colors-256.webp)
 
-The steps are for terminals that are built on xterm.js. They keep a picture of every symbol in every pair of colours, and a sky in full colour would fill their memory. The app recognizes them by `TERM_PROGRAM`.
+**Not sure what yours can do?** Paste this into bash or zsh. A smooth strip from blue to red means full colour. Clear steps mean fewer colours.
+
+```bash
+for i in $(seq 0 4 255); do printf '\033[48;2;%d;80;%dm ' "$i" "$((255 - i))"; done; printf '\033[0m\n'
+```
+
+If the strip is smooth and the scenes in the app still look like the picture above, your terminal does not say what it can do. Say it instead, with `COLORTERM=truecolor terminal-weather`, or for good with `export COLORTERM=truecolor` in the settings of your shell.
+
+**VS Code, Cursor, Hyper and Tabby** are built on xterm.js, which keeps a picture of every symbol in every pair of colours. A sky in full colour would fill its memory, so the app uses fewer shades there. It recognizes them by `TERM_PROGRAM`.
 
 **Size.** The three panels want about 100 columns and 30 rows, and everything has a smaller version below that. From 20 by 10 on you see the current weather, and in anything smaller the temperature.
 
 **Font.** The scenes are made of block symbols, which almost every monospaced font has. If you see thin lines between the blocks, turn on the option of your terminal that draws block symbols itself, or set the line height to 1.
 
-**tmux.** It passes true colour on only if you tell it to. Add this to `~/.tmux.conf`, and set `COLORTERM=truecolor` in your shell if it is missing there:
+**tmux.** If your terminal has full colour, tmux passes it on once you tell it to. Add this to `~/.tmux.conf`:
 
 ```text
 set -as terminal-features ",*:RGB"
+set-environment -g COLORTERM truecolor
 ```
+
+Then run `tmux source ~/.tmux.conf`, detach and attach again, and start the app in a new window.
 
 **SSH.** `COLORTERM` usually gets lost on the way, and most terminals then look like 256 colours. `COLORTERM=truecolor terminal-weather` brings the full colours back.
 

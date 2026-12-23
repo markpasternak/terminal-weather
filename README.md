@@ -50,15 +50,15 @@ terminal-weather --one-shot --format json Stockholm | jq .current.temperature
 
 ## Which terminals
 
-It runs in any terminal with UTF-8, and draws with the colours that the terminal has:
+It runs in any terminal with UTF-8 and with any shell, and draws with the colours that the terminal has:
 
 | Your terminal has | You see | For example |
 |---|---|---|
-| True colour | Everything, as in the pictures here | Ghostty, iTerm2, kitty, WezTerm, Alacritty, Windows Terminal. VS Code, in fewer shades |
-| 256 colours | The same scenes, mixed from the colours there are | Older versions of Apple's Terminal, `screen` |
+| True colour | Everything, as in the pictures here | Ghostty, iTerm2, kitty, WezTerm, Alacritty, Warp, Windows Terminal, GNOME Terminal, Apple's Terminal from macOS 26 on. VS Code, in fewer shades |
+| 256 colours | The same scenes, mixed from the colours there are | Apple's Terminal before macOS 26, tmux without setup |
 | 16 colours | Charts, tables and simple drawings | The Linux console |
 
-You need no special font. For the pictures, make the window at least 100 columns wide and 40 rows high. The guide has [more on terminals](docs/guide.md#what-your-terminal-needs), including tmux and SSH.
+You need no plugin and no special font. For the pictures, make the window at least 100 columns wide and 40 rows high. The guide has [more on terminals](docs/guide.md#what-your-terminal-needs), including tmux and SSH.
 
 ## Install
 
