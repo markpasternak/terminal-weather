@@ -46,7 +46,7 @@ fn find(screen: &[String], text: &str) -> Option<(usize, usize)> {
 
 /// The row of a place with its digit. With enough colours, a window on its sky
 /// stands between the two.
-fn find_numbered(screen: &[String], digit: char, name: &str) -> Option<usize> {
+fn find_numbered(screen: &[String], digit: &str, name: &str) -> Option<usize> {
     screen.iter().position(|row| {
         let before = row.split_once(name).map(|(before, _)| before);
         before.is_some_and(|text| text.contains(&format!(" {digit} ")))
@@ -73,9 +73,9 @@ fn recent_places_are_numbered_and_the_current_one_is_marked() {
     ];
     state.selected_location = Some(here);
     let (screen, _) = draw(&state);
-    let first = find_numbered(&screen, '1', "Stockholm ●");
+    let first = find_numbered(&screen, "1", "Stockholm ●");
     assert!(first.is_some(), "{screen:#?}");
-    let second = find_numbered(&screen, '2', "Gothenburg").expect("second place");
+    let second = find_numbered(&screen, "2", "Gothenburg").expect("second place");
     let (clear, _) = find(&screen, "Clear all recent places").expect("clear");
     assert!(clear > second);
 }
@@ -96,7 +96,7 @@ fn the_selection_never_leaves_the_list() {
     state.city_history_selected = 99;
     let (screen, _) = draw(&state);
     assert!(find(&screen, "Clear all recent places").is_some());
-    assert!(find_numbered(&screen, '9', "Town").is_some());
+    assert!(find_numbered(&screen, "9", "Town").is_some());
 }
 
 #[test]
