@@ -111,9 +111,11 @@ impl Default for AnimationClockState {
 
 impl AnimationClockState {
     pub fn advance(&mut self, delta: Duration) {
-        let dt_seconds = delta.as_secs_f32().clamp(0.0, 0.25);
-        self.dt_seconds = dt_seconds;
-        self.elapsed_seconds += dt_seconds;
+        let delta = delta.as_secs_f32();
+        // Physics steps stay small after a stall. The clock itself follows real
+        // time, so slow frame rates do not slow down anything timed in seconds.
+        self.dt_seconds = delta.min(0.25);
+        self.elapsed_seconds += delta.min(2.0);
         self.frame_index = self.frame_index.saturating_add(1);
     }
 }
@@ -398,6 +400,14 @@ mod tests {
         clock.advance(Duration::from_millis(20));
         assert!(clock.elapsed_seconds > 0.0);
         assert_eq!(clock.frame_index, 1);
+    }
+
+    #[test]
+    fn animation_clock_follows_real_time_but_limits_physics_steps() {
+        let mut clock = AnimationClockState::default();
+        clock.advance(Duration::from_secs(1));
+        assert!((clock.elapsed_seconds - 1.0).abs() < f32::EPSILON);
+        assert!((clock.dt_seconds - 0.25).abs() < f32::EPSILON);
     }
 
     #[test]

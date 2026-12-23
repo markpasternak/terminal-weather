@@ -15,10 +15,7 @@ use tokio::sync::mpsc;
 
 use crate::{
     app::{
-        events::{
-            AppEvent, DemoAction, schedule_retry, start_demo_task, start_frame_task,
-            start_refresh_task,
-        },
+        events::{AppEvent, DemoAction, schedule_retry, start_demo_task, start_refresh_task},
         settings::{
             RecentLocation, RuntimeSettings, clear_runtime_settings, hourly_view_from_cli,
             load_runtime_settings,
@@ -41,6 +38,7 @@ mod input;
 mod methods_async;
 mod methods_fetch;
 mod methods_ui;
+mod pacing;
 mod settings;
 
 use input::command_char;
