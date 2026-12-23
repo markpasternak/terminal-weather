@@ -3,6 +3,9 @@ use std::time::Duration;
 use super::{AppMode, AppState};
 use crate::domain::weather::WeatherCategory;
 
+/// Frame rate for rain and snow. A drop moves about one row per frame, so more
+/// frames would not look smoother.
+const FALLING_FPS: u8 = 20;
 /// Frame rate for slow scenes, where motion moves a few cells per second.
 const AMBIENT_FPS: u8 = 12;
 /// Frame rate that keeps the sync spinner alive while motion is off.
@@ -28,22 +31,22 @@ impl AppState {
                 IDLE_FPS
             };
         }
-        if self.has_fast_motion() {
+        if self.active_transition.is_some() || self.mode == AppMode::Loading {
             max_fps
+        } else if self.has_falling_weather() {
+            max_fps.min(FALLING_FPS)
         } else {
             max_fps.min(AMBIENT_FPS)
         }
     }
 
-    fn has_fast_motion(&self) -> bool {
-        self.active_transition.is_some()
-            || self.mode == AppMode::Loading
-            || self.weather_motion_profile.is_some_and(|profile| {
-                matches!(
-                    profile.category,
-                    WeatherCategory::Rain | WeatherCategory::Snow | WeatherCategory::Thunder
-                )
-            })
+    fn has_falling_weather(&self) -> bool {
+        self.weather_motion_profile.is_some_and(|profile| {
+            matches!(
+                profile.category,
+                WeatherCategory::Rain | WeatherCategory::Snow | WeatherCategory::Thunder
+            )
+        })
     }
 }
 
@@ -74,9 +77,9 @@ mod tests {
     }
 
     #[test]
-    fn precipitation_uses_the_full_rate() {
+    fn precipitation_is_faster_than_calm_weather() {
         for code in [63, 75, 95] {
-            assert_eq!(ready_state(code).target_fps(60), 60);
+            assert_eq!(ready_state(code).target_fps(60), FALLING_FPS);
         }
     }
 

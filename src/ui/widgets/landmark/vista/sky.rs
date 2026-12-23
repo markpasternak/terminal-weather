@@ -35,6 +35,12 @@ pub(super) fn paint(canvas: &mut PixelCanvas, vista: &Vista, light: &Light, grou
 
 /// Where a body stands after moving `progress` of its way from rise to set.
 fn on_arc(vista: &Vista, progress: f32, canvas: &PixelCanvas, ground: &Ground) -> Point {
+    if let Some(spot) = vista.stand {
+        return Point {
+            x: canvas.width() * spot.across,
+            y: ground.horizon * spot.down,
+        };
+    }
     // Seen from the southern hemisphere, the sun moves from right to left.
     let across = if vista.southern {
         1.0 - progress
@@ -73,7 +79,7 @@ fn paint_sun(canvas: &mut PixelCanvas, vista: &Vista, light: &Light, ground: &Gr
     let radius = (canvas.height() * 0.085).clamp(1.5, 3.2);
     let strength = 1.0 - vista.overcast() * 0.88;
     let color = SUN.mix(LOW_SUN, light.glow);
-    let reach = canvas.width() * 0.16;
+    let reach = (canvas.width() * 0.16).min(16.0);
     canvas.shade(|at, sky| {
         let (dx, dy) = (at.x - sun.x, at.y - sun.y);
         let distance = dx.hypot(dy);

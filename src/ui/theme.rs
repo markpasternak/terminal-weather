@@ -47,7 +47,7 @@ pub type Rgb = (u8, u8, u8);
 type ThemeSeed = (Rgb, Rgb, Rgb);
 type Basic16Palette = (Color, Color, Color, Color, Color, Color);
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Theme {
     pub top: Color,
     pub bottom: Color,

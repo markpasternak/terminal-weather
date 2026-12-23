@@ -184,6 +184,7 @@ Rendering model:
 - Use `shared::panel_block` for panel and dialog frames
 - The Atmos canvas is a pixel scene (`widgets/landmark/vista/`) on true-colour and 256-colour terminals, and falls back to the character scene (`widgets/landmark/atmos/`) on 16 colours
 - Backdrop layers in a scene use the slow clock so `VistaCache` can reuse them; only falling rain, snow and hail run every frame
+- The 7-day panel is a panorama: one scene per day over one skyline, drawn through `PanoramaCache`. `daily/week.rs` falls back to the table in small panels and on 16 colours
 - Overlays include selector, settings, city picker, and help
 
 Persistence/config:

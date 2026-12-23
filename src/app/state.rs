@@ -31,7 +31,7 @@ use crate::{
     ui::animation::{AnimationClockState, MotionMode, SceneTransitionState, WeatherMotionProfile},
     ui::layout::visible_hour_count,
     ui::particles::ParticleEngine,
-    ui::widgets::landmark::vista::VistaCache,
+    ui::widgets::landmark::vista::{PanoramaCache, VistaCache},
     update::UpdateStatus,
 };
 
@@ -182,6 +182,7 @@ pub struct AppState {
     pub motion_mode: MotionMode,
     pub active_transition: Option<SceneTransitionState>,
     pub vista_cache: VistaCache,
+    pub week_cache: PanoramaCache,
     pub last_render_signature: Option<RenderSignature>,
     pub weather_motion_profile: Option<WeatherMotionProfile>,
     pub animate_ui: bool,
@@ -251,6 +252,7 @@ impl AppState {
             motion_mode: settings.motion_mode,
             active_transition: None,
             vista_cache: VistaCache::default(),
+            week_cache: PanoramaCache::default(),
             last_render_signature: None,
             weather_motion_profile: None,
             animate_ui: settings.motion_mode.allows_animation(),

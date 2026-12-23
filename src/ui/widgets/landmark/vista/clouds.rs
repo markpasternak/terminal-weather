@@ -87,7 +87,7 @@ fn paint_layer(
         )
     };
     let threshold = 0.74 - layer.cover * 0.50;
-    canvas.cover(|at| {
+    canvas.cover_softly(|at| {
         let height = (at.y / ground.horizon - layer.center) / layer.depth;
         if height.abs() > 1.0 {
             return None;

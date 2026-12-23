@@ -1,8 +1,6 @@
-use chrono::{Datelike, Timelike};
+use chrono::{Datelike, NaiveDate, NaiveDateTime, Timelike};
 
-use crate::domain::weather::{
-    CurrentConditions, ForecastBundle, HourlyForecast, WeatherCategory, weather_code_to_category,
-};
+use crate::domain::weather::{ForecastBundle, WeatherCategory, weather_code_to_category};
 use crate::ui::animation::{UiMotionContext, stable_hash};
 use crate::ui::particles::Strike;
 use crate::ui::pixel::noise::smoothstep;
@@ -50,6 +48,8 @@ pub struct Vista {
     pub(super) month: u32,
     pub(super) sun: Sun,
     pub(super) moon: Option<Moon>,
+    /// Where the sun or the moon stands, if not on its way across the scene.
+    pub(super) stand: Option<Spot>,
     pub(super) clouds: CloudCover,
     /// From -1 to 1, positive when it blows to the right.
     pub(super) wind: f32,
@@ -65,38 +65,112 @@ pub struct Vista {
     pub(super) animate: bool,
 }
 
+/// A fixed place for the sun or the moon, in shares of the stage width and of
+/// the sky from the top.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Spot {
+    pub across: f32,
+    pub down: f32,
+}
+
+/// The weather at one time, from whichever part of the forecast knows it.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Moment {
+    pub date: Option<NaiveDate>,
+    /// Hour of day, with minutes as a fraction.
+    pub hour: f32,
+    pub is_day: bool,
+    pub code: u8,
+    pub temperature_c: f32,
+    pub precipitation_mm: f32,
+    pub visibility_m: f32,
+    /// Cloud cover in percent: total, low, middle and high.
+    pub clouds: [Option<f32>; 4],
+    pub wind_speed: f32,
+    pub wind_direction: f32,
+    pub sunrise: f32,
+    pub sunset: f32,
+}
+
+impl Moment {
+    #[allow(clippy::cast_precision_loss)]
+    fn now(bundle: &ForecastBundle) -> Self {
+        let current = &bundle.current;
+        let hour = bundle.hourly.first();
+        let date = hour.map(|hour| hour.time.date());
+        let (sunrise, sunset) = sun_times(bundle, date);
+        Self {
+            date,
+            hour: bundle
+                .local_now()
+                .map_or(12.0, |now| now.hour() as f32 + now.minute() as f32 / 60.0),
+            is_day: current.is_day,
+            code: current.weather_code,
+            temperature_c: current.temperature_2m_c,
+            precipitation_mm: current.precipitation_mm,
+            visibility_m: current.visibility_m,
+            clouds: [
+                Some(current.cloud_cover),
+                hour.and_then(|hour| hour.cloud_cover_low),
+                hour.and_then(|hour| hour.cloud_cover_mid),
+                hour.and_then(|hour| hour.cloud_cover_high),
+            ],
+            wind_speed: current.wind_speed_10m,
+            wind_direction: current.wind_direction_10m,
+            sunrise,
+            sunset,
+        }
+    }
+
+    fn category(&self) -> WeatherCategory {
+        weather_code_to_category(self.code)
+    }
+}
+
 impl Vista {
+    /// The scene right now.
     #[must_use]
     pub fn from_bundle(
         bundle: &ForecastBundle,
         motion: UiMotionContext,
         strike: Option<Strike>,
     ) -> Self {
-        let current = &bundle.current;
-        let category = weather_code_to_category(current.weather_code);
-        let hour = local_hour(bundle);
-        let (sunrise, sunset) = sun_times(bundle);
-        let southern = bundle.location.latitude < 0.0;
-        let date = bundle.hourly.first().map(|hour| hour.time.date());
+        let moment = Moment::now(bundle);
+        let storm = moment.category() == WeatherCategory::Thunder;
+        Self {
+            strike: strike.filter(|_| storm),
+            ..Self::at_moment(bundle, &moment, motion)
+        }
+    }
+
+    pub(super) fn at_moment(
+        bundle: &ForecastBundle,
+        moment: &Moment,
+        motion: UiMotionContext,
+    ) -> Self {
+        let category = moment.category();
+        let (hour, sunrise, sunset) = (moment.hour, moment.sunrise, moment.sunset);
         Self {
             seconds: motion.elapsed_seconds,
             slow_seconds: (motion.elapsed_seconds * SLOW_STEPS).floor() / SLOW_STEPS,
             seed: place_seed(bundle),
-            southern,
-            month: date.map_or(6, |date| date.month()),
-            sun: sun_position(hour, sunrise, sunset, current.is_day),
-            moon: date
-                .filter(|_| !current.is_day)
+            southern: bundle.location.latitude < 0.0,
+            month: moment.date.map_or(6, |date| date.month()),
+            sun: sun_position(hour, sunrise, sunset, moment.is_day),
+            moon: moment
+                .date
+                .filter(|_| !moment.is_day)
                 .and_then(|date| moon_position(hour, sunrise, sunset, moon_phase(date))),
-            clouds: cloud_cover(current, bundle.hourly.first(), category),
-            wind: wind_across(current),
-            temperature_c: current.temperature_2m_c,
-            rain: rain_strength(current, category),
-            snow: snow_strength(current, category),
-            hail: hail_strength(current.weather_code),
-            fog: fog_strength(current, category),
+            stand: None,
+            clouds: cloud_cover(moment.clouds, category),
+            wind: wind_across(moment),
+            temperature_c: moment.temperature_c,
+            rain: rain_strength(moment.precipitation_mm, category),
+            snow: snow_strength(moment.precipitation_mm, category),
+            hail: hail_strength(moment.code),
+            fog: fog_strength(moment.visibility_m, category),
             storm: category == WeatherCategory::Thunder,
-            strike: strike.filter(|_| category == WeatherCategory::Thunder),
+            strike: None,
             density: if motion.animate {
                 motion.motion_mode.particle_density_scale()
             } else {
@@ -136,21 +210,16 @@ fn hail_strength(weather_code: u8) -> f32 {
     }
 }
 
-/// The hour of day at the place, with minutes as a fraction.
+/// Hours of sunrise and sunset on a date, or on the nearest day that has them.
 #[allow(clippy::cast_precision_loss)]
-fn local_hour(bundle: &ForecastBundle) -> f32 {
-    bundle
-        .local_now()
-        .map_or(12.0, |now| now.hour() as f32 + now.minute() as f32 / 60.0)
-}
-
-#[allow(clippy::cast_precision_loss)]
-fn sun_times(bundle: &ForecastBundle) -> (f32, f32) {
-    let hours = |time: chrono::NaiveDateTime| time.hour() as f32 + time.minute() as f32 / 60.0;
-    bundle
+pub(super) fn sun_times(bundle: &ForecastBundle, date: Option<NaiveDate>) -> (f32, f32) {
+    let hours = |time: NaiveDateTime| time.hour() as f32 + time.minute() as f32 / 60.0;
+    let day = bundle
         .daily
-        .first()
-        .and_then(|day| Some((hours(day.sunrise?), hours(day.sunset?))))
+        .iter()
+        .find(|day| Some(day.date) == date)
+        .or_else(|| bundle.daily.first());
+    day.and_then(|day| Some((hours(day.sunrise?), hours(day.sunset?))))
         .filter(|(sunrise, sunset)| sunrise < sunset)
         .unwrap_or((6.0, 18.0))
 }
@@ -189,11 +258,7 @@ fn moon_position(hour: f32, sunrise: f32, sunset: f32, phase: f32) -> Option<Moo
     visible.then_some(Moon { progress, phase })
 }
 
-fn cloud_cover(
-    current: &CurrentConditions,
-    hour: Option<&HourlyForecast>,
-    category: WeatherCategory,
-) -> CloudCover {
+fn cloud_cover(percent: [Option<f32>; 4], category: WeatherCategory) -> CloudCover {
     let share = |value: Option<f32>, fallback: f32| {
         value.map_or(fallback, |percent| (percent / 100.0).clamp(0.0, 1.0))
     };
@@ -203,22 +268,23 @@ fn cloud_cover(
     );
     // Rain and snow need a cloud to fall from, whatever the hourly mean says.
     let floor = if wet { 0.7 } else { 0.0 };
-    let total = share(Some(current.cloud_cover), 0.0).max(floor);
+    let [total, low, mid, high] = percent;
+    let total = share(total, 0.0).max(floor);
     // The layers come from the hourly forecast. Together they should not look
     // thicker than the cover measured now.
     let layer = |value: Option<f32>, fallback: f32| share(value, fallback).min(total);
     CloudCover {
         total,
-        low: layer(hour.and_then(|h| h.cloud_cover_low), total * 0.7).max(floor),
-        mid: layer(hour.and_then(|h| h.cloud_cover_mid), total * 0.6),
-        high: layer(hour.and_then(|h| h.cloud_cover_high), total * 0.6),
+        low: layer(low, total * 0.7).max(floor),
+        mid: layer(mid, total * 0.6),
+        high: layer(high, total * 0.6),
     }
 }
 
 /// Wind comes *from* its direction, so a westerly blows to the right.
-fn wind_across(current: &CurrentConditions) -> f32 {
-    let strength = (current.wind_speed_10m / 50.0).clamp(0.05, 1.0);
-    let across = -current.wind_direction_10m.to_radians().sin();
+fn wind_across(moment: &Moment) -> f32 {
+    let strength = (moment.wind_speed / 50.0).clamp(0.05, 1.0);
+    let across = -moment.wind_direction.to_radians().sin();
     // Wind straight towards or away still moves clouds a little.
     strength
         * if across.abs() < 0.35 {
@@ -228,24 +294,24 @@ fn wind_across(current: &CurrentConditions) -> f32 {
         }
 }
 
-fn rain_strength(current: &CurrentConditions, category: WeatherCategory) -> f32 {
+fn rain_strength(precipitation_mm: f32, category: WeatherCategory) -> f32 {
     match category {
-        WeatherCategory::Rain => (0.25 + current.precipitation_mm / 6.0).clamp(0.25, 1.0),
-        WeatherCategory::Thunder => (0.55 + current.precipitation_mm / 12.0).clamp(0.55, 1.0),
+        WeatherCategory::Rain => (0.25 + precipitation_mm / 6.0).clamp(0.25, 1.0),
+        WeatherCategory::Thunder => (0.55 + precipitation_mm / 12.0).clamp(0.55, 1.0),
         _ => 0.0,
     }
 }
 
-fn snow_strength(current: &CurrentConditions, category: WeatherCategory) -> f32 {
+fn snow_strength(precipitation_mm: f32, category: WeatherCategory) -> f32 {
     if category == WeatherCategory::Snow {
-        (0.35 + current.precipitation_mm / 4.0).clamp(0.35, 1.0)
+        (0.35 + precipitation_mm / 4.0).clamp(0.35, 1.0)
     } else {
         0.0
     }
 }
 
-fn fog_strength(current: &CurrentConditions, category: WeatherCategory) -> f32 {
-    let murk = smoothstep(6_000.0, 300.0, current.visibility_m);
+fn fog_strength(visibility_m: f32, category: WeatherCategory) -> f32 {
+    let murk = smoothstep(6_000.0, 300.0, visibility_m);
     if category == WeatherCategory::Fog {
         murk.max(0.6)
     } else {

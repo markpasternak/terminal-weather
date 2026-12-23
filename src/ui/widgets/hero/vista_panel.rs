@@ -2,23 +2,24 @@ use ratatui::{Frame, buffer::Buffer, layout::Rect};
 
 use crate::{
     app::state::AppState,
-    cli::{HeroVisualArg, ThemeArg},
+    cli::HeroVisualArg,
     domain::weather::weather_code_to_category,
     ui::{
-        animation::{SceneTransitionState, TransitionKind},
         motion_context,
-        pixel::{Rgb, Stage, noise::smoothstep},
+        pixel::{Rgb, Stage, label::write_over, noise::smoothstep},
         theme::ColorCapability,
-        widgets::landmark::{
-            atmos::atmos_context_line,
-            scene_name,
-            vista::{self, Vista},
+        widgets::{
+            landmark::{
+                atmos::atmos_context_line,
+                scene_name,
+                vista::{self, Vista},
+            },
+            scene::{grade, reveal},
         },
     },
 };
 
 const CAPTION: Rgb = Rgb::hex(0x00ee_f2fa);
-const CAPTION_SHADE: Rgb = Rgb::hex(0x000a_0f1c);
 
 /// Rows that a panel needs before captions may cover part of the scene.
 const CAPTION_ROWS: u16 = 8;
@@ -58,9 +59,7 @@ pub(super) fn render(
         rows: area.height,
     };
     let mut canvas = state.vista_cache.paint(&vista, scene);
-    if state.settings.theme == ThemeArg::Mono {
-        canvas.recolor(|color| color.saturate(0.0));
-    }
+    grade(&mut canvas, state);
     let revealed = reveal(state);
     canvas.render(area, frame.buffer_mut(), capability, |column, _| {
         revealed * scrim(column, text_columns)
@@ -90,54 +89,20 @@ fn scrim(column: usize, text_columns: u16) -> f32 {
     BEHIND_TEXT + (1.0 - BEHIND_TEXT) * clear
 }
 
-/// How much of the scene shows. It fades in when the place or the visual
-/// changes, but not when only the data is refreshed.
-fn reveal(state: &AppState) -> f32 {
-    state
-        .active_transition
-        .filter(|transition| {
-            !matches!(
-                transition.kind,
-                TransitionKind::FreshnessPulse | TransitionKind::FetchReveal
-            )
-        })
-        .map_or(1.0, SceneTransitionState::eased_progress)
-}
-
-/// Writes text at the right edge of a row, on a darkened strip of the scene.
+/// Writes text at the right edge of a row.
 fn caption(buf: &mut Buffer, area: Rect, y: u16, text: &str, capability: ColorCapability) {
     let room = usize::from(area.width.saturating_sub(4));
     let text: String = text.chars().take(room).collect();
     let padded = format!(" {text} ");
     let width = u16::try_from(padded.chars().count()).unwrap_or(area.width);
     let left = area.right().saturating_sub(width);
-    for (x, symbol) in (left..area.right()).zip(padded.chars()) {
-        let Some(cell) = buf.cell_mut((x, y)) else {
-            continue;
-        };
-        let behind = Rgb::from_color(cell.bg).unwrap_or_default();
-        // Only blocks are part of the picture. A star or a drop just goes.
-        let is_block = cell
-            .symbol()
-            .starts_with(|symbol| ('▀'..='▟').contains(&symbol));
-        let scene = Rgb::from_color(cell.fg)
-            .filter(|_| is_block)
-            .map_or(behind, |fg| behind.mix(fg, 0.5));
-        // Bright skies need more shade under the text than a night does.
-        let shade = scene.mix(CAPTION_SHADE, 0.18 + scene.luma() / 255.0 * 0.55);
-        cell.set_char(symbol)
-            .set_fg(CAPTION.to_color(capability))
-            .set_bg(shade.to_color(capability));
-    }
+    write_over(buf, area, (left, y), &padded, CAPTION, capability);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        test_support::sample_bundle,
-        ui::animation::{MotionMode, SceneTransitionState},
-    };
+    use crate::test_support::sample_bundle;
     use ratatui::{Terminal, backend::TestBackend, style::Color};
 
     const PANEL: Rect = Rect::new(0, 0, 90, 12);
@@ -191,29 +156,5 @@ mod tests {
     #[test]
     fn panels_without_a_picture_have_no_captions() {
         assert!(!row(&draw(&state(), PANEL.width), 0).contains("V view"));
-    }
-
-    #[test]
-    fn captions_stay_readable_on_a_bright_scene() {
-        let area = Rect::new(0, 0, 24, 1);
-        let mut buf = Buffer::empty(area);
-        for x in 0..24 {
-            buf[(x, 0)].set_bg(Color::White);
-        }
-        caption(&mut buf, area, 0, "Clear sky", ColorCapability::TrueColor);
-        let row: String = (0..24).map(|x| buf[(x, 0)].symbol()).collect();
-        assert!(row.ends_with(" Clear sky "));
-        let bg = Rgb::from_color(buf[(22, 0)].bg).expect("background");
-        assert!(bg.luma() < 120.0, "{bg:?}");
-    }
-
-    #[test]
-    fn only_new_scenes_fade_in() {
-        let mut state = state();
-        assert!((reveal(&state) - 1.0).abs() < f32::EPSILON);
-        state.active_transition = SceneTransitionState::city_switch(MotionMode::Cinematic);
-        assert!(reveal(&state) < 0.1);
-        state.active_transition = SceneTransitionState::fetch_reveal(MotionMode::Cinematic);
-        assert!((reveal(&state) - 1.0).abs() < f32::EPSILON);
     }
 }

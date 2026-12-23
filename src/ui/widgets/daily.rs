@@ -12,7 +12,7 @@ use ratatui::{
     widgets::{Cell, Paragraph, Row},
 };
 
-use crate::ui::widgets::shared::panel_block;
+use crate::ui::widgets::{scene::scene_colors, shared::panel_block};
 use crate::{
     app::state::{AppState, PanelFocus},
     cli::{Cli, IconMode},
@@ -31,6 +31,7 @@ mod layout;
 mod loading;
 mod summary;
 mod table;
+mod week;
 
 use layout::DailyLayout;
 use loading::render_loading_daily;
@@ -78,6 +79,12 @@ fn render_daily_with_bundle(
 ) {
     let (layout, theme, panel_style, inner) = prepare_daily_bundle_panel(frame, area, state);
     let content_area = render_daily_context_strip(frame, inner, state, bundle, theme);
+    if let Some(colors) = scene_colors(state)
+        && week::fits(content_area, bundle)
+    {
+        week::render_week(frame, content_area, state, bundle, theme, colors);
+        return;
+    }
     let max_rows = layout.max_rows(content_area.height);
     if max_rows == 0 {
         return;
@@ -347,6 +354,8 @@ fn append_daily_gust_cell(
     cells.push(Cell::from(gust).style(Style::default().fg(theme.warning)));
 }
 
+/// A line from the low to the high on a scale that all days share. Every cell
+/// takes the colour of its temperature, and the ends fall on half cells.
 fn build_range_bar(
     min_c: f32,
     max_c: f32,
@@ -355,18 +364,26 @@ fn build_range_bar(
     layout: DailyLayout,
     theme: crate::ui::theme::Theme,
 ) -> Line<'static> {
-    let (start, end) = bar_bounds(min_c, max_c, global_min, global_max, layout.bar_width);
-    let clamped_start = start.min(layout.bar_width);
-    let clamped_end = end.min(layout.bar_width.saturating_sub(1));
-    let before = "·".repeat(clamped_start);
-    let fill_len = clamped_end.saturating_sub(clamped_start).saturating_add(1);
-    let fill = "█".repeat(fill_len);
-    let after = "·".repeat(layout.bar_width.saturating_sub(clamped_start + fill_len));
-    Line::from(vec![
-        Span::styled(before, Style::default().fg(theme.range_track)),
-        Span::styled(fill, Style::default().fg(theme.accent)),
-        Span::styled(after, Style::default().fg(theme.range_track)),
-    ])
+    let halves = layout.bar_width * 2;
+    let (start, end) = bar_bounds(min_c, max_c, global_min, global_max, halves);
+    let start = start.min(halves.saturating_sub(1));
+    let filled = start..end.max(start + 1);
+    let cell = |column: usize| {
+        let sides = (
+            filled.contains(&(column * 2)),
+            filled.contains(&(column * 2 + 1)),
+        );
+        let symbol = match sides {
+            (true, true) => "━",
+            (true, false) => "╸",
+            (false, true) => "╺",
+            (false, false) => return Span::styled("·", Style::default().fg(theme.range_track)),
+        };
+        let share = (column as f32 + 0.5) / layout.bar_width as f32;
+        let celsius = global_min + (global_max - global_min) * share;
+        Span::styled(symbol, Style::default().fg(temp_color(&theme, celsius)))
+    };
+    (0..layout.bar_width).map(cell).collect()
 }
 
 #[must_use]
