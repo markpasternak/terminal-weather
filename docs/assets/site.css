@@ -391,6 +391,36 @@ pre {
   line-height: 1.5;
 }
 
+/* Blocks to copy in the guide. Prompts are prose, so they wrap. */
+
+.text div.highlighter-rouge {
+  position: relative;
+}
+
+.text div.highlighter-rouge:has(button) pre {
+  padding-right: 6rem;
+}
+
+.text .language-text pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.text div.highlighter-rouge button {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  font-family: var(--pixels);
+}
+
+.text div.highlighter-rouge button:hover {
+  border-color: var(--lamp);
+  color: var(--lamp);
+}
+
 pre b {
   font-weight: inherit;
 }

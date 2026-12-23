@@ -108,9 +108,9 @@ function setUpSky(sky) {
 
 function setUpCopying(button) {
   button.addEventListener("click", async () => {
-    const command = button.parentElement.querySelector("code").textContent;
+    const text = button.parentElement.querySelector("code").textContent;
     try {
-      await navigator.clipboard.writeText(command);
+      await navigator.clipboard.writeText(text.trim());
       button.textContent = "Copied";
     } catch {
       button.textContent = "Select it";
@@ -143,6 +143,22 @@ function setUpSounds(buttons) {
   }
 }
 
+/**
+ * The guide is Markdown, so its blocks of code get their buttons here. Lists of
+ * commands get none, because all of them would run when pasted.
+ */
+function addCopying(block) {
+  const isList = block.querySelector("code").textContent.trim().includes("\n");
+  if (isList && !block.matches(".language-text")) {
+    return;
+  }
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.copy = "";
+  button.textContent = "Copy";
+  block.append(button);
+}
+
 function setUpContents(list) {
   for (const heading of document.querySelectorAll("main h2[id]")) {
     const link = document.createElement("a");
@@ -155,6 +171,7 @@ function setUpContents(list) {
 }
 
 document.querySelectorAll("[data-pictures]").forEach(setUpSky);
+document.querySelectorAll(".text div.highlighter-rouge").forEach(addCopying);
 document.querySelectorAll("button[data-copy]").forEach(setUpCopying);
 setUpSounds(document.querySelectorAll("button[data-sound]"));
 document.querySelectorAll("#contents").forEach(setUpContents);

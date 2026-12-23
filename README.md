@@ -58,7 +58,7 @@ It runs in any terminal with UTF-8 and with any shell, and draws with the colour
 | 256 colours | The same scenes, mixed from the colours there are | Apple's Terminal before macOS 26, tmux without setup |
 | 16 colours | Charts, tables and simple drawings | The Linux console |
 
-You need no plugin and no special font. For the pictures, make the window at least 100 columns wide and 40 rows high. The guide has [more on terminals](docs/guide.md#what-your-terminal-needs), including tmux and SSH.
+You need no plugin and no special font. For the pictures, make the window at least 100 columns wide and 40 rows high. `terminal-weather --check` shows what yours can do. The guide has [more on terminals](docs/guide.md#what-your-terminal-needs), including tmux and SSH, and a prompt for your coding agent.
 
 ## Install
 

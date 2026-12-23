@@ -136,13 +136,25 @@ Where there are fewer colours, the app finds out and draws for that:
 
 ![The app in 256 colours](media/colors-256.webp)
 
-**Not sure what yours can do?** Paste this into bash or zsh. A smooth strip from blue to red means full colour. Clear steps mean fewer colours.
+**Not sure what yours can do?** Ask the app:
 
 ```bash
-for i in $(seq 0 4 255); do printf '\033[48;2;%d;80;%dm ' "$i" "$((255 - i))"; done; printf '\033[0m\n'
+terminal-weather --check
 ```
 
-If the strip is smooth and the scenes in the app still look like the picture above, your terminal does not say what it can do. Say it instead, with `COLORTERM=truecolor terminal-weather`, or for good with `export COLORTERM=truecolor` in the settings of your shell.
+It shows how many colours it found and what is in between, such as tmux or SSH. Below that is a strip from blue to red. If the strip is smooth, your terminal has full colour. The check ends with the lines to add if the app cannot make use of it yet.
+
+**Or let your agent help.** Copy this into Claude Code, Codex, Cursor or whichever agent you use:
+
+```text
+Help me make terminal-weather look its best in my terminal.
+1. Ask me to run `terminal-weather --check` in the terminal I use, to paste the result here, and to say if the strip of colours is smooth or has steps. Don't run it yourself: your shell may not be my terminal.
+2. Read https://markpasternak.github.io/terminal-weather/guide.html#what-your-terminal-needs and go by that, not by memory.
+3. If all is well, say so and stop.
+4. If not, suggest the smallest change to my settings. Show me the file and the lines, wait for my yes, and keep a copy of the file.
+5. Don't install anything. The app needs no plugin and no font. If my terminal can't show full colour, tell me which ones can.
+6. Ask me to run the check again.
+```
 
 **VS Code, Cursor, Hyper and Tabby** are built on xterm.js, which keeps a picture of every symbol in every pair of colours. A sky in full colour would fill its memory, so the app uses fewer shades there. It recognizes them by `TERM_PROGRAM`.
 
@@ -158,6 +170,8 @@ set-environment -g COLORTERM truecolor
 ```
 
 Then run `tmux source ~/.tmux.conf`, detach and attach again, and start the app in a new window.
+
+**Zellij** passes full colour on without any setup.
 
 **SSH.** `COLORTERM` usually gets lost on the way, and most terminals then look like 256 colours. `COLORTERM=truecolor terminal-weather` brings the full colours back.
 
@@ -215,6 +229,7 @@ terminal-weather --completions fish > ~/.config/fish/completions/terminal-weathe
 | `--format <text\|json>` | Format of `--one-shot` |
 | `--days <1-7>` | Days that `--one-shot` prints |
 | `--demo` | Show the walkthrough and exit |
+| `--check` | Show what your terminal can do, and what to change for full colour |
 | `--completions <shell>` | Print completions for a shell |
 | `--config-path` | Print where the settings are |
 | `--forecast-url <address>`, `--air-quality-url <address>` | Other servers for the weather |
@@ -252,6 +267,7 @@ Settings, recent places and their forecasts stay on your machine, in files that 
 
 ## If something looks wrong
 
+- **Fewer colours than you expect:** run `terminal-weather --check`. It says what to change.
 - **Broken colours or stripes:** the terminal promises colours that it does not have. Try `COLORTERM= terminal-weather`, or `--color never` for 16 colours.
 - **Question marks or boxes instead of icons:** use `--ascii-icons`.
 - **Leftovers on the screen:** press <kbd>Ctrl</kbd> <kbd>L</kbd>.
