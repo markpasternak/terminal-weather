@@ -51,12 +51,12 @@ async function record() {
 
 /** The text up to each frame of the recording, cut where a picture is complete. */
 function* frames(output) {
+  const waiting = [...output];
   let pending = "";
-  let next = 0;
   const last = output.at(-1).second;
   for (let second = 0; second < last; second += 1 / FRAMES_PER_SECOND) {
-    for (; next < output.length && output[next].second <= second; next += 1) {
-      pending += output[next].data;
+    while (waiting.length > 0 && waiting.at(0).second <= second) {
+      pending += waiting.shift().data;
     }
     const end = pending.lastIndexOf(FRAME_ENDS) + FRAME_ENDS.length;
     const isComplete = end >= FRAME_ENDS.length;
