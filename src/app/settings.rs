@@ -10,10 +10,14 @@ use anyhow::Context;
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    app::private_file,
     cli::{Cli, HeroVisualArg, HourlyViewArg, IconMode, ThemeArg, UnitsArg},
-    domain::weather::{HourlyViewMode, Location, Units},
+    domain::weather::{HourlyViewMode, Location, Units, has_valid_coordinates, sanitize_text},
     ui::animation::MotionMode,
 };
+
+pub(crate) const RECENT_LOCATIONS_MAX: usize = 12;
+const SETTINGS_BODY_LIMIT_BYTES: u64 = 64 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -171,14 +175,11 @@ pub fn load_runtime_settings(cli: &Cli, enable_disk: bool) -> (RuntimeSettings, 
         return (settings, None);
     };
 
-    if let Ok(file) = std::fs::File::open(&path) {
-        use std::io::Read;
-        let mut content = String::new();
-        if file.take(64 * 1024).read_to_string(&mut content).is_ok()
-            && let Ok(saved) = serde_json::from_str::<RuntimeSettings>(&content)
-        {
-            settings = saved;
-        }
+    if let Ok(content) = private_file::read_capped(&path, SETTINGS_BODY_LIMIT_BYTES)
+        && let Ok(mut saved) = serde_json::from_str::<RuntimeSettings>(&content)
+    {
+        sanitize_recent_locations(&mut saved.recent_locations);
+        settings = saved;
     }
     apply_cli_overrides(&mut settings, cli);
 
@@ -186,6 +187,20 @@ pub fn load_runtime_settings(cli: &Cli, enable_disk: bool) -> (RuntimeSettings, 
     settings.refresh_interval_secs = settings.refresh_interval_secs.clamp(10, 86400);
 
     (settings, Some(path))
+}
+
+/// The file can be edited or replaced outside the app, so saved places get the
+/// same treatment as ones that arrive from the network.
+fn sanitize_recent_locations(locations: &mut Vec<RecentLocation>) {
+    let clean = |text: &mut Option<String>| *text = text.as_deref().map(sanitize_text);
+    locations.retain_mut(|place| {
+        place.name = sanitize_text(&place.name);
+        clean(&mut place.country);
+        clean(&mut place.admin1);
+        clean(&mut place.timezone);
+        !place.name.is_empty() && has_valid_coordinates(place.latitude, place.longitude)
+    });
+    locations.truncate(RECENT_LOCATIONS_MAX);
 }
 
 fn apply_cli_overrides(settings: &mut RuntimeSettings, cli: &Cli) {
@@ -263,63 +278,9 @@ pub fn hourly_view_from_cli(arg: HourlyViewArg) -> HourlyViewMode {
 }
 
 pub fn save_runtime_settings(path: &Path, settings: &RuntimeSettings) -> anyhow::Result<()> {
-    if let Some(parent) = path.parent() {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::DirBuilderExt;
-            fs::DirBuilder::new()
-                .recursive(true)
-                .mode(0o700)
-                .create(parent)
-                .context("creating settings directory failed")?;
-        }
-        #[cfg(not(unix))]
-        {
-            fs::create_dir_all(parent).context("creating settings directory failed")?;
-        }
-    }
     let payload =
         serde_json::to_string_pretty(&settings).context("serializing settings payload failed")?;
-
-    // Write to a sibling temp file, then rename over the target so a crash
-    // mid-write can never leave a truncated settings.json behind.
-    let temp_path = temp_settings_path(path);
-
-    #[cfg(unix)]
-    {
-        use std::io::Write;
-        use std::os::unix::fs::OpenOptionsExt;
-
-        fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(&temp_path)
-            .context("opening settings file with strict permissions failed")?
-            .write_all(payload.as_bytes())
-            .context("writing settings file failed")?;
-    }
-
-    #[cfg(not(unix))]
-    {
-        fs::write(&temp_path, payload).context("writing settings file failed")?;
-    }
-
-    fs::rename(&temp_path, path)
-        .inspect_err(|_| {
-            let _ = fs::remove_file(&temp_path);
-        })
-        .context("replacing settings file failed")
-}
-
-fn temp_settings_path(path: &Path) -> PathBuf {
-    let mut file_name = path.file_name().map_or_else(
-        || std::ffi::OsString::from("settings.json"),
-        std::ffi::OsStr::to_os_string,
-    );
-    file_name.push(".tmp");
-    path.with_file_name(file_name)
+    private_file::write_atomic(path, payload.as_bytes())
 }
 
 pub fn clear_runtime_settings(path: &Path) -> anyhow::Result<()> {

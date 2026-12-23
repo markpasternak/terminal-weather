@@ -188,7 +188,7 @@ Update-check controls:
 
 Precedence is: CLI flag -> environment variable -> built-in default URL.
 
-Custom endpoints must stay Open-Meteo compatible with the same query parameters and response shape.
+Custom endpoints must stay Open-Meteo compatible with the same query parameters and response shape. They must use `https://`, because requests carry your coordinates; plain `http://` is accepted only for `localhost` and other loopback addresses. Anything else is reported as an error instead of being used.
 
 ---
 

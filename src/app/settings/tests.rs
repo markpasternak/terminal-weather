@@ -5,8 +5,9 @@ use crate::domain::weather::HourlyViewMode;
 use tempfile::NamedTempFile;
 
 use super::{
-    RecentLocation, RuntimeSettings, clear_runtime_settings, hourly_view_from_cli,
-    load_runtime_settings, save_runtime_settings, with_settings_path_override,
+    RECENT_LOCATIONS_MAX, RecentLocation, RuntimeSettings, clear_runtime_settings,
+    hourly_view_from_cli, load_runtime_settings, save_runtime_settings,
+    with_settings_path_override,
 };
 
 fn default_cli() -> crate::cli::Cli {

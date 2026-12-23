@@ -120,6 +120,11 @@ pub fn evaluate_freshness(
 }
 
 #[must_use]
+pub fn has_valid_coordinates(latitude: f64, longitude: f64) -> bool {
+    (-90.0..=90.0).contains(&latitude) && (-180.0..=180.0).contains(&longitude)
+}
+
+#[must_use]
 pub fn sanitize_text(text: &str) -> String {
     text.chars()
         .filter(|c| !c.is_control() && !is_spoofing_format_char(*c))
