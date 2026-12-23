@@ -1,5 +1,6 @@
 #![allow(clippy::cast_precision_loss)]
 
+use clap::ValueEnum;
 use crossterm::event::{Event, EventStream};
 use futures::StreamExt;
 use rand::Rng;
@@ -172,34 +173,8 @@ fn append_demo_visual_steps(steps: &mut Vec<(Duration, DemoAction)>) {
 }
 
 fn append_demo_theme_steps(steps: &mut Vec<(Duration, DemoAction)>) {
-    let themes = [
-        ThemeArg::Auto,
-        ThemeArg::Aurora,
-        ThemeArg::MidnightCyan,
-        ThemeArg::Aubergine,
-        ThemeArg::Hoth,
-        ThemeArg::Monument,
-        ThemeArg::Nord,
-        ThemeArg::CatppuccinMocha,
-        ThemeArg::Mono,
-        ThemeArg::HighContrast,
-        ThemeArg::Dracula,
-        ThemeArg::GruvboxMaterialDark,
-        ThemeArg::KanagawaWave,
-        ThemeArg::AyuMirage,
-        ThemeArg::AyuLight,
-        ThemeArg::PoimandresStorm,
-        ThemeArg::SelenizedDark,
-        ThemeArg::NoClownFiesta,
-        ThemeArg::TokyoNightStorm,
-        ThemeArg::RosePineMoon,
-        ThemeArg::EverforestDark,
-    ];
-    steps.extend(
-        themes
-            .into_iter()
-            .map(|theme| (Duration::from_secs(1), DemoAction::SetTheme(theme))),
-    );
+    let themes = ThemeArg::value_variants().iter();
+    steps.extend(themes.map(|theme| (Duration::from_secs(1), DemoAction::SetTheme(*theme))));
 }
 
 fn append_demo_finish_steps(steps: &mut Vec<(Duration, DemoAction)>) {

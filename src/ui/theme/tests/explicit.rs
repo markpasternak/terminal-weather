@@ -1,5 +1,5 @@
 use super::super::auto_basic16_gradient;
-use super::super::data::{ALL_NON_AUTO_THEMES, AUTO_THEME_SEEDS, theme_specs};
+use super::super::data::{AUTO_THEME_SEEDS, theme_specs};
 use super::super::{
     ColorCapability, contrast_ratio, detect_color_capability_from, min_contrast_ratio, quantize,
     temp_color, theme_for,
@@ -92,11 +92,17 @@ fn auto_theme_seed_matrix_is_complete_and_unique() {
     }
 }
 
+/// Every theme but the automatic one.
+fn themes_by_name() -> impl Iterator<Item = ThemeArg> {
+    let all = <ThemeArg as clap::ValueEnum>::value_variants().iter();
+    all.copied().filter(|theme| *theme != ThemeArg::Auto)
+}
+
 #[test]
 fn every_non_auto_theme_has_exactly_one_spec_and_basic16_palette() {
-    for mode in ALL_NON_AUTO_THEMES {
+    for mode in themes_by_name() {
         let matches = theme_specs()
-            .filter(|spec| spec.mode == *mode)
+            .filter(|spec| spec.mode == mode)
             .collect::<Vec<_>>();
         assert_eq!(matches.len(), 1, "expected one ThemeSpec for {mode:?}");
         let spec = matches[0];
@@ -131,8 +137,8 @@ fn basic16_light_themes_keep_expected_semantic_polarity() {
 /// against all background surfaces.
 #[test]
 fn all_themes_have_readable_contrast() {
-    for mode in ALL_NON_AUTO_THEMES {
-        assert_mode_readable_contrast(*mode);
+    for mode in themes_by_name() {
+        assert_mode_readable_contrast(mode);
     }
 }
 

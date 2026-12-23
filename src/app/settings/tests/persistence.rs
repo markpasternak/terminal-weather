@@ -1,5 +1,26 @@
 use super::*;
 
+/// What the app loads from a settings folder that `prepare` has filled.
+fn load_from(prepare: impl FnOnce(&std::path::Path)) -> RuntimeSettings {
+    let folder = tempfile::tempdir().expect("create temp dir");
+    prepare(&folder.path().join("settings.json"));
+    let (settings, path) = with_test_config_dir(folder.path(), || {
+        load_runtime_settings(&default_cli(), true)
+    });
+    assert_settings_json_path(path);
+    settings
+}
+
+#[test]
+fn missing_and_invalid_files_load_defaults() {
+    let missing = load_from(|path| assert!(!path.exists()));
+    let invalid = load_from(|path| std::fs::write(path, "invalid json content").expect("write"));
+    for settings in [missing, invalid] {
+        assert_eq!(settings.units, crate::domain::weather::Units::Celsius);
+        assert_eq!(settings.hourly_view, HourlyViewMode::Chart);
+    }
+}
+
 #[test]
 fn runtime_settings_roundtrip_preserves_hourly_view() {
     let settings = RuntimeSettings {
@@ -41,33 +62,13 @@ fn load_runtime_settings_without_disk_returns_cli_defaults() {
 }
 
 #[test]
-fn load_runtime_settings_with_override_uses_custom_path() {
-    let temp_dir = tempfile::tempdir().expect("create temp dir");
-    let (settings, path) = with_test_config_dir(temp_dir.path(), || {
-        load_runtime_settings(&default_cli(), true)
-    });
-
-    assert_settings_json_path(path);
-    assert_eq!(settings.units, crate::domain::weather::Units::Celsius);
-}
-
-#[test]
 fn load_runtime_settings_with_explicit_override_path_reads_saved() {
-    let settings = RuntimeSettings {
+    let saved = RuntimeSettings {
         units: crate::domain::weather::Units::Fahrenheit,
         hourly_view: HourlyViewMode::Chart,
         ..RuntimeSettings::default()
     };
-
-    let temp_dir = tempfile::tempdir().expect("create temp dir");
-    let path = temp_dir.path().join("settings.json");
-    save_runtime_settings(&path, &settings).expect("save settings");
-
-    let (loaded, loaded_path) = with_test_config_dir(temp_dir.path(), || {
-        load_runtime_settings(&default_cli(), true)
-    });
-
-    assert!(loaded_path.is_some());
+    let loaded = load_from(|path| save_runtime_settings(path, &saved).expect("save settings"));
     assert_eq!(loaded.units, crate::domain::weather::Units::Fahrenheit);
     assert_eq!(loaded.hourly_view, HourlyViewMode::Chart);
 }
@@ -144,36 +145,6 @@ fn save_runtime_settings_replaces_file_atomically_and_cleans_temp() {
 
     // Overwriting an existing file also succeeds (rename replaces).
     save_runtime_settings(&path, &RuntimeSettings::default()).expect("second save succeeds");
-}
-
-#[test]
-fn load_runtime_settings_with_missing_file_uses_defaults() {
-    let temp_dir = tempfile::tempdir().expect("create temp dir");
-    let path = temp_dir.path().join("settings.json");
-    assert!(!path.exists());
-
-    let (loaded, loaded_path) = with_test_config_dir(temp_dir.path(), || {
-        load_runtime_settings(&default_cli(), true)
-    });
-
-    assert!(loaded_path.is_some());
-    assert_eq!(loaded.units, crate::domain::weather::Units::Celsius);
-    assert_eq!(loaded.hourly_view, HourlyViewMode::Chart);
-}
-
-#[test]
-fn load_runtime_settings_with_invalid_json_uses_defaults() {
-    let temp_dir = tempfile::tempdir().expect("create temp dir");
-    let path = temp_dir.path().join("settings.json");
-    std::fs::write(&path, "invalid json content").expect("write invalid json");
-
-    let (loaded, loaded_path) = with_test_config_dir(temp_dir.path(), || {
-        load_runtime_settings(&default_cli(), true)
-    });
-
-    assert!(loaded_path.is_some());
-    assert_eq!(loaded.units, crate::domain::weather::Units::Celsius);
-    assert_eq!(loaded.hourly_view, HourlyViewMode::Chart);
 }
 
 #[test]
