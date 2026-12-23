@@ -145,6 +145,11 @@ scripts/
 
 Do not mirror this tree mechanically in new docs or comments. It changes often.
 
+The documentation site is `docs/`, as GitHub Pages builds it from there (Jekyll, no other build step):
+
+- `guide.md` is the reference for keys, commands, options and terminals. Change it together with the app, and keep the README short
+- `media/sky/` has one capture of full screen per hour of a day, `assets/site.js` says what the weather is in each
+
 ---
 
 ## Architecture Contracts

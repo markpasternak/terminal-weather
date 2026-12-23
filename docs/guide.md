@@ -1,0 +1,242 @@
+---
+layout: guide
+description: All keys, commands and options of terminal weather, and what it needs from your terminal.
+---
+
+# Guide
+
+## Install
+
+With Homebrew, on macOS and Linux:
+
+```bash
+brew install markpasternak/tap/terminal-weather
+```
+
+Later, `brew upgrade terminal-weather` gets you the newest version. The app says so in its footer when there is one.
+
+For Windows, or without Homebrew, download the program for your system from the [latest release](https://github.com/markpasternak/terminal-weather/releases/latest). With Rust you can build it yourself:
+
+```bash
+cargo install --locked --git https://github.com/markpasternak/terminal-weather
+```
+
+## Start
+
+```bash
+terminal-weather
+terminal-weather Stockholm
+terminal-weather --units fahrenheit "San Diego"
+terminal-weather --lat 59.3293 --lon 18.0686
+```
+
+Without a place, the app guesses where you are from your internet address, and shows Stockholm if it cannot tell. If a name fits several places, it asks which one you mean.
+
+From the second start on, the last forecast is on screen at once, also without a network, while the app fetches a new one. An old forecast has pale scenes and a badge at the top.
+
+`terminal-weather --demo` shows a walkthrough with made-up weather. It leaves your settings alone.
+
+## Keys
+
+| Key | What it does |
+|-----|--------------|
+| <kbd>←</kbd> <kbd>→</kbd> | Go through the hours |
+| <kbd>Home</kbd> <kbd>End</kbd> | Jump to now, or to the last hour |
+| <kbd>H</kbd> | Next picture: landscape, instruments, sun and moon |
+| <kbd>V</kbd> | Next hourly view: chart, table, parts of the day |
+| <kbd>Z</kbd> | Full screen, and back |
+| <kbd>L</kbd> | Places |
+| <kbd>M</kbd> | Sound: weather, weather over soft noise, off |
+| <kbd>-</kbd> <kbd>+</kbd> | Volume |
+| <kbd>F</kbd> <kbd>C</kbd> | Fahrenheit, Celsius |
+| <kbd>Tab</kbd> | Next panel, with <kbd>Shift</kbd> the one before |
+| <kbd>:</kbd> | Command bar |
+| <kbd>S</kbd> | Settings |
+| <kbd>R</kbd> | Fetch the forecast now |
+| <kbd>Ctrl</kbd> <kbd>L</kbd> | Draw the screen anew |
+| <kbd>?</kbd> <kbd>F1</kbd> | Help |
+| <kbd>Q</kbd> <kbd>Esc</kbd> | Quit |
+
+## Full screen
+
+<kbd>Z</kbd> opens the scene over the whole terminal, and `--full-screen` starts with it. The clock and the weather fade out after a few seconds, and any key below brings them back.
+
+| Key | What it does |
+|-----|--------------|
+| <kbd>←</kbd> <kbd>→</kbd> | Go hour by hour through the forecast |
+| <kbd>Space</kbd> | Play the forecast as a time-lapse, and stop it |
+| <kbd>Home</kbd> <kbd>End</kbd> | Jump to now, or to the last hour |
+| <kbd>H</kbd> | Next picture |
+| <kbd>L</kbd> | Another place, without leaving full screen |
+| <kbd>Esc</kbd> | Back to now, then back to the panels |
+
+## Places
+
+<kbd>L</kbd> shows your recent places, each with a small window on its sky. Type to filter them or to search for a new one.
+
+| Key | What it does |
+|-----|--------------|
+| <kbd>Enter</kbd> | Go to the picked place |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Pick another one |
+| <kbd>1</kbd> to <kbd>9</kbd> | Go to a place by its number |
+| <kbd>Delete</kbd> | Remove the picked place and its forecast |
+| <kbd>Ctrl</kbd> <kbd>Z</kbd> | Bring it back |
+
+## Command bar
+
+Press <kbd>:</kbd> and type. The bar lists what fits, <kbd>Tab</kbd> goes through the list, and <kbd>↑</kbd> brings back earlier commands. While you go through the themes, the app already wears them. The first letters of a command are enough if no other command starts with them.
+
+| Command | What it does |
+|---------|--------------|
+| `:city <name>` | The weather somewhere else |
+| `:theme <name>` | Other colours |
+| `:hero atmos-canvas`, `gauge-cluster` or `sky-observatory` | Landscape, instruments, or sun and moon |
+| `:view chart`, `table` or `hybrid` | How the hours look |
+| `:full` | Full screen, and back |
+| `:sound weather`, `noise` or `off` | What there is to hear |
+| `:volume 0` to `100` | How loud it is |
+| `:units c` or `f` | Celsius or Fahrenheit |
+| `:refresh` | Fetch the forecast now |
+| `:quit` | Leave |
+
+You can turn the bar off in the settings.
+
+## Sound
+
+There is rain, wind, thunder, water, birds at dawn, crickets on warm nights, and an owl now and then. The app makes all of it up while it plays, and it follows the weather and the hour on screen, also during a time-lapse. Sound is off until you press <kbd>M</kbd>, and the app remembers your choice.
+
+macOS and Windows need nothing extra. On Linux the app plays through `pacat`, `pw-cat`, `aplay` or `play`, whichever is installed.
+
+## Themes
+
+The `auto` theme follows the sky at the place you look at. The others keep their colours:
+
+`aurora` `midnight-cyan` `aubergine` `hoth` `monument` `nord` `catppuccin-mocha` `mono` `high-contrast` `dracula` `gruvbox-material-dark` `kanagawa-wave` `ayu-mirage` `ayu-light` `poimandres-storm` `selenized-dark` `no-clown-fiesta` `tokyo-night-storm` `rose-pine-moon` `everforest-dark`
+
+Try them with `:theme` and <kbd>Tab</kbd>, or start with one: `terminal-weather --theme nord`.
+
+## What your terminal needs
+
+A terminal with UTF-8 is enough. The app finds out how many colours it has and draws for that:
+
+| Colours | What you see | Terminals |
+|---------|--------------|-----------|
+| True colour | Every scene in full | Ghostty, iTerm2, kitty, WezTerm, Alacritty, foot, GNOME Terminal, Konsole, Windows Terminal |
+| True colour, in steps | The same scenes in fewer shades | VS Code, Cursor, Hyper, Tabby |
+| 256 colours | The same scenes, mixed from the colours there are | Older versions of Apple's Terminal, tmux and `screen` as they come |
+| 16 colours | Charts, tables and drawings on plain black, or on white with a light theme | Linux console, `TERM=xterm`, `NO_COLOR` |
+
+![The app in 256 colours](media/colors-256.webp)
+
+The steps are for terminals that are built on xterm.js. They keep a picture of every symbol in every pair of colours, and a sky in full colour would fill their memory. The app recognizes them by `TERM_PROGRAM`.
+
+**Size.** The three panels want about 100 columns and 30 rows, and everything has a smaller version below that. From 20 by 10 on you see the current weather, and in anything smaller the temperature.
+
+**Font.** The scenes are made of block symbols, which almost every monospaced font has. If you see thin lines between the blocks, turn on the option of your terminal that draws block symbols itself, or set the line height to 1.
+
+**tmux.** It passes true colour on only if you tell it to. Add this to `~/.tmux.conf`, and set `COLORTERM=truecolor` in your shell if it is missing there:
+
+```text
+set -as terminal-features ",*:RGB"
+```
+
+**SSH.** `COLORTERM` usually gets lost on the way, and most terminals then look like 256 colours. `COLORTERM=truecolor terminal-weather` brings the full colours back.
+
+**Slow connections and quiet eyes.** `--motion reduced` keeps the scenes and calms them down, `--motion off` stops them, and `--no-flash` keeps lightning from lighting up the sky. All of them are in the settings, too. The app draws more often only while something falls or moves, so a clear sky costs little.
+
+## Scripts
+
+`--one-shot` prints the forecast and exits. In a pipe it leaves out the colours.
+
+```bash
+terminal-weather --one-shot Tokyo
+terminal-weather --one-shot --days 3 "San Francisco"
+```
+
+`--format json` has the place, the current weather, 24 hours, 7 days or as many as `--days` says, the air quality and the alerts. `schema_version` is 1, and changes only if a field that you may rely on does.
+
+```bash
+terminal-weather --one-shot --format json Tokyo | jq .current.temperature
+terminal-weather --one-shot --format json | jq -r '.daily[] | "\(.date) \(.condition)"'
+```
+
+The app can also write the completions for your shell:
+
+```bash
+terminal-weather --completions bash > /usr/local/etc/bash_completion.d/terminal-weather
+```
+
+```bash
+terminal-weather --completions zsh > ~/.zfunc/_terminal-weather
+```
+
+```bash
+terminal-weather --completions fish > ~/.config/fish/completions/terminal-weather.fish
+```
+
+## Options
+
+| Option | What it does |
+|--------|--------------|
+| `--units <celsius\|fahrenheit>` | Celsius or Fahrenheit |
+| `--theme <name>` | Colours, `auto` by default |
+| `--hero-visual <atmos-canvas\|gauge-cluster\|sky-observatory>` | Landscape, instruments, or sun and moon |
+| `--hourly-view <chart\|table\|hybrid>` | How the hours look |
+| `--full-screen` | Start in full screen |
+| `--sound <off\|weather\|noise>` | What there is to hear |
+| `--motion <cinematic\|standard\|reduced\|off>` | How much moves. `--reduced-motion` and `--no-animation` are short for the last two |
+| `--no-flash` | No light from lightning |
+| `--fps <15-60>` | Most pictures per second, 30 by default |
+| `--color <auto\|always\|never>` | Whether to use colour. `--no-color` is short for `never` |
+| `--ascii-icons`, `--emoji-icons`, `--nerd-font` | Other weather icons |
+| `--country-code <code>` | Prefer places in a country, such as `SE` |
+| `--lat <number>` `--lon <number>` | A place by its coordinates |
+| `--refresh-interval <seconds>` | Time between forecasts, 600 by default |
+| `--one-shot` | Print the forecast and exit |
+| `--format <text\|json>` | Format of `--one-shot` |
+| `--days <1-7>` | Days that `--one-shot` prints |
+| `--demo` | Show the walkthrough and exit |
+| `--completions <shell>` | Print completions for a shell |
+| `--config-path` | Print where the settings are |
+| `--forecast-url <address>`, `--air-quality-url <address>` | Other servers for the weather |
+
+## Settings and files
+
+The app keeps what you choose in `settings.json`, and the last forecasts of your recent places in `forecasts.json` next to it. `terminal-weather --config-path` prints where that is:
+
+- macOS and Linux: `~/.config/terminal-weather/`
+- Windows: `%APPDATA%\terminal-weather\`
+
+If the app cannot read a value, it uses the default for it and keeps a copy of your file as `settings.json.bak`.
+
+| Variable | What it does |
+|----------|--------------|
+| `TERMINAL_WEATHER_CONFIG_DIR` | Another folder for both files |
+| `TERMINAL_WEATHER_DISABLE_UPDATE_CHECK=1` | Never look for a new version |
+| `TERMINAL_WEATHER_FORECAST_URL`, `TERMINAL_WEATHER_AIR_QUALITY_URL` | Other servers for the weather. The options with the same name win |
+| `NO_COLOR` | 16 colours at most, and none in `--one-shot` |
+
+Other servers must answer like Open-Meteo and must use `https://`, because requests carry your coordinates. Only servers on your own machine may use `http://`.
+
+## Privacy
+
+You need no account and no key, and the app counts nothing. This is what it sends, and to whom:
+
+| To | What | When |
+|----|------|------|
+| [Open-Meteo](https://open-meteo.com/) | The name or the coordinates of a place | For forecasts and searches |
+| [ipapi.co](https://ipapi.co/) | Your internet address, as with any request | When you start without a place |
+| [Nominatim](https://nominatim.openstreetmap.org/) | Coordinates | When you start with `--lat` and `--lon`, to find the name |
+| GitHub | Nothing but the request | Once a day, to look for a new version |
+
+Settings, recent places and their forecasts stay on your machine, in files that only you can read. If you remove a place, its forecast goes too.
+
+## If something looks wrong
+
+- **Broken colours or stripes:** the terminal promises colours that it does not have. Try `COLORTERM= terminal-weather`, or `--color never` for 16 colours.
+- **Question marks or boxes instead of icons:** use `--ascii-icons`.
+- **Leftovers on the screen:** press <kbd>Ctrl</kbd> <kbd>L</kbd>.
+- **No sound on Linux:** install one of the programs named under [Sound](#sound).
+- **The wrong place:** name the country, such as `terminal-weather --country-code US Paris`, or use coordinates.
+
+For anything else, [open an issue](https://github.com/markpasternak/terminal-weather/issues).
