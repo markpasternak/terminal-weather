@@ -45,6 +45,8 @@ pub struct Look {
     pub first: usize,
     /// How much of the panorama shows, from 0 to 1.
     pub revealed: f32,
+    /// How colourful it is, from 0 to 1.
+    pub saturation: f32,
 }
 
 /// Keeps a drawn panorama until its clock, its look or the forecast moves on.
@@ -356,6 +358,7 @@ mod tests {
             fetched_at: bundle.fetched_at,
             first: 0,
             revealed: 1.0,
+            saturation: 1.0,
         }
     }
 
@@ -393,6 +396,7 @@ mod tests {
         assert_eq!(draws.get(), 2);
         let faded = Look {
             revealed: 0.5,
+            saturation: 1.0,
             ..look(&bundle)
         };
         assert_ne!(first, draw(0.6, faded));

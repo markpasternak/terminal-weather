@@ -143,6 +143,73 @@ impl Vista {
         }
     }
 
+    /// A calm morning at no place in particular, for when there is no forecast to
+    /// draw. The sun comes up as `progress` goes from 0 to 1.
+    #[must_use]
+    pub fn daybreak(motion: UiMotionContext, progress: f32) -> Self {
+        let hours_up = -1.7 + progress * 2.5;
+        let clouds = CloudCover {
+            total: 0.34,
+            low: 0.18,
+            mid: 0.30,
+            high: 0.42,
+        };
+        Self {
+            sun: Sun {
+                hours_up,
+                progress: 0.5,
+            },
+            stand: Some(Spot {
+                across: 0.5,
+                down: 1.12 - progress * 0.42,
+            }),
+            clouds,
+            ..Self::nowhere(motion)
+        }
+    }
+
+    /// A foggy evening, for when the forecast cannot be reached.
+    #[must_use]
+    pub fn murk(motion: UiMotionContext) -> Self {
+        Self {
+            fog: 0.55,
+            clouds: CloudCover {
+                total: 0.9,
+                low: 0.8,
+                mid: 0.6,
+                high: 0.4,
+            },
+            ..Self::nowhere(motion)
+        }
+    }
+
+    fn nowhere(motion: UiMotionContext) -> Self {
+        Self {
+            seconds: motion.elapsed_seconds,
+            slow_seconds: slow_clock(motion.elapsed_seconds),
+            seed: 0x7E44_A1D0,
+            southern: false,
+            month: 6,
+            sun: Sun {
+                hours_up: -0.9,
+                progress: 1.0,
+            },
+            moon: None,
+            stand: None,
+            clouds: cloud_cover([None; 4], WeatherCategory::Clear),
+            wind: 0.18,
+            temperature_c: 12.0,
+            rain: 0.0,
+            snow: 0.0,
+            hail: 0.0,
+            fog: 0.0,
+            storm: false,
+            strike: None,
+            density: 1.0,
+            animate: motion.animate,
+        }
+    }
+
     pub(super) fn at_moment(
         bundle: &ForecastBundle,
         moment: &Moment,
@@ -152,7 +219,7 @@ impl Vista {
         let (hour, sunrise, sunset) = (moment.hour, moment.sunrise, moment.sunset);
         Self {
             seconds: motion.elapsed_seconds,
-            slow_seconds: (motion.elapsed_seconds * SLOW_STEPS).floor() / SLOW_STEPS,
+            slow_seconds: slow_clock(motion.elapsed_seconds),
             seed: place_seed(bundle),
             southern: bundle.location.latitude < 0.0,
             month: moment.date.map_or(6, |date| date.month()),
@@ -199,6 +266,10 @@ impl Vista {
     pub(super) fn overcast(&self) -> f32 {
         smoothstep(0.55, 0.95, self.clouds.total).max(self.fog * 0.9)
     }
+}
+
+fn slow_clock(seconds: f32) -> f32 {
+    (seconds * SLOW_STEPS).floor() / SLOW_STEPS
 }
 
 /// The forecast only knows hail as part of a thunderstorm.

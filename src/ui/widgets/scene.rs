@@ -3,6 +3,7 @@
 use crate::{
     app::state::AppState,
     cli::ThemeArg,
+    resilience::freshness::FreshnessState,
     ui::{
         animation::{SceneTransitionState, TransitionKind},
         pixel::PixelCanvas,
@@ -16,10 +17,25 @@ pub(super) fn scene_colors(state: &AppState) -> Option<ColorCapability> {
         .filter(|capability| *capability != ColorCapability::Basic16)
 }
 
-/// Adapts a scene to the theme.
+/// Adapts a scene to the theme and to the age of the forecast.
 pub(super) fn grade(canvas: &mut PixelCanvas, state: &AppState) {
+    let amount = saturation(state);
+    if amount < 1.0 {
+        canvas.recolor(|color| color.saturate(amount));
+    }
+}
+
+/// How colourful scenes are. An old forecast loses its colours, so that nobody
+/// takes it for the weather right now.
+pub(super) fn saturation(state: &AppState) -> f32 {
     if state.settings.theme == ThemeArg::Mono {
-        canvas.recolor(|color| color.saturate(0.0));
+        return 0.0;
+    }
+    match state.refresh_meta.state {
+        _ if state.weather.is_none() => 1.0,
+        FreshnessState::Fresh => 1.0,
+        FreshnessState::Stale => 0.75,
+        FreshnessState::Offline => 0.25,
     }
 }
 
@@ -41,6 +57,21 @@ pub(super) fn reveal(state: &AppState) -> f32 {
 mod tests {
     use super::*;
     use crate::ui::animation::MotionMode;
+
+    #[test]
+    fn old_forecasts_lose_their_colours() {
+        let mut state = AppState::new(&crate::test_support::state_test_cli());
+        state.weather = Some(crate::test_support::sample_bundle());
+        let mut with = |freshness| {
+            state.refresh_meta.state = freshness;
+            saturation(&state)
+        };
+        let fresh = with(FreshnessState::Fresh);
+        assert!(fresh > with(FreshnessState::Stale));
+        assert!(with(FreshnessState::Stale) > with(FreshnessState::Offline));
+        state.settings.theme = ThemeArg::Mono;
+        assert!(saturation(&state).abs() < f32::EPSILON);
+    }
 
     #[test]
     fn only_new_scenes_fade_in() {

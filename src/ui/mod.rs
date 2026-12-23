@@ -66,7 +66,13 @@ pub fn render(frame: &mut Frame, state: &AppState, cli: &Cli) {
     let theme = resolved_theme(state);
 
     if area.width < MIN_RENDER_WIDTH || area.height < MIN_RENDER_HEIGHT {
-        render_small_terminal_hint(frame, area, theme, state);
+        if !widgets::waiting::render_tiny(frame, area, state) {
+            render_small_terminal_hint(frame, area, theme, state);
+        }
+        return;
+    }
+    if widgets::waiting::render(frame, area, state) {
+        render_modal_overlay(frame, area, state, cli);
         return;
     }
 
@@ -258,8 +264,10 @@ fn render_status_badge(frame: &mut Frame, area: Rect, state: &AppState) {
             width,
             height: 1,
         };
-        let badge = Paragraph::new(Line::from(text))
-            .style(Style::default().fg(color).add_modifier(Modifier::BOLD));
+        // A filled label stands out on a border where coloured text would not.
+        let style = Style::default().fg(theme.top).bg(color);
+        let badge = Paragraph::new(Line::from(format!(" {text} ")))
+            .style(style.add_modifier(Modifier::BOLD));
         frame.render_widget(badge, badge_area);
     }
 }

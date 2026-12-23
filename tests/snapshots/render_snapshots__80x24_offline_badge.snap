@@ -2,7 +2,7 @@
 source: tests/render_snapshots.rs
 expression: "render_state_to_string(80, 24, &state, &cli)"
 ---
-╭Current · L cities · S settings · ? help───────────────────────────⚠ offline──╮
+╭Current · L cities · S settings · ? help─────────────────────────── ⚠ offline ╮
 │▀▀▜▛°C  Slight rain                          │Atmos Canvas · Rain     ‹H›     │
 │ ▗▛     H:9°  L:3°  Feels 6°                 │    .--.                        │
 │ █      Stockholm, Stockholm, Sweden         │ .-(____)-.                     │

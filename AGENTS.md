@@ -181,6 +181,8 @@ Rendering model:
 - `ui::render` composes the main panels, status badge, footer/command bar, and modal overlays
 - All panels take their colours from `resolved_theme`; the auto theme derives them from the sky at the place and keeps panels dark
 - Hero rendering owns its background gradient and particle paint path. `hero/scene_panel.rs` fills the whole hero with a picture: its text columns are the `Stage` margin, where the scene is only a hint
+- While there is no forecast, `widgets/waiting.rs` fills the terminal: a sunrise while loading, a foggy evening after an error. It also draws terminals below 20x10
+- `widgets/scene.rs` takes colour out of every scene when the forecast is stale or offline
 - The three hero visuals are the landscape (`vista/`), round instruments in front of it (`hero/dials.rs`) and one day of sun and moon (`vista/dome.rs`). On 16 colours they use the character scenes in `widgets/landmark/`
 - Use `shared::panel_block` for panel and dialog frames
 - The Atmos canvas is a pixel scene (`widgets/landmark/vista/`) on true-colour and 256-colour terminals, and falls back to the character scene (`widgets/landmark/atmos/`) on 16 colours
