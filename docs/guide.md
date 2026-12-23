@@ -1,6 +1,5 @@
 ---
 layout: guide
-title: Guide
 description: All keys, commands and options of terminal weather, and what it needs from your terminal.
 ---
 

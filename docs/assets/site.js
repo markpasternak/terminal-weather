@@ -26,6 +26,11 @@ const DAY = [
   "Moderate snowfall",
 ];
 
+const STEPS = new Map([
+  ["ArrowLeft", -1],
+  ["ArrowRight", 1],
+]);
+
 /** The light of an hour gives the page its colours. */
 function light(hour) {
   if (hour >= 13 && hour <= 16) {
@@ -47,7 +52,7 @@ function setUpSky(sky) {
 
   const show = async (hour) => {
     line.value = hour;
-    const text = `${String(hour).padStart(2, "0")}:00  ${DAY[hour]}`;
+    const text = `${String(hour).padStart(2, "0")}:00  ${DAY.at(hour)}`;
     label.textContent = text;
     line.setAttribute("aria-valuetext", text);
     document.documentElement.dataset.light = light(hour);
@@ -89,7 +94,7 @@ function setUpSky(sky) {
     play.textContent = "Stop";
   });
   document.addEventListener("keydown", (event) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    const step = STEPS.get(event.key);
     const isElsewhere = event.target.closest("input, video, pre, code");
     const isOnScreen = sky.getBoundingClientRect().bottom > 0;
     const isPlain = !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey);
