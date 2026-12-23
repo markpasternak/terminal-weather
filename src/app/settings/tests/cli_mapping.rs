@@ -3,11 +3,11 @@ use super::*;
 #[test]
 fn from_cli_defaults_basic_mapping() {
     let mut cli = default_cli();
-    cli.units = UnitsArg::Fahrenheit;
-    cli.theme = ThemeArg::Nord;
+    cli.units = Some(UnitsArg::Fahrenheit);
+    cli.theme = Some(ThemeArg::Nord);
     cli.no_flash = true;
-    cli.hero_visual = HeroVisualArg::GaugeCluster;
-    cli.refresh_interval = 300;
+    cli.hero_visual = Some(HeroVisualArg::GaugeCluster);
+    cli.refresh_interval = Some(300);
 
     let settings = RuntimeSettings::from_cli_defaults(&cli);
 
@@ -101,7 +101,7 @@ fn from_cli_defaults_hardcoded_fields() {
 #[test]
 fn override_theme_non_auto_updates_settings() {
     let mut cli = default_cli();
-    cli.theme = ThemeArg::Nord;
+    cli.theme = Some(ThemeArg::Nord);
     let settings = RuntimeSettings::from_cli_defaults(&cli);
     assert_eq!(settings.theme, ThemeArg::Nord);
 }
@@ -117,7 +117,7 @@ fn override_icon_mode_emoji_sets_emoji() {
 #[test]
 fn override_refresh_interval_non_default_updates() {
     let mut cli = default_cli();
-    cli.refresh_interval = 300;
+    cli.refresh_interval = Some(300);
     let settings = RuntimeSettings::from_cli_defaults(&cli);
     assert_eq!(settings.refresh_interval_secs, 300);
 }

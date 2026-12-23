@@ -3,12 +3,24 @@
 use clap::{Parser, ValueEnum};
 use serde::{Deserialize, Serialize};
 
-use crate::{data::http::ensure_trusted_url, sound::SoundMode, ui::animation::MotionMode};
+use crate::{
+    data::http::ensure_trusted_url, domain::weather::Units, sound::SoundMode,
+    ui::animation::MotionMode,
+};
 
 #[derive(Debug, Clone, Copy, ValueEnum, PartialEq, Eq)]
 pub enum UnitsArg {
     Celsius,
     Fahrenheit,
+}
+
+impl From<UnitsArg> for Units {
+    fn from(units: UnitsArg) -> Self {
+        match units {
+            UnitsArg::Celsius => Self::Celsius,
+            UnitsArg::Fahrenheit => Self::Fahrenheit,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum, PartialEq, Eq)]
@@ -89,9 +101,9 @@ pub struct Cli {
     /// City name. Auto-detects via IP if omitted (both interactive and --one-shot), falling back to Stockholm.
     pub city: Option<String>,
 
-    /// Default units
-    #[arg(long, value_enum, default_value_t = UnitsArg::Celsius)]
-    pub units: UnitsArg,
+    /// Units, instead of the saved ones (celsius at first)
+    #[arg(long, value_enum)]
+    pub units: Option<UnitsArg>,
 
     /// Target FPS (15..60)
     #[arg(long, default_value_t = 30, value_parser = clap::value_parser!(u8).range(15..=60))]
@@ -137,13 +149,13 @@ pub struct Cli {
     #[arg(long, value_enum)]
     pub hourly_view: Option<HourlyViewArg>,
 
-    /// Theme override
-    #[arg(long, value_enum, default_value_t = ThemeArg::Auto)]
-    pub theme: ThemeArg,
+    /// Theme, instead of the saved one (auto at first)
+    #[arg(long, value_enum)]
+    pub theme: Option<ThemeArg>,
 
-    /// Hero visual mode
-    #[arg(long, value_enum, default_value_t = HeroVisualArg::AtmosCanvas)]
-    pub hero_visual: HeroVisualArg,
+    /// Hero visual, instead of the saved one (atmos-canvas at first)
+    #[arg(long, value_enum)]
+    pub hero_visual: Option<HeroVisualArg>,
 
     /// Geocode bias (ISO2)
     #[arg(long)]
@@ -165,9 +177,9 @@ pub struct Cli {
     #[arg(long)]
     pub air_quality_url: Option<String>,
 
-    /// Refresh interval in seconds
-    #[arg(long, default_value_t = 600, value_parser = clap::value_parser!(u64).range(10..=86400))]
-    pub refresh_interval: u64,
+    /// Refresh interval in seconds, instead of the saved one (600 at first)
+    #[arg(long, value_parser = clap::value_parser!(u64).range(10..=86400))]
+    pub refresh_interval: Option<u64>,
 
     /// Start with the scene on the whole terminal (Z leaves it)
     #[arg(long, conflicts_with = "one_shot")]
@@ -364,12 +376,12 @@ mod tests {
     #[test]
     fn parses_new_theme_variants() {
         let cli = Cli::parse_from(["terminal-weather", "--theme", "tokyo-night-storm"]);
-        assert_eq!(cli.theme, super::ThemeArg::TokyoNightStorm);
+        assert_eq!(cli.theme, Some(super::ThemeArg::TokyoNightStorm));
 
         let cli = Cli::parse_from(["terminal-weather", "--theme", "rose-pine-moon"]);
-        assert_eq!(cli.theme, super::ThemeArg::RosePineMoon);
+        assert_eq!(cli.theme, Some(super::ThemeArg::RosePineMoon));
 
         let cli = Cli::parse_from(["terminal-weather", "--theme", "everforest-dark"]);
-        assert_eq!(cli.theme, super::ThemeArg::EverforestDark);
+        assert_eq!(cli.theme, Some(super::ThemeArg::EverforestDark));
     }
 }

@@ -3,7 +3,7 @@
 
 use anyhow::{Context, Result};
 
-use crate::cli::{Cli, ColorArg, FormatArg, IconMode, UnitsArg};
+use crate::cli::{Cli, ColorArg, FormatArg, IconMode};
 use crate::data::forecast::ForecastClient;
 use crate::data::geocode::GeocodeClient;
 use crate::domain::alerts::AlertSeverity;
@@ -75,10 +75,7 @@ pub(crate) struct RenderOptions {
 impl RenderOptions {
     fn from_cli(cli: &Cli) -> Self {
         Self {
-            units: match cli.units {
-                UnitsArg::Celsius => Units::Celsius,
-                UnitsArg::Fahrenheit => Units::Fahrenheit,
-            },
+            units: cli.units.map_or(Units::Celsius, Units::from),
             icon_mode: icon_mode_from_cli(cli),
             days: usize::from(cli.days),
             paint: Paint {
