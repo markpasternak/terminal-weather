@@ -1,27 +1,8 @@
-use ratatui::{
-    style::Style,
-    widgets::{Block, BorderType},
-};
-
-use crate::ui::theme::Theme;
+use ratatui::widgets::{Block, BorderType};
 
 /// The frame that every panel and dialog shares.
 pub(crate) fn panel_block() -> Block<'static> {
     Block::bordered().border_type(BorderType::Rounded)
-}
-
-pub(super) fn popup_panel_style(theme: Theme) -> Style {
-    Style::default()
-        .fg(theme.popup_text)
-        .bg(theme.popup_surface)
-}
-
-pub(super) fn popup_block(title: &'static str, theme: Theme, panel_style: Style) -> Block<'static> {
-    panel_block().title(title).style(panel_style).border_style(
-        Style::default()
-            .fg(theme.popup_border)
-            .bg(theme.popup_surface),
-    )
 }
 
 pub(super) fn sparkline_blocks(values: &[f32], width: usize) -> String {

@@ -165,16 +165,21 @@ fn small_terminal_tip_line(theme: crate::ui::theme::Theme) -> Line<'static> {
 }
 
 fn content_area_with_footer(frame: &mut Frame, area: Rect, state: &AppState) -> Rect {
-    let overlays_open = has_modal_overlay(state);
-    let show_footer = !overlays_open && area.height > MIN_RENDER_HEIGHT;
-    if !show_footer {
+    if area.height <= MIN_RENDER_HEIGHT {
         return area;
     }
     let sections = Layout::default()
         .direction(Direction::Vertical)
         .constraints([Constraint::Min(1), Constraint::Length(1)])
         .split(area);
-    render_bottom_bar(frame, sections[1], state);
+    // The keys in the bar do not work while a dialog is open. The row stays
+    // empty then, so that the panels keep their size.
+    if has_modal_overlay(state) {
+        let empty = Style::default().bg(resolved_theme(state).surface);
+        frame.buffer_mut().set_style(sections[1], empty);
+    } else {
+        render_bottom_bar(frame, sections[1], state);
+    }
     sections[0]
 }
 
@@ -218,13 +223,13 @@ fn render_main_panels(
 
 fn render_modal_overlay(frame: &mut Frame, area: Rect, state: &AppState, cli: &Cli) {
     if state.mode == AppMode::SelectingLocation {
-        widgets::selector::render(frame, centered_rect(70, 60, area), state);
+        widgets::selector::render(frame, area, state);
     } else if state.settings_open {
-        widgets::settings::render(frame, centered_rect(68, 74, area), state);
+        widgets::settings::render(frame, area, state);
     } else if state.city_picker_open {
-        widgets::city_picker::render(frame, centered_rect(74, 74, area), state);
+        widgets::city_picker::render(frame, area, state);
     } else if state.help_open {
-        widgets::help::render(frame, centered_rect(82, 84, area), state, cli);
+        widgets::help::render(frame, area, state, cli);
     }
 }
 
@@ -400,26 +405,6 @@ fn spinner(elapsed_seconds: f32) -> &'static str {
     const FRAMES: [&str; 4] = ["-", "\\", "|", "/"];
     const STEPS_PER_SECOND: f32 = 8.0;
     FRAMES[(elapsed_seconds * STEPS_PER_SECOND) as usize % FRAMES.len()]
-}
-
-fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
-    let popup_layout = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Percentage((100 - percent_y) / 2),
-            Constraint::Percentage(percent_y),
-            Constraint::Percentage((100 - percent_y) / 2),
-        ])
-        .split(r);
-
-    Layout::default()
-        .direction(Direction::Horizontal)
-        .constraints([
-            Constraint::Percentage((100 - percent_x) / 2),
-            Constraint::Percentage(percent_x),
-            Constraint::Percentage((100 - percent_x) / 2),
-        ])
-        .split(popup_layout[1])[1]
 }
 
 #[cfg(test)]

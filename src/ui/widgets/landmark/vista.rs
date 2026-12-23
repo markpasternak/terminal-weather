@@ -16,11 +16,13 @@ mod light;
 mod model;
 pub mod panorama;
 mod sky;
+mod small;
 mod water;
 mod weather;
 
 pub use model::Vista;
 pub use panorama::PanoramaCache;
+pub use small::paint_small;
 
 /// The scene needs room for a sky, a skyline and some ground.
 #[must_use]

@@ -1,15 +1,9 @@
 use ratatui::{
     Terminal,
     backend::{Backend, TestBackend},
-    layout::Position,
-    style::{Modifier, Style},
-    widgets::ListItem,
 };
 
-use super::{
-    city_picker_state_line, city_status_kind, format_recent_location, is_selected_location,
-    recent_city_items, recent_city_list, render, selected_recent_index,
-};
+use super::{recent_place, render, status_color};
 use crate::{
     app::{settings::RecentLocation, state::AppState},
     ui::theme::resolved_theme,
@@ -30,187 +24,101 @@ fn sample_recent(name: &str, lat: f64, lon: f64) -> RecentLocation {
     }
 }
 
-#[test]
-fn format_recent_location_includes_all_fields() {
-    let loc = sample_recent("Stockholm", 59.33, 18.07);
-    let state = make_state();
-    let text = format_recent_location(0, &loc, &state);
-    assert!(text.contains("Stockholm"), "got: {text}");
-    assert!(text.contains("59.33"), "got: {text}");
-    assert!(text.contains("18.07"), "got: {text}");
-    assert!(text.contains("Europe/Stockholm"), "got: {text}");
-    assert!(text.starts_with("1."), "got: {text}");
+/// The dialog on a terminal of 90x24, and the place of the cursor.
+fn draw(state: &AppState) -> (Vec<String>, (u16, u16)) {
+    let mut terminal = Terminal::new(TestBackend::new(90, 24)).unwrap();
+    terminal
+        .draw(|frame| render(frame, frame.area(), state))
+        .unwrap();
+    let cursor = terminal.backend_mut().get_cursor_position().unwrap();
+    let buf = terminal.backend().buffer();
+    let row = |y| (0..90).map(|x| buf[(x, y)].symbol()).collect();
+    ((0..24).map(row).collect(), (cursor.x, cursor.y))
+}
+
+/// The row and the column of a text on the screen.
+fn find(screen: &[String], text: &str) -> Option<(usize, usize)> {
+    screen.iter().enumerate().find_map(|(y, row)| {
+        let start = row.find(text)?;
+        Some((y, row[..start].chars().count()))
+    })
 }
 
 #[test]
-fn format_recent_location_second_entry_has_index_two() {
-    let loc = sample_recent("Gothenburg", 57.70, 11.97);
-    let state = make_state();
-    let text = format_recent_location(1, &loc, &state);
-    assert!(text.starts_with("2."), "got: {text}");
+fn places_show_their_region_or_else_their_position() {
+    let mut saved = sample_recent("Gothenburg", 57.70, 11.97);
+    assert_eq!(recent_place(&saved).detail, "Sweden");
+    saved.admin1 = Some("Västra Götaland".to_string());
+    assert_eq!(recent_place(&saved).detail, "Västra Götaland, Sweden");
+    (saved.admin1, saved.country) = (None, None);
+    assert_eq!(recent_place(&saved).detail, "57.70, 11.97");
 }
 
 #[test]
-fn selected_recent_index_clamps_to_items_count() {
-    let items = vec![ListItem::new("a"), ListItem::new("b")];
+fn recent_places_are_numbered_and_the_current_one_is_marked() {
     let mut state = make_state();
-    state.city_history_selected = 99;
-    let idx = selected_recent_index(&state, &items);
-    assert_eq!(idx, 1);
+    let here = crate::test_support::stockholm_location();
+    state.settings.recent_locations = vec![
+        RecentLocation::from_location(&here),
+        sample_recent("Gothenburg", 57.70, 11.97),
+    ];
+    state.selected_location = Some(here);
+    let (screen, _) = draw(&state);
+    assert!(find(&screen, "1 Stockholm ●").is_some(), "{screen:#?}");
+    let (second, _) = find(&screen, "2 Gothenburg").expect("second place");
+    let (clear, _) = find(&screen, "Clear all recent places").expect("clear");
+    assert!(clear > second);
 }
 
 #[test]
-fn selected_recent_index_zero_for_empty_items() {
-    let items: Vec<ListItem<'_>> = vec![];
-    let state = make_state();
-    let idx = selected_recent_index(&state, &items);
-    assert_eq!(idx, 0);
+fn an_empty_list_says_what_it_is_for() {
+    let (screen, _) = draw(&make_state());
+    assert!(find(&screen, "Places that you look at show up here").is_some());
+    assert!(find(&screen, "Clear all").is_none());
 }
 
 #[test]
-fn is_selected_location_returns_true_when_match() {
+fn the_selection_never_leaves_the_list() {
     let mut state = make_state();
-    state.selected_location = Some(crate::test_support::stockholm_location());
-    let recent = RecentLocation::from_location(&state.selected_location.clone().unwrap());
-    assert!(is_selected_location(&recent, &state));
-}
-
-#[test]
-fn is_selected_location_returns_false_when_no_selected() {
-    let state = make_state();
-    let recent = RecentLocation {
-        name: "Stockholm".to_string(),
-        latitude: 59.33,
-        longitude: 18.07,
-        country: Some("Sweden".to_string()),
-        admin1: None,
-        timezone: None,
-    };
-    assert!(!is_selected_location(&recent, &state));
-}
-
-#[test]
-fn recent_city_items_empty_returns_empty_vec() {
-    let state = make_state();
-    let items = recent_city_items(&state, resolved_theme(&state));
-    assert!(items.is_empty());
-}
-
-#[test]
-fn recent_city_items_non_empty_includes_clear_option() {
-    let mut state = make_state();
-    state.settings.recent_locations.push(RecentLocation {
-        name: "Stockholm".to_string(),
-        latitude: 59.33,
-        longitude: 18.07,
-        country: Some("Sweden".to_string()),
-        admin1: None,
-        timezone: Some("Europe/Stockholm".to_string()),
-    });
-    let items = recent_city_items(&state, resolved_theme(&state));
-    assert!(items.len() >= 2);
-}
-
-#[test]
-fn recent_city_list_empty_items_shows_no_recent_message() {
-    let theme = resolved_theme(&make_state());
-    let panel_style = Style::default();
-    let items: Vec<ListItem<'static>> = vec![];
-    let list = recent_city_list(items, panel_style, theme);
-    assert_eq!(list.len(), 1);
-}
-
-#[test]
-fn recent_city_list_non_empty_items() {
-    let theme = resolved_theme(&make_state());
-    let panel_style = Style::default();
-    let items = vec![ListItem::new("Test")];
-    let list = recent_city_list(items, panel_style, theme);
-    assert_eq!(list.len(), 1);
-}
-
-#[test]
-fn format_recent_location_with_marker_when_selected() {
-    let mut state = make_state();
-    state.selected_location = Some(crate::test_support::stockholm_location());
-    let recent = RecentLocation::from_location(&state.selected_location.clone().unwrap());
-    let text = format_recent_location(0, &recent, &state);
-    assert!(text.contains('*'));
-}
-
-#[test]
-fn format_recent_location_without_timezone_shows_placeholder() {
-    let state = make_state();
-    let recent = RecentLocation {
-        name: "Tokyo".to_string(),
-        latitude: 35.68,
-        longitude: 139.69,
-        country: Some("Japan".to_string()),
-        admin1: None,
-        timezone: None,
-    };
-    let text = format_recent_location(0, &recent, &state);
-    assert!(text.contains("--"));
-}
-
-#[test]
-fn render_status_line_uses_custom_status_when_present() {
-    let mut state = make_state();
-    state.city_status = Some("Searching...".to_string());
-    let theme = resolved_theme(&state);
-    let status_line = city_picker_state_line(&state, theme);
-    let status_text: String = status_line
-        .spans
-        .iter()
-        .map(|span| span.content.as_ref())
+    state.settings.recent_locations = (0..9)
+        .map(|index| sample_recent("Town", 50.0 + f64::from(index), 10.0))
         .collect();
-    assert!(status_text.contains("State: Searching"));
+    state.city_history_selected = 99;
+    let (screen, _) = draw(&state);
+    assert!(find(&screen, "Clear all recent places").is_some());
+    assert!(find(&screen, "9 Town").is_some());
 }
 
 #[test]
-fn city_status_kind_detects_failure() {
-    assert_eq!(city_status_kind("Failed to fetch weather"), "Failed");
-}
-
-#[test]
-fn render_sets_cursor_position_when_query_active() {
-    let backend = TestBackend::new(80, 24);
-    let mut terminal = Terminal::new(backend).unwrap();
+fn the_cursor_follows_the_query() {
     let mut state = make_state();
-    state.city_picker_open = true;
+    let (screen, cursor) = draw(&state);
+    let (y, x) = find(&screen, "Type a city").expect("placeholder");
+    assert_eq!((usize::from(cursor.0), usize::from(cursor.1)), (x, y));
+
     state.city_query = "Lon".to_string();
+    let (screen, cursor) = draw(&state);
+    let (y, x) = find(&screen, "Lon").expect("query");
+    assert_eq!((usize::from(cursor.0), usize::from(cursor.1)), (x + 3, y));
+    assert!(find(&screen, "/50").is_none());
 
-    terminal
-        .draw(|frame| {
-            let area = frame.area();
-            render(frame, area, &state);
-        })
-        .unwrap();
-
-    let cursor_pos = terminal.backend_mut().get_cursor_position().unwrap();
-    assert_eq!(cursor_pos, Position::new(12, 1));
+    state.city_query = "x".repeat(50);
+    let (screen, _) = draw(&state);
+    assert!(find(&screen, "50/50").is_some());
 }
 
 #[test]
-fn render_uses_muted_style_for_empty_query_placeholder() {
-    let backend = TestBackend::new(80, 24);
-    let mut terminal = Terminal::new(backend).unwrap();
+fn problems_stand_out_in_the_status() {
     let mut state = make_state();
-    state.city_picker_open = true;
-    state.city_query = String::new();
-
-    terminal
-        .draw(|frame| {
-            let area = frame.area();
-            render(frame, area, &state);
-        })
-        .unwrap();
-
-    let buffer = terminal.backend().buffer();
-    let cell = &buffer[(9, 1)];
-
-    assert!(
-        !cell.modifier.contains(Modifier::BOLD),
-        "Placeholder should not be bold"
+    let theme = resolved_theme(&state);
+    assert_eq!(
+        status_color("Failed to fetch weather", theme),
+        theme.warning
     );
+    assert_eq!(status_color("No results for 'X'", theme), theme.warning);
+    assert_eq!(status_color("Searching Oslo...", theme), theme.info);
+    assert_eq!(status_color("Pick a place", theme), theme.popup_muted_text);
+
+    state.city_status = Some("Searching Oslo...".to_string());
+    assert!(find(&draw(&state).0, "Searching Oslo...").is_some());
 }

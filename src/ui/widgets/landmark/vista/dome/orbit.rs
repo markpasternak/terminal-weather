@@ -2,7 +2,7 @@
 
 use chrono::{Datelike, NaiveDate, Timelike};
 
-use crate::domain::weather::ForecastBundle;
+use crate::domain::weather::{ForecastBundle, Location};
 use crate::ui::widgets::landmark::{moon::moon_phase, vista::model::known_sun_times};
 
 /// Angle between the equator and the plane of the earth's orbit, in degrees.
@@ -31,6 +31,13 @@ impl Orbits {
             season(date),
             moon_phase(date),
         )
+    }
+
+    /// The orbits over a place without a forecast, with hours in UTC.
+    #[allow(clippy::cast_possible_truncation)]
+    pub(super) fn over(location: &Location, date: NaiveDate) -> Self {
+        let noon = 12.0 - location.longitude as f32 / 15.0;
+        Self::at(location.latitude, noon, season(date), moon_phase(date))
     }
 
     #[allow(clippy::cast_possible_truncation)]

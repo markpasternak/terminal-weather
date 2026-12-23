@@ -1,6 +1,7 @@
-use chrono::{Datelike, NaiveDate, NaiveDateTime, Timelike};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Timelike, Utc};
 
-use crate::domain::weather::{ForecastBundle, WeatherCategory, weather_code_to_category};
+use super::dome::hours_up;
+use crate::domain::weather::{ForecastBundle, Location, WeatherCategory, weather_code_to_category};
 use crate::ui::animation::{UiMotionContext, stable_hash};
 use crate::ui::particles::Strike;
 use crate::ui::pixel::noise::smoothstep;
@@ -179,6 +180,24 @@ impl Vista {
                 mid: 0.6,
                 high: 0.4,
             },
+            ..Self::nowhere(motion)
+        }
+    }
+
+    /// The sky over a place right now, for when only its position is known.
+    #[must_use]
+    pub fn clear_above(location: &Location, now: DateTime<Utc>, motion: UiMotionContext) -> Self {
+        let hours_up = hours_up(location, now);
+        Self {
+            sun: Sun {
+                hours_up,
+                progress: 0.5,
+            },
+            stand: (hours_up > -0.5).then_some(Spot {
+                across: 0.68,
+                down: (0.9 - hours_up * 0.2).max(0.3),
+            }),
+            clouds: cloud_cover([None; 4], WeatherCategory::Clear),
             ..Self::nowhere(motion)
         }
     }

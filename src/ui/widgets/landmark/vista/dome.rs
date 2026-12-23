@@ -9,14 +9,14 @@
 
 use std::{cell::RefCell, f32::consts::TAU};
 
-use chrono::{NaiveDate, Timelike};
+use chrono::{DateTime, NaiveDate, Timelike, Utc};
 
 use super::{
     light::clear_sky,
     model::{known_sun_times, place_seed},
     sky::paint_moon_disc,
 };
-use crate::domain::weather::ForecastBundle;
+use crate::domain::weather::{ForecastBundle, Location};
 use crate::ui::pixel::{
     PixelCanvas, Rgb, Stage,
     canvas::Point,
@@ -53,6 +53,13 @@ pub struct Dome {
     seconds: f32,
     /// Hours of sunrise and sunset, if the forecast knows them.
     turns: Option<[f32; 2]>,
+}
+
+/// Hours since the sun came up over a place, or until it goes down, whichever is
+/// less. Negative at night.
+pub(super) fn hours_up(location: &Location, now: DateTime<Utc>) -> f32 {
+    let hour = now.hour() as f32 + now.minute() as f32 / 60.0;
+    Orbits::over(location, now.date_naive()).sun(hour) / DEGREES_PER_HOUR
 }
 
 /// Keeps the picture until the stars twinkle or the clock moves on.
