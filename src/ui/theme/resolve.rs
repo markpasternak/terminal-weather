@@ -24,6 +24,10 @@ pub(super) fn detect_color_capability(mode: ColorArg) -> ColorCapability {
 
 pub(super) fn resolved_theme(state: &AppState) -> Theme {
     let capability = detect_color_capability(state.color_mode);
+    if capability == ColorCapability::Basic16 {
+        let is_day = state.weather.as_ref().is_some_and(|it| it.current.is_day);
+        return theme_for_basic16(state.theme_on_screen(), is_day);
+    }
     match (state.theme_on_screen(), state.weather.as_ref()) {
         (ThemeArg::Auto, Some(bundle)) => auto_theme_from_bundle(bundle, capability)
             .unwrap_or_else(|| fallback_auto_theme(capability)),
@@ -76,7 +80,7 @@ pub(super) fn theme_spec(mode: ThemeArg) -> &'static ThemeSpec {
 
 fn explicit_theme(mode: ThemeArg, capability: ColorCapability) -> Theme {
     if capability == ColorCapability::Basic16 {
-        return theme_for_basic16(mode, WeatherCategory::Unknown, false, capability);
+        return theme_for_basic16(mode, false);
     }
     theme_for_palette(palette_from_spec(theme_spec(mode)), capability)
 }
@@ -116,10 +120,10 @@ fn coarse_auto_theme(
     is_day: bool,
     capability: ColorCapability,
 ) -> Theme {
-    let (top, bottom, accent) = auto_theme_seed(category, is_day);
     if capability == ColorCapability::Basic16 {
-        return theme_for_basic16(ThemeArg::Auto, category, is_day, capability);
+        return theme_for_basic16(ThemeArg::Auto, is_day);
     }
+    let (top, bottom, accent) = auto_theme_seed(category, is_day);
 
     let current_category = normalized_auto_category(category);
     let ambient = ambient_color(current_category, is_day);

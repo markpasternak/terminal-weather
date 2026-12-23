@@ -1,4 +1,3 @@
-use super::super::auto_basic16_gradient;
 use super::super::data::{AUTO_THEME_SEEDS, theme_specs};
 use super::super::{
     ColorCapability, contrast_ratio, detect_color_capability_from, min_contrast_ratio, quantize,
@@ -31,20 +30,52 @@ fn basic16_explicit_themes_are_distinct() {
     );
 }
 
+/// Every named colour that a 16 colour theme writes text in must differ from the
+/// ground it is written on, whichever panel or dialog that is.
 #[test]
-fn auto_basic16_gradient_matches_category_map() {
-    assert_eq!(
-        auto_basic16_gradient(WeatherCategory::Clear, true),
-        ((13, 53, 102), (30, 102, 158))
-    );
-    assert_eq!(
-        auto_basic16_gradient(WeatherCategory::Rain, true),
-        ((17, 47, 88), (32, 73, 126))
-    );
-    assert_eq!(
-        auto_basic16_gradient(WeatherCategory::Unknown, false),
-        ((19, 24, 35), (31, 39, 53))
-    );
+fn sixteen_colours_never_write_on_their_own_colour() {
+    for (mode, is_day) in themes_by_name()
+        .map(|mode| (mode, true))
+        .chain([(ThemeArg::Auto, true), (ThemeArg::Auto, false)])
+    {
+        let theme = theme_for(
+            WeatherCategory::Clear,
+            is_day,
+            ColorCapability::Basic16,
+            mode,
+        );
+        let written = [
+            theme.text,
+            theme.muted_text,
+            theme.accent,
+            theme.border,
+            theme.popup_border,
+            theme.info,
+            theme.success,
+            theme.warning,
+            theme.danger,
+            theme.temp_freezing,
+            theme.temp_cold,
+            theme.temp_mild,
+            theme.temp_warm,
+            theme.temp_hot,
+        ];
+        let is_light = theme.text == Color::Black;
+        let ground = if is_light { Color::White } else { Color::Black };
+        for surface in [
+            theme.top,
+            theme.bottom,
+            theme.surface,
+            theme.surface_alt,
+            theme.popup_surface,
+        ] {
+            assert_eq!(surface, ground, "{mode:?}");
+        }
+        assert!(!written.contains(&ground), "{mode:?}");
+        if is_light {
+            assert!(!written.contains(&Color::Yellow), "{mode:?}");
+        }
+    }
 }
 
 #[test]

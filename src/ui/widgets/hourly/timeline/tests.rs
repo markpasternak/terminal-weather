@@ -7,6 +7,36 @@ use crate::{
 use chrono::{NaiveDate, NaiveDateTime};
 use ratatui::{Terminal, backend::TestBackend, layout::Rect};
 
+fn series(
+    temps: &[Option<f32>],
+    precips: &[f32],
+    times: &[NaiveDateTime],
+    theme: Theme,
+) -> TimelineSeries {
+    let hours = temps.iter().zip(precips).zip(times);
+    let hours = hours.map(|((temperature_2m_c, rain), time)| HourlyForecast {
+        time: *time,
+        temperature_2m_c: *temperature_2m_c,
+        precipitation_mm: Some(*rain),
+        ..HourlyForecast::default()
+    });
+    let hours = hours.collect::<Vec<_>>();
+    timeline_series(&hours.iter().collect::<Vec<_>>(), Units::Celsius, theme)
+}
+
+#[test]
+fn the_curve_has_the_colours_of_its_temperatures() {
+    let theme = test_theme();
+    let times = [dt(2026, 2, 22, 0), dt(2026, 2, 22, 6), dt(2026, 2, 22, 12)];
+    let frost_to_heat = [Some(-12.0), Some(10.0), Some(32.0)];
+    let series = series(&frost_to_heat, &[0.0; 3], &times, theme);
+    let ground = &expanded_timeline_lines(&series, 60, 6, theme)[3];
+    let colors = ground.spans.iter().filter_map(|span| span.style.fg);
+    let colors = colors.collect::<Vec<_>>();
+    let curve = [theme.temp_freezing, theme.temp_mild, theme.temp_hot];
+    assert_eq!(colors[1..4], curve);
+}
+
 #[test]
 fn expanded_timeline_uses_vertical_space_and_right_scales() {
     let theme = theme_for(
@@ -15,12 +45,12 @@ fn expanded_timeline_uses_vertical_space_and_right_scales() {
         ColorCapability::Basic16,
         ThemeArg::Aurora,
     );
-    let series = TimelineSeries {
-        temps: vec![Some(-2.0), Some(4.0), Some(1.0)],
-        temp_unit: "C",
-        precips: vec![0.0, 0.8, 1.6],
-        times: vec![dt(2026, 2, 22, 0), dt(2026, 2, 22, 6), dt(2026, 2, 22, 12)],
-    };
+    let series = series(
+        &[Some(-2.0), Some(4.0), Some(1.0)],
+        &[0.0, 0.8, 1.6],
+        &[dt(2026, 2, 22, 0), dt(2026, 2, 22, 6), dt(2026, 2, 22, 12)],
+        theme,
+    );
 
     let lines = timeline_lines(&series, 56, 6, theme);
     assert_eq!(lines.len(), 6);
@@ -133,12 +163,12 @@ fn render_chart_metrics_short_circuits_on_zero_dimensions() {
 #[test]
 fn timeline_lines_omit_time_axis_for_two_rows() {
     let theme = test_theme();
-    let series = TimelineSeries {
-        temps: vec![Some(1.0), Some(3.0)],
-        temp_unit: "C",
-        precips: vec![0.0, 0.5],
-        times: vec![dt(2026, 2, 22, 3), dt(2026, 2, 22, 9)],
-    };
+    let series = series(
+        &[Some(1.0), Some(3.0)],
+        &[0.0, 0.5],
+        &[dt(2026, 2, 22, 3), dt(2026, 2, 22, 9)],
+        theme,
+    );
     let lines = timeline_lines(&series, 40, 2, theme);
 
     assert_eq!(lines.len(), 2);
@@ -149,12 +179,12 @@ fn timeline_lines_omit_time_axis_for_two_rows() {
 #[test]
 fn timeline_line_falls_back_to_range_when_chart_has_no_room() {
     let theme = test_theme();
-    let series = TimelineSeries {
-        temps: vec![Some(1.0), Some(4.0)],
-        temp_unit: "C",
-        precips: vec![0.1, 1.7],
-        times: vec![dt(2026, 2, 22, 0), dt(2026, 2, 22, 6)],
-    };
+    let series = series(
+        &[Some(1.0), Some(4.0)],
+        &[0.1, 1.7],
+        &[dt(2026, 2, 22, 0), dt(2026, 2, 22, 6)],
+        theme,
+    );
     let temp_line = line_text(&temp_timeline_line(&series, 4, theme));
     let rain_line = line_text(&rain_timeline_line(&series, 4, theme));
 
