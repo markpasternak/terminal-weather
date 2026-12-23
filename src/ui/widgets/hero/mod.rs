@@ -1,5 +1,7 @@
 pub mod background;
+mod header;
 pub mod landmark_panel;
+mod numerals;
 mod shared;
 #[cfg(test)]
 mod test_support;
@@ -7,15 +9,17 @@ mod vista_panel;
 pub mod weather;
 pub mod weather_expanded;
 
+use crate::ui::widgets::shared::panel_block;
 use crate::{
     app::state::AppState,
     cli::Cli,
-    domain::weather::{WeatherCategory, weather_code_to_category},
+    domain::weather::WeatherCategory,
     ui::{
         animation::{CloudDensity, UiMotionContext, VisibilityBand},
         motion_context,
-        pixel::Rgb,
-        theme::{ColorCapability, detect_color_capability, theme_for},
+        particles::Strike,
+        pixel::blend,
+        theme::{detect_color_capability, resolved_theme},
     },
 };
 use background::GradientBackground;
@@ -41,8 +45,15 @@ fn inset_rect(r: Rect, dw: u16, dh: u16) -> Rect {
 }
 
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState, _cli: &Cli) {
-    let (is_day, code, theme) = hero_context(state);
-    render_hero_background(frame, area, state, theme);
+    let theme = resolved_theme(state);
+    let inner = panel_block().inner(area);
+    let columns = split_hero_columns(inner);
+    let capability = detect_color_capability(state.color_mode);
+    let has_scene = vista_panel::fits(inner, state, capability);
+    render_hero_background(frame, area, state, theme, !has_scene);
+    if has_scene {
+        vista_panel::render(frame, inner, columns[0].width, state, capability);
+    }
 
     let title_prefix = if state.panel_focus == crate::app::state::PanelFocus::Hero {
         "▶ "
@@ -71,37 +82,18 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, _cli: &Cli) {
         Span::styled(" help", Style::default().fg(theme.muted_text)),
     ]);
 
-    let block = Block::default()
-        .borders(Borders::ALL)
+    let block = panel_block()
         .title(title)
         .border_style(Style::default().fg(theme.border));
-    let inner = block.inner(area);
     frame.render_widget(block, area);
 
-    let columns = split_hero_columns(inner);
     let left_area = left_weather_area(columns[0]);
-    render_weather_info(frame, left_area, state, theme, code);
+    render_weather_info(frame, left_area, state, theme);
 
-    if columns.len() > 1 {
+    if columns.len() > 1 && !has_scene {
+        let is_day = state.weather.as_ref().is_some_and(|w| w.current.is_day);
         render_right_landmark(frame, columns[1], state, is_day, theme);
     }
-}
-
-fn hero_context(state: &AppState) -> (bool, u8, crate::ui::theme::Theme) {
-    let (category, is_day, code) = state.weather.as_ref().map_or(
-        // Loading/no-data should default to a dark palette to avoid bright blank panels.
-        (WeatherCategory::Unknown, false, 0),
-        |w| {
-            (
-                weather_code_to_category(w.current.weather_code),
-                w.current.is_day,
-                w.current.weather_code,
-            )
-        },
-    );
-    let capability = detect_color_capability(state.color_mode);
-    let theme = theme_for(category, is_day, capability, state.settings.theme);
-    (is_day, code, theme)
 }
 
 fn render_hero_background(
@@ -109,6 +101,7 @@ fn render_hero_background(
     area: Rect,
     state: &AppState,
     theme: crate::ui::theme::Theme,
+    with_particles: bool,
 ) {
     let motion = motion_context(state, "hero-background");
     let (top, bottom) = animated_background_colors(theme, motion);
@@ -117,10 +110,12 @@ fn render_hero_background(
         bottom,
         text: theme.text,
         particle: theme.particle,
-        particles: &state.particles.particles,
-        flash: state.particles.flash_active(),
-        flash_bg: theme.accent,
-        flash_fg: theme.text,
+        particles: if with_particles {
+            &state.particles.particles
+        } else {
+            &[]
+        },
+        glow: state.particles.strike().map_or(0.0, Strike::brightness),
         capability: detect_color_capability(state.color_mode),
     };
     frame.render_widget(bg, area);
@@ -159,12 +154,12 @@ fn clear_background(
     transition_boost: f32,
 ) -> (ratatui::style::Color, ratatui::style::Color) {
     (
-        blend_color(
+        blend(
             theme.top,
             theme.accent,
             0.05 + pulse * 0.06 + transition_boost,
         ),
-        blend_color(theme.bottom, theme.info, 0.04 + pulse * 0.04),
+        blend(theme.bottom, theme.info, 0.04 + pulse * 0.04),
     )
 }
 
@@ -173,12 +168,12 @@ fn cloudy_background(
     profile: crate::ui::animation::WeatherMotionProfile,
 ) -> (ratatui::style::Color, ratatui::style::Color) {
     (
-        blend_color(
+        blend(
             theme.top,
             theme.border,
             0.05 + cloud_mix(profile.cloud_density) * 0.10,
         ),
-        blend_color(
+        blend(
             theme.bottom,
             theme.surface_alt,
             0.06 + profile.wind_strength * 0.08,
@@ -192,8 +187,8 @@ fn rain_background(
     pulse: f32,
 ) -> (ratatui::style::Color, ratatui::style::Color) {
     (
-        blend_color(theme.top, theme.surface, 0.10 + pulse * 0.08),
-        blend_color(theme.bottom, theme.info, 0.05 + profile.intensity * 0.08),
+        blend(theme.top, theme.surface, 0.10 + pulse * 0.08),
+        blend(theme.bottom, theme.info, 0.05 + profile.intensity * 0.08),
     )
 }
 
@@ -203,8 +198,8 @@ fn snow_background(
     pulse: f32,
 ) -> (ratatui::style::Color, ratatui::style::Color) {
     (
-        blend_color(theme.top, theme.info, 0.06 + pulse * 0.05),
-        blend_color(theme.bottom, theme.text, 0.04 + profile.intensity * 0.05),
+        blend(theme.top, theme.info, 0.06 + pulse * 0.05),
+        blend(theme.bottom, theme.text, 0.04 + profile.intensity * 0.05),
     )
 }
 
@@ -217,10 +212,10 @@ fn fog_background(
         VisibilityBand::Muted => 0.20,
         VisibilityBand::Obscured => 0.28,
     };
-    let midpoint = blend_color(theme.top, theme.bottom, 0.50);
+    let midpoint = blend(theme.top, theme.bottom, 0.50);
     (
-        blend_color(theme.top, midpoint, fog_mix),
-        blend_color(theme.bottom, midpoint, fog_mix + 0.06),
+        blend(theme.top, midpoint, fog_mix),
+        blend(theme.bottom, midpoint, fog_mix + 0.06),
     )
 }
 
@@ -230,8 +225,8 @@ fn thunder_background(
     pulse: f32,
 ) -> (ratatui::style::Color, ratatui::style::Color) {
     (
-        blend_color(theme.top, theme.surface_alt, 0.16 + pulse * 0.12),
-        blend_color(theme.bottom, theme.accent, 0.03 + profile.intensity * 0.07),
+        blend(theme.top, theme.surface_alt, 0.16 + pulse * 0.12),
+        blend(theme.bottom, theme.accent, 0.03 + profile.intensity * 0.07),
     )
 }
 
@@ -240,17 +235,6 @@ fn cloud_mix(density: CloudDensity) -> f32 {
         CloudDensity::Sparse => 0.25,
         CloudDensity::Layered => 0.55,
         CloudDensity::Dense => 0.85,
-    }
-}
-
-fn blend_color(
-    a: ratatui::style::Color,
-    b: ratatui::style::Color,
-    mix: f32,
-) -> ratatui::style::Color {
-    match (Rgb::from_color(a), Rgb::from_color(b)) {
-        (Some(a), Some(b)) => a.mix(b, mix).to_color(ColorCapability::TrueColor),
-        _ => a,
     }
 }
 
@@ -295,9 +279,6 @@ fn render_right_landmark(
     is_day: bool,
     theme: crate::ui::theme::Theme,
 ) {
-    if vista_panel::render(frame, right_column, state) {
-        return;
-    }
     let separator = Block::default()
         .borders(Borders::LEFT)
         .border_style(Style::default().fg(theme.border));

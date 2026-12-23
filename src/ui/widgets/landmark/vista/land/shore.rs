@@ -64,15 +64,7 @@ fn bank(ground: &Ground, x: f32) -> f32 {
 fn paint_bank(canvas: &mut PixelCanvas, vista: &Vista, light: &Light, ground: &Ground) {
     let grass = grass(vista).scale(0.72);
     let snow = vista.snow_cover();
-    let from = Point {
-        x: 0.0,
-        y: ground.height * 0.78,
-    };
-    let to = Point {
-        x: ground.width,
-        y: ground.height,
-    };
-    canvas.cover_box(from, to, |at| {
+    canvas.cover_rows(ground.height * 0.78, ground.height, |at| {
         let depth = at.y - bank(ground, at.x);
         let grain = value(at.x * 1.4, at.y * 1.1, ground.seed ^ 0x21);
         let color = grass

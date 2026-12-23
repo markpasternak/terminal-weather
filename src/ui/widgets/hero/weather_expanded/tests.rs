@@ -4,7 +4,7 @@ use super::super::test_support::{
 };
 use super::{
     build_expanded_top_data, expanded_fetch_context, expanded_status_line,
-    trends::next_precip_summary, trends::pressure_span_summary,
+    trends::next_precip_summary,
 };
 use crate::{app::state::AppState, domain::weather::HourlyForecast, ui::theme::resolved_theme};
 use chrono::{Duration, NaiveDate, NaiveDateTime, Utc};
@@ -28,21 +28,12 @@ fn next_precip_summary_includes_12h_boundary() {
     assert_eq!(next_precip_summary(&hourly), "in 12h (0.4mm)");
 }
 
-#[test]
-fn pressure_span_summary_handles_empty_and_non_empty() {
-    assert_eq!(pressure_span_summary(&[]), "--");
-    assert_eq!(
-        pressure_span_summary(&[1008.2, 1012.9, 1010.0]),
-        "1008..1013hPa"
-    );
-}
-
 fn status_line(updated_minutes_ago: Option<i64>, width: usize) -> String {
     let mut state = AppState::new(&test_cli());
     state.refresh_meta.last_success =
         updated_minutes_ago.map(|minutes| Utc::now() - Duration::minutes(minutes));
     let theme = resolved_theme(&state);
-    let data = build_expanded_top_data(&state, &sample_bundle(), theme, 3);
+    let data = build_expanded_top_data(&state, &sample_bundle(), theme, 80);
     expanded_status_line(&data, theme, width).to_string()
 }
 

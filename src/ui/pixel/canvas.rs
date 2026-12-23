@@ -32,8 +32,19 @@ pub struct Point {
     pub y: f32,
 }
 
+/// Size of a scene in terminal cells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stage {
+    /// Columns to the left of the stage. Sky and land run on through them, but
+    /// nothing of interest is placed there. Their points have a negative `x`.
+    pub margin: u16,
+    pub columns: u16,
+    pub rows: u16,
+}
+
 #[derive(Debug, Clone)]
 pub struct PixelCanvas {
+    stage: Stage,
     columns: usize,
     rows: usize,
     pixels: Vec<Rgb>,
@@ -43,8 +54,19 @@ pub struct PixelCanvas {
 impl PixelCanvas {
     #[must_use]
     pub fn new(columns: u16, rows: u16) -> Self {
-        let (columns, rows) = (usize::from(columns), usize::from(rows));
+        Self::on_stage(Stage {
+            margin: 0,
+            columns,
+            rows,
+        })
+    }
+
+    #[must_use]
+    pub fn on_stage(stage: Stage) -> Self {
+        let columns = usize::from(stage.margin) + usize::from(stage.columns);
+        let rows = usize::from(stage.rows);
         Self {
+            stage,
             columns,
             rows,
             pixels: vec![Rgb::default(); columns * rows * 4],
@@ -52,15 +74,26 @@ impl PixelCanvas {
         }
     }
 
-    /// Size in terminal columns and rows.
     #[must_use]
-    pub fn size(&self) -> (u16, u16) {
-        (self.columns as u16, self.rows as u16)
+    pub fn stage(&self) -> Stage {
+        self.stage
     }
 
-    /// Scene width in units.
+    /// Stage width in units, without the margin.
     #[must_use]
     pub fn width(&self) -> f32 {
+        f32::from(self.stage.columns)
+    }
+
+    /// The left edge of the margin in units, zero or less.
+    #[must_use]
+    pub fn left(&self) -> f32 {
+        -f32::from(self.stage.margin)
+    }
+
+    /// Width of the margin and the stage together.
+    #[must_use]
+    pub fn full_width(&self) -> f32 {
         self.columns as f32
     }
 
@@ -83,23 +116,33 @@ impl PixelCanvas {
     /// Runs `paint` on every pixel. It gets the pixel centre and the current
     /// colour, and returns the new colour.
     pub fn shade(&mut self, mut paint: impl FnMut(Point, Rgb) -> Rgb) {
-        let width = self.pixel_columns();
+        let (width, left) = (self.pixel_columns(), self.left());
         for (index, pixel) in self.pixels.iter_mut().enumerate() {
-            *pixel = paint(center(index % width, index / width), *pixel);
+            *pixel = paint(center(index % width, index / width, left), *pixel);
         }
     }
 
     /// Paints a solid layer over every pixel. `paint` returns the colour and how
     /// opaque it is, or `None` where the layer is empty. Glyphs behind the layer
     /// fade with it.
-    pub fn cover(&mut self, mut paint: impl FnMut(Point) -> Option<(Rgb, f32)>) {
-        for y in 0..self.pixel_rows() {
-            for x in 0..self.pixel_columns() {
-                if let Some((color, opacity)) = paint(center(x, y)) {
-                    self.blend(x, y, color, opacity);
-                }
-            }
-        }
+    pub fn cover(&mut self, paint: impl FnMut(Point) -> Option<(Rgb, f32)>) {
+        self.cover_rows(0.0, self.height(), paint);
+    }
+
+    /// Like [`Self::cover`], from one height down to another.
+    pub fn cover_rows(
+        &mut self,
+        top: f32,
+        bottom: f32,
+        paint: impl FnMut(Point) -> Option<(Rgb, f32)>,
+    ) {
+        let (left, right) = (self.left(), self.width());
+        let from = Point { x: left, y: top };
+        let to = Point {
+            x: right,
+            y: bottom,
+        };
+        self.cover_box(from, to, paint);
     }
 
     /// Like [`Self::cover`], for the part of the scene inside a box.
@@ -109,10 +152,15 @@ impl PixelCanvas {
         to: Point,
         mut paint: impl FnMut(Point) -> Option<(Rgb, f32)>,
     ) {
-        let columns = pixel_range(from.x * 2.0, to.x * 2.0, self.pixel_columns());
+        let left = self.left();
+        let columns = pixel_range(
+            (from.x - left) * 2.0,
+            (to.x - left) * 2.0,
+            self.pixel_columns(),
+        );
         for y in pixel_range(from.y, to.y, self.pixel_rows()) {
             for x in columns.clone() {
-                if let Some((color, opacity)) = paint(center(x, y)) {
+                if let Some((color, opacity)) = paint(center(x, y, left)) {
                     self.blend(x, y, color, opacity);
                 }
             }
@@ -132,7 +180,8 @@ impl PixelCanvas {
     /// The colour at a point, clamped to the scene.
     #[must_use]
     pub fn sample(&self, point: Point) -> Rgb {
-        let x = ((point.x * 2.0).max(0.0) as usize).min(self.pixel_columns().saturating_sub(1));
+        let x = (((point.x - self.left()) * 2.0).max(0.0) as usize)
+            .min(self.pixel_columns().saturating_sub(1));
         let y = (point.y.max(0.0) as usize).min(self.pixel_rows().saturating_sub(1));
         self.pixels
             .get(y * self.pixel_columns() + x)
@@ -142,10 +191,11 @@ impl PixelCanvas {
 
     /// Puts a character on top of the scene. The strongest glyph wins a cell.
     pub fn glyph(&mut self, point: Point, symbol: char, color: Rgb, opacity: f32) {
-        if point.x < 0.0 || point.y < 0.0 || opacity < MIN_GLYPH_OPACITY {
+        let x = point.x - self.left();
+        if x < 0.0 || point.y < 0.0 || opacity < MIN_GLYPH_OPACITY {
             return;
         }
-        let (column, row) = (point.x as usize, (point.y / 2.0) as usize);
+        let (column, row) = (x as usize, (point.y / 2.0) as usize);
         if column >= self.columns || row >= self.rows {
             return;
         }
@@ -219,9 +269,9 @@ impl PixelCanvas {
     }
 }
 
-fn center(x: usize, y: usize) -> Point {
+fn center(x: usize, y: usize, left: f32) -> Point {
     Point {
-        x: x as f32 / 2.0 + 0.25,
+        x: left + x as f32 / 2.0 + 0.25,
         y: y as f32 + 0.5,
     }
 }
@@ -330,6 +380,24 @@ mod tests {
         assert!((canvas.width() - 10.0).abs() < f32::EPSILON);
         assert!((canvas.height() - 8.0).abs() < f32::EPSILON);
         assert_eq!((canvas.pixel_columns(), canvas.pixel_rows()), (20, 8));
+    }
+
+    #[test]
+    fn margin_lies_left_of_the_stage() {
+        let mut canvas = PixelCanvas::on_stage(Stage {
+            margin: 1,
+            columns: 1,
+            rows: 1,
+        });
+        canvas.shade(|at, _| if at.x < 0.0 { RED } else { BLUE });
+        canvas.glyph(Point { x: -0.5, y: 0.5 }, '*', BLUE, 1.0);
+        let shown = draw(&canvas, 1.0);
+        assert_eq!(shown[(0, 0)].symbol(), "*");
+        assert_eq!(shown[(0, 0)].bg, Color::Rgb(255, 0, 0));
+        assert_eq!(shown[(1, 0)].bg, Color::Rgb(0, 0, 255));
+        assert_eq!(canvas.sample(Point { x: -0.5, y: 0.5 }), RED);
+        assert!((canvas.width() - 1.0).abs() < f32::EPSILON);
+        assert!((canvas.full_width() - 2.0).abs() < f32::EPSILON);
     }
 
     #[test]

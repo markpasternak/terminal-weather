@@ -31,33 +31,37 @@ pub(super) struct Ground {
     /// Far edge of the lake, where the land starts.
     pub horizon: f32,
     seed: u32,
-    /// Top of the mountains at every quarter unit, from `-MARGIN` onwards.
+    /// Where the skyline table starts.
+    left: f32,
+    /// Top of the mountains at every quarter unit from `left` onwards.
     skyline: Vec<f32>,
 }
 
 /// How far past the edges the skyline is known, and samples per unit.
-const MARGIN: f32 = 12.0;
+const OVERHANG: f32 = 12.0;
 const SAMPLES: f32 = 4.0;
 
 impl Ground {
-    pub(super) fn new(vista: &Vista, width: f32, height: f32) -> Self {
+    pub(super) fn new(vista: &Vista, canvas: &PixelCanvas) -> Self {
+        let height = canvas.height();
         let mut ground = Self {
-            width,
+            width: canvas.width(),
             height,
             horizon: (height * 0.74).floor(),
             seed: vista.seed,
+            left: canvas.left() - OVERHANG,
             skyline: Vec::new(),
         };
-        let samples = ((width + MARGIN * 2.0) * SAMPLES) as i32;
+        let samples = ((canvas.full_width() + OVERHANG * 2.0) * SAMPLES) as i32;
         ground.skyline = (0..=samples)
-            .map(|index| ground.ridge(index as f32 / SAMPLES - MARGIN))
+            .map(|index| ground.ridge(index as f32 / SAMPLES + ground.left))
             .collect();
         ground
     }
 
     /// Top of the mountains at `x`.
     fn peaks(&self, x: f32) -> f32 {
-        let at = ((x + MARGIN) * SAMPLES).max(0.0);
+        let at = ((x - self.left) * SAMPLES).max(0.0);
         let index = at as usize;
         let last = self.skyline.last().copied().unwrap_or(self.horizon);
         let left = self.skyline.get(index).copied().unwrap_or(last);
@@ -110,36 +114,29 @@ fn paint_mountains(canvas: &mut PixelCanvas, vista: &Vista, light: &Light, groun
     let haze = 0.34 + vista.fog * 0.62 + vista.rain * 0.18 + vista.snow * 0.22;
     let snow_line = snow_line(vista);
     let shimmer = smoothstep(27.0, 36.0, vista.temperature_c) * light.daylight * 0.5;
-    canvas.cover_box(
-        Point { x: 0.0, y: 0.0 },
-        Point {
-            x: ground.width,
-            y: ground.horizon,
-        },
-        |at| {
-            // On hot days the air wobbles just above the ground.
-            let wobble = (at.y * 1.9 + vista.slow_seconds * 3.1).sin() * shimmer;
-            let x = at.x + wobble * smoothstep(0.0, ground.horizon, at.y);
-            let top = ground.peaks(x);
-            let solid = below(at, top);
-            if solid <= 0.0 {
-                return None;
-            }
-            let lit = slope_light(ground, x, at.y - top, sun.x);
-            let share = (ground.horizon - at.y) / (ground.height * 0.43);
-            let edge = value(x / 1.3, at.y / 2.0, ground.seed ^ 0x77) * 0.22;
-            let snow = smoothstep(snow_line, snow_line + 0.10, share + edge - 0.11);
-            let rock = ROCK_SHADE.mix(ROCK, lit).lit_by(light.ambient);
-            let white = SNOW_SHADE.mix(SNOW, lit).lit_by(light.ambient);
-            let alpenglow = Rgb::hex(0x00ff_9d7a);
-            let color = rock
-                .mix(white, snow)
-                .mix(alpenglow, light.glow * lit * share.clamp(0.0, 1.0) * 0.62);
-            // Valleys fill with haze first.
-            let depth = haze + smoothstep(0.55, 0.0, share) * 0.34;
-            Some((color.mix(light.haze, depth.min(0.96)), solid))
-        },
-    );
+    canvas.cover_rows(0.0, ground.horizon, |at| {
+        // On hot days the air wobbles just above the ground.
+        let wobble = (at.y * 1.9 + vista.slow_seconds * 3.1).sin() * shimmer;
+        let x = at.x + wobble * smoothstep(0.0, ground.horizon, at.y);
+        let top = ground.peaks(x);
+        let solid = below(at, top);
+        if solid <= 0.0 {
+            return None;
+        }
+        let lit = slope_light(ground, x, at.y - top, sun.x);
+        let share = (ground.horizon - at.y) / (ground.height * 0.43);
+        let edge = value(x / 1.3, at.y / 2.0, ground.seed ^ 0x77) * 0.22;
+        let snow = smoothstep(snow_line, snow_line + 0.10, share + edge - 0.11);
+        let rock = ROCK_SHADE.mix(ROCK, lit).lit_by(light.ambient);
+        let white = SNOW_SHADE.mix(SNOW, lit).lit_by(light.ambient);
+        let alpenglow = Rgb::hex(0x00ff_9d7a);
+        let color = rock
+            .mix(white, snow)
+            .mix(alpenglow, light.glow * lit * share.clamp(0.0, 1.0) * 0.62);
+        // Valleys fill with haze first.
+        let depth = haze + smoothstep(0.55, 0.0, share) * 0.34;
+        Some((color.mix(light.haze, depth.min(0.96)), solid))
+    });
 }
 
 /// Height share above which snow stays on the mountains.
@@ -163,35 +160,26 @@ fn paint_hills(canvas: &mut PixelCanvas, vista: &Vista, light: &Light, ground: &
     let haze = (0.12 + vista.fog * 0.66 + vista.rain * 0.10 + vista.snow * 0.18).min(0.92);
     let grass = grass(vista);
     let snow = vista.snow_cover();
-    canvas.cover_box(
-        Point {
-            x: 0.0,
-            y: ground.horizon - ground.height * 0.3,
-        },
-        Point {
-            x: ground.width,
-            y: ground.horizon,
-        },
-        |at| {
-            let top = ground.hills(at.x);
-            let woods = top - treetops(ground, at.x);
-            let solid = below(at, woods);
-            if solid <= 0.0 {
-                return None;
-            }
-            let depth = at.y - top;
-            let clearing = smoothstep(
-                0.52,
-                0.66,
-                fbm(at.x / 6.0, at.y / 2.2, ground.seed ^ 0x99, 2),
-            ) * smoothstep(0.2, 1.0, depth);
-            let grain = value(at.x * 1.7, at.y * 0.9, ground.seed ^ 0xBB);
-            let pine = PINE.scale(0.72 + grain * 0.7).mix(SNOW, snow * grain * 0.8);
-            let meadow = grass.scale(0.85 + grain * 0.3).mix(SNOW, snow * 0.92);
-            let color = pine.mix(meadow, clearing).lit_by(light.ambient);
-            Some((color.mix(light.haze, haze), solid))
-        },
-    );
+    let from = ground.horizon - ground.height * 0.3;
+    canvas.cover_rows(from, ground.horizon, |at| {
+        let top = ground.hills(at.x);
+        let woods = top - treetops(ground, at.x);
+        let solid = below(at, woods);
+        if solid <= 0.0 {
+            return None;
+        }
+        let depth = at.y - top;
+        let clearing = smoothstep(
+            0.52,
+            0.66,
+            fbm(at.x / 6.0, at.y / 2.2, ground.seed ^ 0x99, 2),
+        ) * smoothstep(0.2, 1.0, depth);
+        let grain = value(at.x * 1.7, at.y * 0.9, ground.seed ^ 0xBB);
+        let pine = PINE.scale(0.72 + grain * 0.7).mix(SNOW, snow * grain * 0.8);
+        let meadow = grass.scale(0.85 + grain * 0.3).mix(SNOW, snow * 0.92);
+        let color = pine.mix(meadow, clearing).lit_by(light.ambient);
+        Some((color.mix(light.haze, haze), solid))
+    });
 }
 
 /// Height of the forest above the hill line: a row of small pointed trees.

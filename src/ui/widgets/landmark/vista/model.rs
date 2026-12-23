@@ -139,11 +139,9 @@ fn hail_strength(weather_code: u8) -> f32 {
 /// The hour of day at the place, with minutes as a fraction.
 #[allow(clippy::cast_precision_loss)]
 fn local_hour(bundle: &ForecastBundle) -> f32 {
-    let minute = bundle.fetched_at.minute() as f32 / 60.0;
     bundle
-        .hourly
-        .first()
-        .map_or(12.0, |hour| hour.time.hour() as f32 + minute)
+        .local_now()
+        .map_or(12.0, |now| now.hour() as f32 + now.minute() as f32 / 60.0)
 }
 
 #[allow(clippy::cast_precision_loss)]

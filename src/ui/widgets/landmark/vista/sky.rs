@@ -146,11 +146,11 @@ fn moon_shading(u: f32, v: f32, phase: f32, southern: bool) -> f32 {
 fn paint_stars(canvas: &mut PixelCanvas, vista: &Vista, light: &Light, ground: &Ground) {
     let darkness = 1.0 - light.daylight / 0.55;
     let clearness = darkness * (1.0 - vista.overcast());
-    let count = (canvas.width() * ground.horizon / 13.0) as i32;
+    let count = (canvas.full_width() * ground.horizon / 13.0) as i32;
     for star in 0..count {
         let roll = |lane: i32| hash(star, lane, 9_001);
         let at = Point {
-            x: roll(0) * canvas.width(),
+            x: canvas.left() + roll(0) * canvas.full_width(),
             y: roll(1).powf(1.15) * ground.horizon,
         };
         let magnitude = roll(2).powi(3);

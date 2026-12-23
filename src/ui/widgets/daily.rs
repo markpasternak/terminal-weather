@@ -9,9 +9,10 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Cell, Paragraph, Row},
+    widgets::{Cell, Paragraph, Row},
 };
 
+use crate::ui::widgets::shared::panel_block;
 use crate::{
     app::state::{AppState, PanelFocus},
     cli::{Cli, IconMode},
@@ -47,8 +48,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, _cli: &Cli) {
 fn render_daily_loading(frame: &mut Frame, area: Rect, state: &AppState) {
     let theme = resolved_theme(state);
     let panel_style = Style::default().fg(theme.text).bg(theme.surface_alt);
-    let block = Block::default()
-        .borders(Borders::ALL)
+    let block = panel_block()
         .title(
             if state.panel_focus == crate::app::state::PanelFocus::Daily {
                 "▶ 7-Day"
@@ -122,8 +122,7 @@ fn prepare_daily_bundle_panel(
     let layout = DailyLayout::for_area(area);
     let theme = resolved_theme(state);
     let panel_style = Style::default().fg(theme.text).bg(theme.surface_alt);
-    let block = Block::default()
-        .borders(Borders::ALL)
+    let block = panel_block()
         .title(if state.panel_focus == PanelFocus::Daily {
             "▶ 7-Day Forecast"
         } else {
@@ -210,7 +209,6 @@ fn build_daily_row(day: &DailyForecast, is_today: bool, ctx: DailyRenderContext)
 
     let mut cells = daily_base_cells(day, theme);
     let ctx = DailyRowContext {
-        units,
         icon_mode,
         layout,
         theme,
@@ -234,7 +232,6 @@ fn build_daily_row(day: &DailyForecast, is_today: bool, ctx: DailyRenderContext)
 
 #[derive(Debug)]
 struct DailyRowContext {
-    units: Units,
     icon_mode: IconMode,
     layout: DailyLayout,
     theme: crate::ui::theme::Theme,
@@ -258,7 +255,6 @@ fn append_daily_optional_cells(
     append_daily_icon_cell(cells, day, ctx.layout.show_icon, ctx.icon_mode, ctx.theme);
     append_daily_temp_cells(
         cells,
-        ctx.units,
         ctx.min_c,
         ctx.max_c,
         &ctx.min_label,
@@ -289,7 +285,6 @@ fn append_daily_icon_cell(
 
 fn append_daily_temp_cells(
     cells: &mut Vec<Cell<'static>>,
-    units: Units,
     min_c: f32,
     max_c: f32,
     min_label: &str,
@@ -297,12 +292,10 @@ fn append_daily_temp_cells(
     theme: crate::ui::theme::Theme,
 ) {
     cells.push(
-        Cell::from(min_label.to_string())
-            .style(Style::default().fg(temp_color(&theme, convert_temp(min_c, units)))),
+        Cell::from(min_label.to_string()).style(Style::default().fg(temp_color(&theme, min_c))),
     );
     cells.push(
-        Cell::from(max_label.to_string())
-            .style(Style::default().fg(temp_color(&theme, convert_temp(max_c, units)))),
+        Cell::from(max_label.to_string()).style(Style::default().fg(temp_color(&theme, max_c))),
     );
 }
 

@@ -115,6 +115,23 @@ fn channel(value: f32) -> u8 {
     value.round().clamp(0.0, 255.0) as u8
 }
 
+/// Mixes two terminal colours and stays within the palette they came from.
+/// With the 16 named colours there is nothing in between, so the nearer one wins.
+#[must_use]
+pub fn blend(from: Color, to: Color, amount: f32) -> Color {
+    let capability = match (from, to) {
+        (Color::Rgb(..), Color::Rgb(..)) => ColorCapability::TrueColor,
+        (Color::Rgb(..) | Color::Indexed(_), Color::Rgb(..) | Color::Indexed(_)) => {
+            ColorCapability::Xterm256
+        }
+        _ => return if amount < 0.5 { from } else { to },
+    };
+    match (Rgb::from_color(from), Rgb::from_color(to)) {
+        (Some(a), Some(b)) => a.mix(b, amount).to_color(capability),
+        _ => from,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,6 +165,16 @@ mod tests {
         assert_eq!(Rgb::from_color(indexed), Some(exact));
         assert_eq!(Rgb::from_color(Color::White), Some(Rgb::WHITE));
         assert_eq!(Rgb::from_color(Color::Reset), None);
+    }
+
+    #[test]
+    fn blend_stays_in_the_palette() {
+        let halfway = blend(Color::Rgb(0, 0, 0), Color::Rgb(100, 200, 40), 0.5);
+        assert_eq!(halfway, Color::Rgb(50, 100, 20));
+        let indexed = blend(Color::Indexed(16), Color::Indexed(231), 0.5);
+        assert!(matches!(indexed, Color::Indexed(_)));
+        assert_eq!(blend(Color::Blue, Color::Red, 0.4), Color::Blue);
+        assert_eq!(blend(Color::Blue, Color::Red, 0.6), Color::Red);
     }
 
     #[test]

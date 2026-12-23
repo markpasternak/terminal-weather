@@ -179,7 +179,9 @@ Rendering model:
 - The loop in `src/lib.rs` owns frame timing; `AppState::frame_interval` picks the rate from what is on screen
 - Time animations with `animation_clock.elapsed_seconds`, never by counting frames, because the frame rate varies
 - `ui::render` composes the main panels, status badge, footer/command bar, and modal overlays
-- Hero rendering owns its background gradient and particle paint path
+- All panels take their colours from `resolved_theme`; the auto theme derives them from the sky at the place and keeps panels dark
+- Hero rendering owns its background gradient and particle paint path. The Atmos canvas fills the whole hero: its text columns are the `Stage` margin, where the scene is only a hint
+- Use `shared::panel_block` for panel and dialog frames
 - The Atmos canvas is a pixel scene (`widgets/landmark/vista/`) on true-colour and 256-colour terminals, and falls back to the character scene (`widgets/landmark/atmos/`) on 16 colours
 - Backdrop layers in a scene use the slow clock so `VistaCache` can reuse them; only falling rain, snow and hail run every frame
 - Overlays include selector, settings, city picker, and help

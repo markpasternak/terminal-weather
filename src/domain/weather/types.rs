@@ -1,4 +1,4 @@
-use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, Timelike, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::resilience::freshness::FreshnessState;
@@ -196,6 +196,15 @@ impl ForecastBundle {
     #[must_use]
     pub fn current_temp(&self, units: Units) -> i32 {
         super::round_temp(super::convert_temp(self.current.temperature_2m_c, units))
+    }
+
+    /// Clock time at the place when the forecast was fetched.
+    #[must_use]
+    pub fn local_now(&self) -> Option<NaiveDateTime> {
+        // The first hourly entry is the current hour there. The minutes are only
+        // off in the few time zones that are not a whole number of hours away.
+        let hour = self.hourly.first()?.time;
+        hour.with_minute(self.fetched_at.minute())
     }
 
     #[must_use]

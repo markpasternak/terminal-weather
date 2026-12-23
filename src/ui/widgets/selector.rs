@@ -4,9 +4,10 @@ use ratatui::{
     style::{Modifier, Style},
     text::{Line, Span},
     widgets::Paragraph,
-    widgets::{Block, Borders, Clear, List, ListItem},
+    widgets::{Clear, List, ListItem},
 };
 
+use crate::ui::widgets::shared::panel_block;
 use crate::{
     app::state::AppState,
     domain::weather::{Location, WeatherCategory},
@@ -74,8 +75,7 @@ fn selector_list(
                 .add_modifier(Modifier::BOLD),
         )
         .block(
-            Block::default()
-                .borders(Borders::ALL)
+            panel_block()
                 .title("Select location")
                 .style(panel_style)
                 .border_style(

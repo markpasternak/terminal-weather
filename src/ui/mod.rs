@@ -16,9 +16,10 @@ use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Paragraph},
+    widgets::Paragraph,
 };
 
+use crate::ui::widgets::shared::panel_block;
 use crate::{
     app::state::{AppMode, AppState},
     cli::Cli,
@@ -93,8 +94,7 @@ fn render_small_terminal_hint(
     ))
     .style(Style::default().fg(theme.text).bg(theme.surface))
     .block(
-        Block::default()
-            .borders(Borders::ALL)
+        panel_block()
             .title("terminal weather")
             .style(Style::default().fg(theme.text).bg(theme.surface))
             .border_style(Style::default().fg(theme.border).bg(theme.surface)),

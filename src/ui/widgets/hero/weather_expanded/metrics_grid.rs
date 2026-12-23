@@ -1,12 +1,13 @@
 use super::{
-    ExpandedMetricsData, HeroScale, Line, Modifier, Span, Style, Theme, expanded_aqi_color,
+    ExpandedMetricsData, HeroScale, Line, Modifier, Rect, Span, Style, Theme, expanded_aqi_color,
 };
 use ratatui::style::Color;
 
 /// Blank cells kept between two columns.
 const MIN_COLUMN_GAP: usize = 2;
-/// Rows used by the grid itself. Taller areas add the cloud-layer line.
-const GRID_ROWS: usize = 4;
+/// Rows used by the grid itself. The daylight track and the cloud layers follow
+/// when there is room.
+const GRID_ROWS: usize = 3;
 
 struct Metric {
     label: &'static str,
@@ -32,13 +33,13 @@ impl Metric {
 /// the next one or falls off the edge.
 pub(super) fn build_metric_grid(
     data: &ExpandedMetricsData,
+    daylight: Option<Line<'static>>,
     theme: Theme,
-    width: u16,
-    height: u16,
+    area: Rect,
     scale: HeroScale,
 ) -> Vec<Line<'static>> {
     let mut columns = metric_columns(data, theme);
-    let width = usize::from(width);
+    let width = usize::from(area.width);
     while columns.len() > 1 && required_width(&columns) > width {
         columns.pop();
     }
@@ -51,9 +52,9 @@ pub(super) fn build_metric_grid(
     let mut lines = (0..GRID_ROWS)
         .map(|row| grid_row(&columns, row, gap, theme))
         .collect::<Vec<_>>();
-    if usize::from(height) > GRID_ROWS {
-        lines.push(cloud_layer_line(data, theme));
-    }
+    lines.extend(daylight);
+    lines.push(cloud_layer_line(data, theme));
+    lines.truncate(usize::from(area.height));
     lines
 }
 
@@ -61,7 +62,6 @@ pub(super) fn build_metric_grid(
 fn metric_columns(data: &ExpandedMetricsData, theme: Theme) -> Vec<[Metric; GRID_ROWS]> {
     vec![
         [
-            Metric::new("Feels", format!("{}°", data.feels), theme.text),
             Metric::new("Rain", data.precip_probability.clone(), theme.info),
             Metric::new("Humidity", format!("{}%", data.humidity), theme.info),
             Metric::new(
@@ -73,7 +73,10 @@ fn metric_columns(data: &ExpandedMetricsData, theme: Theme) -> Vec<[Metric; GRID
         [
             Metric::new(
                 "Wind",
-                format!("{}/{} m/s {}", data.wind, data.gust, data.wind_dir),
+                format!(
+                    "{} {}/{} m/s {}",
+                    data.wind_arrow, data.wind, data.gust, data.wind_dir
+                ),
                 theme.success,
             ),
             Metric::new(
@@ -82,12 +85,10 @@ fn metric_columns(data: &ExpandedMetricsData, theme: Theme) -> Vec<[Metric; GRID
                 theme.warning,
             ),
             Metric::new("Visibility", data.visibility.clone(), theme.accent),
-            Metric::new("Dew point", format!("{}°", data.dew), theme.info),
         ],
         [
-            Metric::new("Sunrise", data.sunrise.clone(), theme.warning),
-            Metric::new("Sunset", data.sunset.clone(), theme.warning),
             Metric::new("UV", data.uv_today.clone(), theme.warning),
+            Metric::new("Dew point", format!("{}°", data.dew), theme.info),
             Metric::new("AQI", data.aqi.clone(), expanded_aqi_color(data, theme)),
         ],
     ]
@@ -158,9 +159,9 @@ mod tests {
         data.aqi = "210 Very Unhealthy".to_string();
         build_metric_grid(
             &data,
+            Some(Line::from("sun track")),
             resolved_theme(&state),
-            width,
-            height,
+            Rect::new(0, 0, width, height),
             HeroScale::Standard,
         )
         .iter()
@@ -181,7 +182,7 @@ mod tests {
     #[test]
     fn columns_start_at_the_same_cell_on_every_row() {
         let lines = grid(80, 4);
-        let starts = ["Wind", "Pressure", "Visibility", "Dew point"]
+        let starts = ["Wind", "Pressure", "Visibility"]
             .iter()
             .zip(&lines)
             .map(|(label, line)| line.find(label).map(|at| line[..at].chars().count()))
@@ -194,13 +195,14 @@ mod tests {
     fn narrow_areas_drop_whole_columns() {
         let wide = grid(80, 4).join("\n");
         let narrow = grid(40, 4).join("\n");
-        assert!(wide.contains("Sunrise") && wide.contains("Very Unhealthy"));
-        assert!(narrow.contains("Pressure") && !narrow.contains("Sunrise"));
+        assert!(wide.contains("Dew point") && wide.contains("Very Unhealthy"));
+        assert!(narrow.contains("Pressure") && !narrow.contains("Dew point"));
     }
 
     #[test]
-    fn spare_row_shows_cloud_layers() {
-        assert_eq!(grid(80, 4).len(), 4);
+    fn spare_rows_show_the_daylight_and_then_the_cloud_layers() {
+        assert_eq!(grid(80, 3).len(), 3);
+        assert_eq!(grid(80, 4)[3], "sun track");
         assert!(grid(80, 5)[4].starts_with("Cloud layers "));
     }
 }

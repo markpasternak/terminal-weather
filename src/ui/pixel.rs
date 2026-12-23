@@ -9,5 +9,5 @@ pub mod canvas;
 pub mod color;
 pub mod noise;
 
-pub use canvas::PixelCanvas;
-pub use color::Rgb;
+pub use canvas::{PixelCanvas, Stage};
+pub use color::{Rgb, blend};
