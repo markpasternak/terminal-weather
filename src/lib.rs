@@ -78,8 +78,7 @@ async fn run_inner(terminal: &mut Terminal<CrosstermBackend<Stdout>>, cli: Cli) 
     let input_stream = spawn_input_task();
     tokio::pin!(input_stream);
     let mut app = AppState::new(&cli);
-
-    tx.send(AppEvent::Bootstrap).await?;
+    app.handle_event(AppEvent::Bootstrap, &tx, &cli).await?;
 
     let mut last_tick = Instant::now();
     while app.running {
@@ -97,12 +96,8 @@ async fn run_inner(terminal: &mut Terminal<CrosstermBackend<Stdout>>, cli: Cli) 
             }
         }
         drain_ready_input(&mut app, &mut input_stream, &tx, &cli).await?;
-
         draw_frame(terminal, &mut app, &cli)?;
-
-        if app.mode == AppMode::Quit {
-            app.running = false;
-        }
+        app.running = app.mode != AppMode::Quit;
     }
 
     Ok(())
