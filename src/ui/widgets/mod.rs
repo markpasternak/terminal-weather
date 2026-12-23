@@ -1,10 +1,12 @@
 pub mod alerts;
 pub mod city_picker;
 pub mod daily;
+mod dialog;
 pub mod help;
 pub mod hero;
 pub mod hourly;
 pub mod landmark;
+mod places;
 mod scene;
 pub mod selector;
 pub mod settings;

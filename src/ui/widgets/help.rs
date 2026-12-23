@@ -1,247 +1,162 @@
+#![allow(clippy::cast_possible_truncation)]
+
 use ratatui::{
     Frame,
-    layout::Rect,
+    layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Clear, Paragraph, Wrap},
+    widgets::{Paragraph, Wrap},
 };
 
+use super::dialog::{Dialog, Pane};
 use crate::{
     app::state::AppState,
     cli::{Cli, ColorArg},
-    ui::theme::{Theme, resolved_theme},
+    ui::pixel::Rgb,
 };
 
-use super::shared::{popup_block, popup_panel_style};
+/// Columns of the keys, in the left and in the right half.
+const KEY_COLUMNS: [usize; 2] = [13, 10];
+
+/// Columns of the left half.
+const LEFT_COLUMNS: u16 = 42;
+
+/// From this width on, the keys stand in two columns.
+const TWO_COLUMNS: u16 = 80;
+
+/// A heading and its keys.
+type Section = (&'static str, &'static [(&'static str, &'static str)]);
+
+const LOOK_AROUND: Section = (
+    "Look around",
+    &[
+        ("Tab", "next panel, Shift+Tab back"),
+        ("← →", "move through the hours"),
+        ("Home End", "now, last hour"),
+        ("V", "hours: chart, cards, table"),
+        ("H", "landscape, dials, sun path"),
+    ],
+);
+
+const PLACES: Section = (
+    "Places",
+    &[
+        ("L", "find a city, 1-9 recent"),
+        ("1-5", "pick one of several places"),
+    ],
+);
+
+const APP: Section = (
+    "App",
+    &[
+        ("S", "settings"),
+        ("F C", "Fahrenheit, Celsius"),
+        ("R", "refresh now, or retry"),
+        ("Ctrl+L", "redraw the screen"),
+        ("Q Esc", "quit, also Ctrl+C"),
+    ],
+);
+
+const COMMANDS: Section = (
+    "Commands",
+    &[
+        (":city", "name of a city"),
+        (":theme", "name of a theme"),
+        (":view", "table, hybrid or chart"),
+        (":units", "c or f"),
+    ],
+);
+
+const NOTES: [&str; 3] = [
+    "Pale scenes and a badge at the top mean that the forecast is old.",
+    "The dot on the hourly curve is the selected hour, its details stand above.",
+    "Alerts say what to do, why, and in how many hours.",
+];
 
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState, cli: &Cli) {
-    frame.render_widget(Clear, area);
+    let left = [section_rows(&LOOK_AROUND), section_rows(&PLACES)];
+    let right = [section_rows(&APP), section_rows(&COMMANDS)];
+    let notes = NOTES.len() as u16 + 2;
+    let is_wide = area.width >= TWO_COLUMNS;
+    let [left, right] = [left, right].map(|rows| rows.iter().sum::<u16>());
+    let keys = if is_wide {
+        left.max(right)
+    } else {
+        left + right
+    };
+    let pane = Dialog {
+        title: "Help",
+        keys: &[("Esc", "close")],
+        size: (if is_wide { 78 } else { 46 }, keys + notes),
+    }
+    .open(frame, area, state);
 
-    let theme = resolved_theme(state);
-
-    let panel_style = popup_panel_style(theme);
-    let block = popup_block("Help", theme, panel_style);
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let lines = help_lines(theme, cli.effective_color_mode());
-
-    let text = Paragraph::new(lines)
-        .style(panel_style)
-        .wrap(Wrap { trim: true });
-    frame.render_widget(text, inner);
+    let [keys, notes] =
+        Layout::vertical([Constraint::Length(keys), Constraint::Min(0)]).areas(pane.area);
+    let columns = if is_wide {
+        Layout::horizontal([Constraint::Length(LEFT_COLUMNS), Constraint::Min(0)]).split(keys)
+    } else {
+        Layout::vertical([Constraint::Length(left), Constraint::Min(0)]).split(keys)
+    };
+    let groups = [[LOOK_AROUND, PLACES], [APP, COMMANDS]];
+    for ((column, sections), key_columns) in columns.iter().zip(groups).zip(KEY_COLUMNS) {
+        let lines: Vec<Line> = sections
+            .iter()
+            .flat_map(|section| section_lines(section, key_columns, &pane))
+            .collect();
+        frame.render_widget(Paragraph::new(lines), *column);
+    }
+    let text = Paragraph::new(note_lines(&pane, cli.effective_color_mode()));
+    frame.render_widget(text.wrap(Wrap { trim: true }), notes);
 }
 
-fn help_lines(theme: Theme, color_mode: ColorArg) -> Vec<Line<'static>> {
-    let mut lines = Vec::new();
-    append_core_help_sections(&mut lines, theme);
-    append_key_reference_help(&mut lines, theme);
-    append_color_policy_help(&mut lines, theme, color_mode);
-    append_help_footer(&mut lines, theme);
+/// Rows of a section with its heading and the space below.
+const fn section_rows(section: &Section) -> u16 {
+    section.1.len() as u16 + 2
+}
+
+fn section_lines(section: &Section, key_columns: usize, pane: &Pane) -> Vec<Line<'static>> {
+    let (title, keys) = section;
+    let mut lines = vec![heading(title, pane)];
+    lines.extend(keys.iter().map(|(names, action)| {
+        let mut spans = Vec::new();
+        for name in names.split(' ') {
+            spans.push(Span::styled(format!(" {name} "), key_cap(pane)));
+            spans.push(Span::raw(" "));
+        }
+        let taken: usize = spans.iter().map(Span::width).sum();
+        spans.push(Span::raw(" ".repeat(key_columns.saturating_sub(taken))));
+        spans.push(Span::raw(*action));
+        Line::from(spans)
+    }));
+    lines.push(Line::default());
     lines
 }
 
-fn append_core_help_sections(lines: &mut Vec<Line<'static>>, theme: Theme) {
-    append_start_here_help(lines, theme);
-    append_switch_city_help(lines, theme);
-    append_read_risk_help(lines, theme);
-    append_fix_stale_help(lines, theme);
-    append_customize_visuals_help(lines, theme);
-}
-
-fn append_start_here_help(lines: &mut Vec<Line<'static>>, theme: Theme) {
-    let key = key_style(theme);
-
-    lines.push(section_title_line(theme, "Start here"));
-    lines.push(Line::from(
-        "1) Read top-left triad: now action, next change, confidence/freshness",
-    ));
-    lines.push(Line::from(vec![
-        Span::raw("2) Press "),
-        Span::styled("Tab", key),
-        Span::raw(" to focus Hourly or 7-Day for deeper context"),
-    ]));
-    lines.push(Line::from(vec![
-        Span::raw("3) Use "),
-        Span::styled(":city <name>", key),
-        Span::raw(" or "),
-        Span::styled("L", key),
-        Span::raw(" to switch location quickly"),
-    ]));
-    lines.push(Line::from(""));
-}
-
-fn append_switch_city_help(lines: &mut Vec<Line<'static>>, theme: Theme) {
-    let key = key_style(theme);
-
-    lines.push(section_title_line(theme, "Switch city"));
-    lines.push(Line::from(vec![
-        Span::raw("Press "),
-        Span::styled("L", key),
-        Span::raw(", type city, "),
-        Span::styled("Enter", key),
-        Span::raw(" search"),
-    ]));
-    lines.push(Line::from(vec![
-        Span::raw("Use "),
-        Span::styled("1..9", key),
-        Span::raw(" for recent locations"),
-    ]));
-    lines.push(Line::from(vec![
-        Span::raw("When ambiguous results appear, choose "),
-        Span::styled("1..5", key),
-    ]));
-    lines.push(Line::from(""));
-}
-
-fn append_read_risk_help(lines: &mut Vec<Line<'static>>, theme: Theme) {
-    lines.push(section_title_line(theme, "Read risk fast"));
-    lines.push(Line::from(
-        "Hero shows: now action + next change + confidence",
-    ));
-    lines.push(Line::from(
-        "Hourly table adds cursor detail and next 6h summary",
-    ));
-    lines.push(Line::from("Alerts include severity and ETA context"));
-    lines.push(Line::from(""));
-}
-
-fn append_fix_stale_help(lines: &mut Vec<Line<'static>>, theme: Theme) {
-    let key = key_style(theme);
-
-    lines.push(section_title_line(theme, "Fix stale/offline"));
-    lines.push(Line::from("Watch status badge: fresh / stale / offline"));
-    lines.push(Line::from(vec![
-        Span::raw("Press "),
-        Span::styled("R", key),
-        Span::raw(" to retry immediately"),
-    ]));
-    lines.push(Line::from(
-        "Reliability lines show data age and retry timer",
-    ));
-    lines.push(Line::from(""));
-}
-
-fn append_customize_visuals_help(lines: &mut Vec<Line<'static>>, theme: Theme) {
-    let key = key_style(theme);
-
-    lines.push(section_title_line(theme, "Customize visuals"));
-    lines.push(Line::from(vec![
-        Span::raw("Open settings with "),
-        Span::styled("S", key),
-        Span::raw(" for theme, icons, and hourly view"),
-    ]));
-    lines.push(Line::from(vec![
-        Span::raw("Use "),
-        Span::styled("V", key),
-        Span::raw(" to cycle hourly views quickly"),
-    ]));
-    lines.push(Line::from(vec![
-        Span::raw("Use "),
-        Span::styled("H", key),
-        Span::raw(" to switch between landscape, instruments and sun path"),
-    ]));
-    lines.push(Line::from(vec![
-        Span::raw("Type "),
-        Span::styled(":theme <name>", key),
-        Span::raw(" or "),
-        Span::styled(":view <table|hybrid|chart>", key),
-    ]));
-    lines.push(Line::from(""));
-}
-
-fn append_key_reference_help(lines: &mut Vec<Line<'static>>, theme: Theme) {
-    lines.push(section_title_line(theme, "Key reference"));
-
-    let key = Style::default().fg(theme.text).add_modifier(Modifier::BOLD);
-    let muted = Style::default().fg(theme.popup_muted_text);
-
-    lines.push(Line::from(vec![
-        Span::styled("Q", key),
-        Span::styled(" / ", muted),
-        Span::styled("Esc", key),
-        Span::styled(" quit  |  ", muted),
-        Span::styled("Ctrl+C", key),
-        Span::styled(" immediate quit", muted),
-    ]));
-
-    lines.push(Line::from(vec![
-        Span::styled("R", key),
-        Span::styled(" refresh now  |  ", muted),
-        Span::styled("Ctrl+L", key),
-        Span::styled(" force redraw", muted),
-    ]));
-
-    lines.push(Line::from(vec![
-        Span::styled("S", key),
-        Span::styled(" settings  |  ", muted),
-        Span::styled("L", key),
-        Span::styled(" city picker  |  ", muted),
-        Span::styled("F/C", key),
-        Span::styled(" units  |  ", muted),
-        Span::styled("V", key),
-        Span::styled(" hourly view", muted),
-    ]));
-
-    lines.push(Line::from(vec![
-        Span::styled("Tab", key),
-        Span::styled(" / ", muted),
-        Span::styled("Shift+Tab", key),
-        Span::styled(" panel focus  |  ", muted),
-        Span::styled(":", key),
-        Span::styled(" command bar", muted),
-    ]));
-
-    lines.push(Line::from(vec![
-        Span::styled("←/→", key),
-        Span::styled(" hourly cursor  |  ", muted),
-        Span::styled("Home", key),
-        Span::styled(" jump to now  |  ", muted),
-        Span::styled("End", key),
-        Span::styled(" last hour", muted),
-    ]));
-
-    lines.push(Line::from(""));
-}
-
-fn append_color_policy_help(lines: &mut Vec<Line<'static>>, theme: Theme, color_mode: ColorArg) {
-    lines.push(section_title_line(theme, "Color Policy"));
-    lines.push(Line::from(format!(
-        "Current mode: {}",
+fn note_lines(pane: &Pane, color_mode: ColorArg) -> Vec<Line<'static>> {
+    let mut lines = vec![heading("Good to know", pane)];
+    lines.extend(NOTES.map(|note| Line::styled(note, pane.muted())));
+    let colors = format!(
+        "Colours: {}. Change with --color auto|always|never, or set NO_COLOR.",
         color_mode_label(color_mode)
-    )));
-    lines.push(Line::from("CLI: --color auto|always|never  |  --no-color"));
-    lines.push(Line::from(
-        "Auto mode honors NO_COLOR (non-empty) and TERM=dumb",
-    ));
-    lines.push(Line::from(""));
+    );
+    lines.push(Line::styled(colors, pane.muted()));
+    lines
 }
 
-fn append_help_footer(lines: &mut Vec<Line<'static>>, theme: Theme) {
-    let key = key_style(theme);
-    let muted = Style::default().fg(theme.popup_muted_text);
-
-    lines.push(Line::from(vec![
-        Span::styled("Esc", key),
-        Span::styled(" / ", muted),
-        Span::styled("?", key),
-        Span::styled(" / ", muted),
-        Span::styled("F1", key),
-        Span::styled(" closes this help", muted),
-    ]));
+fn heading(title: &'static str, pane: &Pane) -> Line<'static> {
+    let style = Style::default().fg(pane.theme.accent);
+    Line::styled(title, style.add_modifier(Modifier::BOLD))
 }
 
-fn key_style(theme: Theme) -> Style {
-    Style::default().fg(theme.text).add_modifier(Modifier::BOLD)
-}
-
-fn section_title_line(theme: Theme, title: &'static str) -> Line<'static> {
-    Line::from(Span::styled(
-        title,
-        Style::default()
-            .fg(theme.accent)
-            .add_modifier(Modifier::BOLD),
-    ))
+/// Draws a key like the key on a keyboard, where there are colours for it.
+fn key_cap(pane: &Pane) -> Style {
+    let cap = pane.scenes.and_then(|capability| {
+        let surface = Rgb::from_color(pane.theme.popup_surface)?;
+        let text = Rgb::from_color(pane.theme.popup_text)?;
+        Some(surface.mix(text, 0.16).to_color(capability))
+    });
+    cap.map_or_else(|| pane.key(), |cap| pane.key().bg(cap))
 }
 
 fn color_mode_label(mode: ColorArg) -> &'static str {
@@ -249,5 +164,41 @@ fn color_mode_label(mode: ColorArg) -> &'static str {
         ColorArg::Auto => "auto",
         ColorArg::Always => "always",
         ColorArg::Never => "never",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::state_test_cli;
+    use ratatui::{Terminal, backend::TestBackend};
+
+    fn draw(width: u16, height: u16) -> String {
+        let cli = state_test_cli();
+        let state = AppState::new(&cli);
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("terminal");
+        terminal
+            .draw(|frame| render(frame, frame.area(), &state, &cli))
+            .expect("draw");
+        let cells = terminal.backend().buffer().content();
+        cells.iter().map(ratatui::buffer::Cell::symbol).collect()
+    }
+
+    #[test]
+    fn every_key_fits_on_a_small_terminal() {
+        let screen = draw(80, 24);
+        for (_, keys) in [LOOK_AROUND, PLACES, APP, COMMANDS] {
+            for (_, action) in keys {
+                assert!(screen.contains(action), "{action}");
+            }
+        }
+        assert!(screen.contains("Colours: "));
+    }
+
+    #[test]
+    fn a_narrow_terminal_gets_one_column() {
+        let screen = draw(56, 40);
+        assert!(screen.contains("find a city") && screen.contains("name of a theme"));
+        assert!(!draw(20, 10).is_empty());
     }
 }

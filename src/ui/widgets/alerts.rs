@@ -1,5 +1,6 @@
 #![allow(
     clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
     clippy::cast_sign_loss,
     clippy::must_use_candidate
 )]
@@ -7,53 +8,141 @@
 use ratatui::{
     Frame,
     layout::Rect,
-    style::{Modifier, Style},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::Paragraph,
 };
 
+use super::scene::scene_colors;
 use crate::{
     app::state::AppState,
     domain::alerts::{AlertSeverity, WeatherAlert},
-    ui::theme::resolved_theme,
+    ui::{
+        pixel::Rgb,
+        theme::{ColorCapability, Theme, resolved_theme},
+    },
 };
 
 /// How long each alert leads the strip before the next one takes over.
 const ALERT_ROTATION_SECONDS: f32 = 4.0;
+
+/// How much of the strip the colour of the alert fills before it has faded.
+const GLOW_REACH: f32 = 0.7;
+
+const SEPARATOR: &str = "   ";
 
 pub fn render(frame: &mut Frame, area: Rect, alerts: &[WeatherAlert], state: &AppState) {
     if alerts.is_empty() || area.height == 0 || area.width < 10 {
         return;
     }
     let theme = resolved_theme(state);
+    let seconds = state.animation_clock.elapsed_seconds;
+    let first = (seconds / ALERT_ROTATION_SECONDS) as usize % alerts.len();
 
-    let available_width = area.width as usize;
-    let mut spans = Vec::new();
-    let mut current_width = 0usize;
-
-    let rotation = state.animation_clock.elapsed_seconds / ALERT_ROTATION_SECONDS;
-    let start = rotation as usize % alerts.len();
-    for local_idx in 0..alerts.len() {
-        let idx = (start + local_idx) % alerts.len();
-        let alert = &alerts[idx];
-        if !push_alert_span(
-            &mut spans,
-            &mut current_width,
-            available_width,
-            local_idx,
-            alert,
-            theme,
-        ) {
-            break;
-        }
+    let strip = Style::default().fg(theme.text).bg(theme.surface_alt);
+    frame.buffer_mut().set_style(area, strip);
+    let scenes = scene_colors(state);
+    if let Some(capability) = scenes {
+        glow(frame, area, (&alerts[first], seconds), theme, capability);
     }
-
-    let line = Line::from(spans);
-    let paragraph = Paragraph::new(line).style(Style::default().bg(theme.surface_alt));
-    frame.render_widget(paragraph, area);
+    // Words in the colour of the alert would drown in its glow.
+    let words = |alert| alert_spans(alert, scenes.is_some(), theme);
+    let in_turn = alerts.iter().cycle().skip(first).take(alerts.len());
+    let line = strip_line(in_turn.map(words), usize::from(area.width) - 1);
+    let text = Rect {
+        x: area.x + 1,
+        width: area.width - 1,
+        ..area
+    };
+    frame.render_widget(line, text);
 }
 
-fn alert_color(theme: crate::ui::theme::Theme, severity: AlertSeverity) -> ratatui::style::Color {
+/// As many alerts as fit side by side. The first one is always there, if need be
+/// without its end.
+fn strip_line(alerts: impl Iterator<Item = Vec<Span<'static>>>, width: usize) -> Line<'static> {
+    let mut line = Line::default();
+    for entry in alerts {
+        if line.spans.is_empty() {
+            line.extend(shortened(entry, width));
+            continue;
+        }
+        let needed: usize = entry.iter().map(Span::width).sum();
+        if line.width() + SEPARATOR.len() + needed > width {
+            break;
+        }
+        line.push_span(Span::raw(SEPARATOR));
+        line.extend(entry);
+    }
+    line
+}
+
+/// What to do, why, and when.
+fn alert_spans(alert: &WeatherAlert, on_glow: bool, theme: Theme) -> Vec<Span<'static>> {
+    let color = if on_glow {
+        theme.text
+    } else {
+        alert_color(theme, alert.severity)
+    };
+    let bold = Style::default().fg(color).add_modifier(Modifier::BOLD);
+    vec![
+        Span::styled(format!("{} {}", alert.icon, alert_advice(alert)), bold),
+        Span::raw(format!(" · {} · ", alert.message)),
+        Span::styled(alert_time(alert.eta_hours), bold),
+    ]
+}
+
+fn shortened(spans: Vec<Span<'static>>, width: usize) -> Vec<Span<'static>> {
+    let mut left = width;
+    let mut kept = Vec::new();
+    for mut span in spans {
+        if left == 0 {
+            break;
+        }
+        if span.width() > left {
+            let mut text = span.content.into_owned();
+            while !text.is_empty() && Line::from(text.as_str()).width() >= left {
+                text.pop();
+            }
+            text.push('…');
+            span.content = text.into();
+            kept.push(span);
+            break;
+        }
+        left -= span.width();
+        kept.push(span);
+    }
+    kept
+}
+
+/// Lights the strip from the left in the colour of the alert. Danger breathes.
+fn glow(
+    frame: &mut Frame,
+    area: Rect,
+    (alert, seconds): (&WeatherAlert, f32),
+    theme: Theme,
+    capability: ColorCapability,
+) {
+    let colors = (
+        Rgb::from_color(alert_color(theme, alert.severity)),
+        Rgb::from_color(theme.surface_alt),
+    );
+    let (Some(color), Some(surface)) = colors else {
+        return;
+    };
+    let strength = if alert.severity == AlertSeverity::Danger {
+        0.42 + 0.1 * (seconds * 2.6).sin()
+    } else {
+        0.34
+    };
+    for position in area.positions() {
+        let across = f32::from(position.x - area.x) / f32::from(area.width);
+        let left = (1.0 - across / GLOW_REACH).max(0.0);
+        if let Some(cell) = frame.buffer_mut().cell_mut(position) {
+            cell.set_bg(surface.mix(color, strength * left).to_color(capability));
+        }
+    }
+}
+
+fn alert_color(theme: Theme, severity: AlertSeverity) -> Color {
     match severity {
         AlertSeverity::Danger => theme.danger,
         AlertSeverity::Warning => theme.warning,
@@ -61,74 +150,22 @@ fn alert_color(theme: crate::ui::theme::Theme, severity: AlertSeverity) -> ratat
     }
 }
 
-fn push_alert_span(
-    spans: &mut Vec<Span<'static>>,
-    current_width: &mut usize,
-    available_width: usize,
-    index: usize,
-    alert: &WeatherAlert,
-    theme: crate::ui::theme::Theme,
-) -> bool {
-    let separator = if index > 0 { "  │  " } else { " " };
-    let separator_width = separator.chars().count();
-    if *current_width + separator_width >= available_width {
-        return false;
+fn alert_time(eta_hours: Option<usize>) -> String {
+    match eta_hours {
+        None => "today".to_string(),
+        Some(0) => "now".to_string(),
+        Some(hours) => format!("in {hours}h"),
     }
-    let mut entry = format_alert_entry(alert);
-    let remaining_after_separator =
-        available_width.saturating_sub(*current_width + separator_width);
-    if entry.chars().count() > remaining_after_separator {
-        if index > 0 {
-            return false;
-        }
-        entry = truncate_alert_entry(&entry, remaining_after_separator);
-    }
-    let entry_width = entry.chars().count();
-    spans.push(Span::styled(
-        separator.to_string(),
-        Style::default().fg(theme.muted_text),
-    ));
-    spans.push(Span::styled(
-        entry,
-        Style::default()
-            .fg(alert_color(theme, alert.severity))
-            .add_modifier(Modifier::BOLD),
-    ));
-    *current_width += separator_width + entry_width;
-    true
 }
 
-fn format_alert_entry(alert: &WeatherAlert) -> String {
-    let horizon = alert_horizon_label(alert.eta_hours);
-    format!(
-        "{} Do: {} · Why: {} · Details: timing {horizon}",
-        alert.icon,
-        alert_decision(alert),
-        alert.message
-    )
-}
-
-fn alert_horizon_label(eta_hours: Option<usize>) -> String {
-    eta_hours.map_or_else(
-        || "today".to_string(),
-        |hours| {
-            if hours == 0 {
-                "now".to_string()
-            } else {
-                format!("in {hours}h")
-            }
-        },
-    )
-}
-
-fn alert_decision(alert: &WeatherAlert) -> &'static str {
+fn alert_advice(alert: &WeatherAlert) -> &'static str {
     let message = alert.message.to_ascii_lowercase();
     let keyword_table: &[(&[&str], &str)] = &[
-        (&["freezing", "snow", "cold", "ice"], "Use winter gear"),
+        (&["freezing", "snow", "cold", "ice"], "Dress for winter"),
         (&["gust", "wind"], "Secure loose items"),
-        (&["uv", "heat"], "Limit sun and heat load"),
-        (&["visibility", "fog"], "Allow extra travel margin"),
-        (&["thunder", "precip", "rain"], "Carry precipitation layer"),
+        (&["uv", "heat"], "Stay out of the sun"),
+        (&["visibility", "fog"], "Allow extra travel time"),
+        (&["thunder", "precip", "rain"], "Take rain gear"),
     ];
     for (keywords, advice) in keyword_table {
         if keywords.iter().any(|kw| message.contains(kw)) {
@@ -142,25 +179,6 @@ fn alert_decision(alert: &WeatherAlert) -> &'static str {
     }
 }
 
-fn truncate_alert_entry(value: &str, max_chars: usize) -> String {
-    if value.chars().count() <= max_chars {
-        return value.to_string();
-    }
-    if max_chars <= 1 {
-        return "…".to_string();
-    }
-    // Performance Optimization: Truncate string efficiently by finding the byte boundary
-    // corresponding to the desired character length. This allows us to slice the string
-    // and allocate memory precisely once, eliminating the overhead of char-by-char iteration.
-    if let Some((byte_idx, _)) = value.char_indices().nth(max_chars - 1) {
-        let mut out = String::with_capacity(byte_idx + 3);
-        out.push_str(&value[..byte_idx]);
-        out.push('…');
-        return out;
-    }
-    value.to_string()
-}
-
 #[must_use]
 pub fn alert_row_height(alerts: &[WeatherAlert]) -> u16 {
     u16::from(!alerts.is_empty())
@@ -168,22 +186,24 @@ pub fn alert_row_height(alerts: &[WeatherAlert]) -> u16 {
 
 #[cfg(test)]
 mod tests {
-    use super::{alert_color, alert_row_height, format_alert_entry, push_alert_span};
-    use crate::domain::alerts::{AlertSeverity, WeatherAlert};
+    use super::*;
+    use crate::test_support::test_theme;
+    use ratatui::{Terminal, backend::TestBackend};
 
-    fn dummy_alert() -> WeatherAlert {
+    fn alert(message: &str, eta_hours: Option<usize>, severity: AlertSeverity) -> WeatherAlert {
         WeatherAlert {
             icon: "⚡",
-            message: "Test alert".to_string(),
-            eta_hours: Some(1),
-            severity: AlertSeverity::Info,
+            message: message.to_string(),
+            eta_hours,
+            severity,
         }
     }
 
-    fn make_theme() -> crate::ui::theme::Theme {
-        crate::ui::theme::resolved_theme(&crate::app::state::AppState::new(
-            &crate::test_support::state_test_cli(),
-        ))
+    fn strip(alerts: &[WeatherAlert], width: usize) -> String {
+        let words = alerts
+            .iter()
+            .map(|alert| alert_spans(alert, false, test_theme()));
+        strip_line(words, width).to_string()
     }
 
     #[test]
@@ -193,104 +213,65 @@ mod tests {
 
     #[test]
     fn alert_row_height_one_for_non_empty() {
-        assert_eq!(alert_row_height(&[dummy_alert()]), 1);
-        assert_eq!(alert_row_height(&[dummy_alert(), dummy_alert()]), 1);
+        let one = alert("Test alert", Some(1), AlertSeverity::Info);
+        assert_eq!(alert_row_height(std::slice::from_ref(&one)), 1);
+        assert_eq!(alert_row_height(&[one.clone(), one]), 1);
     }
 
     #[test]
-    fn push_alert_span_returns_false_on_width_overflow() {
-        let theme = make_theme();
-        let mut spans = Vec::new();
-        let mut current_width = 0usize;
-        let available_width = 5;
-        let alert = WeatherAlert {
-            icon: "⚡",
-            message: "This is a very long alert message".to_string(),
-            eta_hours: Some(2),
-            severity: AlertSeverity::Warning,
+    fn alerts_say_what_to_do_why_and_when() {
+        let fog = alert("Low visibility: 0.8km", Some(2), AlertSeverity::Warning);
+        let expected = "⚡ Allow extra travel time · Low visibility: 0.8km · in 2h";
+        assert_eq!(strip(&[fog], 100), expected);
+        assert_eq!(alert_time(Some(0)), "now");
+        assert_eq!(alert_time(None), "today");
+        let other = alert("Test", None, AlertSeverity::Danger);
+        assert_eq!(alert_advice(&other), "Act now");
+    }
+
+    #[test]
+    fn alerts_share_the_strip_only_if_they_fit() {
+        let storm = alert("Thunderstorms expected", Some(0), AlertSeverity::Danger);
+        let both = [storm.clone(), storm];
+        assert_eq!(strip(&both, 120).matches("Thunderstorms").count(), 2);
+        assert_eq!(strip(&both, 60).matches("Thunderstorms").count(), 1);
+        for width in 1..60 {
+            let text = Line::from(strip(&both, width));
+            assert!(text.width() <= width, "{width}: {text}");
+        }
+        assert!(strip(&both, 20).ends_with('…'));
+    }
+
+    #[test]
+    fn severity_decides_the_color() {
+        let theme = test_theme();
+        assert_eq!(alert_color(theme, AlertSeverity::Danger), theme.danger);
+        assert_eq!(alert_color(theme, AlertSeverity::Warning), theme.warning);
+        assert_eq!(alert_color(theme, AlertSeverity::Info), theme.info);
+    }
+
+    #[test]
+    fn the_glow_fades_towards_the_right() {
+        let danger = alert("Gusts", None, AlertSeverity::Danger);
+        let area = Rect::new(0, 0, 40, 1);
+        let mut terminal = Terminal::new(TestBackend::new(40, 1)).expect("terminal");
+        let theme = Theme {
+            surface_alt: Color::Rgb(20, 30, 40),
+            ..test_theme()
         };
-
-        let result = push_alert_span(
-            &mut spans,
-            &mut current_width,
-            available_width,
-            1,
-            &alert,
-            theme,
-        );
-        assert!(!result);
-    }
-
-    #[test]
-    fn push_alert_span_returns_true_when_fits() {
-        let theme = make_theme();
-        let mut spans = Vec::new();
-        let mut current_width = 0usize;
-        let available_width = 100;
-        let alert = WeatherAlert {
-            icon: "⚡",
-            message: "Test".to_string(),
-            eta_hours: Some(0),
-            severity: AlertSeverity::Warning,
-        };
-
-        let result = push_alert_span(
-            &mut spans,
-            &mut current_width,
-            available_width,
-            0,
-            &alert,
-            theme,
-        );
-        assert!(result);
-    }
-
-    #[test]
-    fn alert_color_danger() {
-        let theme = make_theme();
-        let color = alert_color(theme, AlertSeverity::Danger);
-        assert_eq!(color, theme.danger);
-    }
-
-    #[test]
-    fn alert_color_warning() {
-        let theme = make_theme();
-        let color = alert_color(theme, AlertSeverity::Warning);
-        assert_eq!(color, theme.warning);
-    }
-
-    #[test]
-    fn alert_color_info() {
-        let theme = make_theme();
-        let color = alert_color(theme, AlertSeverity::Info);
-        assert_eq!(color, theme.info);
-    }
-
-    #[test]
-    fn format_alert_entry_uses_decision_why_details_order() {
-        let alert = WeatherAlert {
-            icon: "≡",
-            message: "Low visibility: 0.8km".to_string(),
-            eta_hours: Some(2),
-            severity: AlertSeverity::Warning,
-        };
-
-        let entry = format_alert_entry(&alert);
-        assert!(entry.contains("Do: Allow extra travel margin"));
-        assert!(entry.contains(" · Why: Low visibility: 0.8km"));
-        assert!(entry.contains(" · Details: timing in 2h"));
-    }
-
-    #[test]
-    fn format_alert_entry_uses_now_for_zero_eta() {
-        let alert = WeatherAlert {
-            icon: "⚡",
-            message: "Thunderstorms expected".to_string(),
-            eta_hours: Some(0),
-            severity: AlertSeverity::Warning,
-        };
-
-        let entry = format_alert_entry(&alert);
-        assert!(entry.ends_with("Details: timing now"));
+        terminal
+            .draw(|frame| {
+                glow(
+                    frame,
+                    area,
+                    (&danger, 0.0),
+                    theme,
+                    ColorCapability::TrueColor,
+                );
+            })
+            .expect("draw");
+        let buf = terminal.backend().buffer();
+        assert_ne!(buf[(0, 0)].bg, buf[(20, 0)].bg);
+        assert_eq!(buf[(39, 0)].bg, theme.surface_alt);
     }
 }

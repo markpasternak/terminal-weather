@@ -59,7 +59,7 @@ pub fn lay_over(frame: &mut Frame, area: Rect, widget: impl Widget, capability: 
 }
 
 /// The colour of a cell seen from a distance.
-fn scene_color(cell: &Cell) -> Rgb {
+pub(in crate::ui) fn scene_color(cell: &Cell) -> Rgb {
     let behind = Rgb::from_color(cell.bg).unwrap_or_default();
     // Only blocks are part of the picture. A star or a drop just goes.
     let is_block = cell

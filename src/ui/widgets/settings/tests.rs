@@ -1,4 +1,4 @@
-use super::{render, settings_hint_style, settings_hint_text, settings_items};
+use super::{render, settings_hint_style, settings_hint_text};
 use crate::app::state::{AppState, SettingsSelection};
 use crate::cli::ThemeArg;
 use crate::ui::theme::resolved_theme;
@@ -34,10 +34,22 @@ fn settings_items_produces_non_editable_format_for_actions() {
 }
 
 #[test]
-fn settings_items_function_returns_items() {
-    let state = make_state();
-    let items = settings_items(&state);
-    assert!(!items.is_empty());
+fn every_setting_is_listed_and_the_selected_one_shows_arrows() {
+    let mut state = make_state();
+    state.settings_selected = SettingsSelection::Motion;
+    let mut terminal = Terminal::new(TestBackend::new(80, 24)).expect("create test terminal");
+    terminal
+        .draw(|frame| render(frame, frame.area(), &state))
+        .expect("draw settings");
+    let cells = terminal.backend().buffer().content();
+    let screen: String = cells.iter().map(ratatui::buffer::Cell::symbol).collect();
+    for entry in state.settings_entries() {
+        assert!(screen.contains(&entry.value), "{}", entry.value);
+        assert!(!entry.editable || screen.contains(entry.label));
+    }
+    assert_eq!(screen.matches('‹').count(), 1);
+    let motion = &state.settings_entries()[1];
+    assert!(screen.contains(&format!("‹ {} ›", motion.value)));
 }
 
 #[test]
