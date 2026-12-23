@@ -13,7 +13,7 @@ use ratatui::{
     widgets::Widget,
 };
 
-use crate::ui::particles::Particle;
+use crate::ui::{particles::Particle, pixel::Rgb, theme::ColorCapability};
 
 pub struct GradientBackground<'a> {
     pub top: Color,
@@ -24,6 +24,7 @@ pub struct GradientBackground<'a> {
     pub flash: bool,
     pub flash_bg: Color,
     pub flash_fg: Color,
+    pub capability: ColorCapability,
 }
 
 impl Widget for GradientBackground<'_> {
@@ -33,7 +34,7 @@ impl Widget for GradientBackground<'_> {
             return;
         }
 
-        paint_gradient_background(area, buf, self.top, self.bottom);
+        paint_gradient_background(area, buf, self.top, self.bottom, self.capability);
         paint_particles(area, buf, self.particles, self.particle);
     }
 }
@@ -56,9 +57,15 @@ fn paint_flash_background(area: Rect, buf: &mut Buffer, flash_bg: Color) {
     }
 }
 
-fn paint_gradient_background(area: Rect, buf: &mut Buffer, top: Color, bottom: Color) {
-    let bg_top = color_to_rgb(top);
-    let bg_bottom = color_to_rgb(bottom);
+fn paint_gradient_background(
+    area: Rect,
+    buf: &mut Buffer,
+    top: Color,
+    bottom: Color,
+    capability: ColorCapability,
+) {
+    let bg_top = Rgb::from_color(top).unwrap_or_default();
+    let bg_bottom = Rgb::from_color(bottom).unwrap_or_default();
 
     // OPTIMIZATION: Precompute inverse height to replace division with multiplication in the loop.
     // Also hoist area property access.
@@ -75,7 +82,7 @@ fn paint_gradient_background(area: Rect, buf: &mut Buffer, top: Color, bottom: C
     for y in area_top..area_bottom {
         // Inline gradient_ratio logic: (y - top) / (height - 1)
         let t = (y - area_top) as f32 * inv_height;
-        let color = lerp_color(bg_top, bg_bottom, t);
+        let color = bg_top.mix(bg_bottom, t).to_color(capability);
         let style = Style::default().bg(color);
         blank_cell.set_style(style);
 
@@ -87,15 +94,6 @@ fn paint_gradient_background(area: Rect, buf: &mut Buffer, top: Color, bottom: C
                 *cell = blank_cell.clone();
             }
         }
-    }
-}
-
-#[cfg(test)]
-fn gradient_ratio(area: Rect, y: u16) -> f32 {
-    if area.height <= 1 {
-        0.0
-    } else {
-        (y - area.top()) as f32 / (area.height - 1) as f32
     }
 }
 
@@ -133,152 +131,88 @@ fn paint_particles(area: Rect, buf: &mut Buffer, particles: &[Particle], particl
 }
 
 #[cfg(test)]
-fn particle_position(area: Rect, particle: &Particle) -> Option<(u16, u16)> {
-    let x = area.x + ((particle.x.clamp(0.0, 1.0)) * area.width as f32) as u16;
-    let y = area.y + ((particle.y.clamp(0.0, 1.0)) * area.height as f32) as u16;
-    if x < area.right() && y < area.bottom() {
-        Some((x, y))
-    } else {
-        None
-    }
-}
-
-fn color_to_rgb(c: Color) -> (f32, f32, f32) {
-    match c {
-        Color::Rgb(r, g, b) => (r as f32, g as f32, b as f32),
-        Color::Black => (0., 0., 0.),
-        Color::DarkGray => (85., 85., 85.),
-        Color::Gray => (170., 170., 170.),
-        Color::White => (255., 255., 255.),
-        _ => (0., 0., 0.),
-    }
-}
-
-fn lerp_color(a: (f32, f32, f32), b: (f32, f32, f32), t: f32) -> Color {
-    let r = (a.0 + (b.0 - a.0) * t).clamp(0.0, 255.0) as u8;
-    let g = (a.1 + (b.1 - a.1) * t).clamp(0.0, 255.0) as u8;
-    let b_val = (a.2 + (b.2 - a.2) * t).clamp(0.0, 255.0) as u8;
-    Color::Rgb(r, g, b_val)
-}
-
-#[cfg(test)]
 mod tests {
     use super::*;
-    use ratatui::layout::Rect;
 
-    #[test]
-    fn color_to_rgb_rgb_variant() {
-        let result = color_to_rgb(Color::Rgb(100, 150, 200));
-        assert!((result.0 - 100.0).abs() < f32::EPSILON);
-        assert!((result.1 - 150.0).abs() < f32::EPSILON);
-        assert!((result.2 - 200.0).abs() < f32::EPSILON);
+    fn background(capability: ColorCapability, particles: &[Particle]) -> GradientBackground<'_> {
+        GradientBackground {
+            top: Color::Rgb(0, 40, 80),
+            bottom: Color::Rgb(100, 140, 180),
+            text: Color::White,
+            particle: Color::White,
+            particles,
+            flash: false,
+            flash_bg: Color::Yellow,
+            flash_fg: Color::Black,
+            capability,
+        }
+    }
+
+    fn draw(widget: GradientBackground<'_>, area: Rect) -> Buffer {
+        let mut buf = Buffer::empty(area);
+        widget.render(area, &mut buf);
+        buf
+    }
+
+    fn particle(x: f32, y: f32) -> Particle {
+        Particle {
+            x,
+            y,
+            glyph: '●',
+            vx: 0.0,
+            vy: 0.0,
+            ttl: 1.0,
+            age: 0.0,
+        }
     }
 
     #[test]
-    fn color_to_rgb_black() {
-        let result = color_to_rgb(Color::Black);
-        assert!((result.0 - 0.0).abs() < f32::EPSILON);
-        assert!((result.1 - 0.0).abs() < f32::EPSILON);
-        assert!((result.2 - 0.0).abs() < f32::EPSILON);
+    fn gradient_runs_from_top_to_bottom_color() {
+        let buf = draw(
+            background(ColorCapability::TrueColor, &[]),
+            Rect::new(0, 0, 4, 11),
+        );
+        assert_eq!(buf[(0, 0)].bg, Color::Rgb(0, 40, 80));
+        assert_eq!(buf[(3, 5)].bg, Color::Rgb(50, 90, 130));
+        assert_eq!(buf[(0, 10)].bg, Color::Rgb(100, 140, 180));
     }
 
     #[test]
-    fn color_to_rgb_dark_gray() {
-        let result = color_to_rgb(Color::DarkGray);
-        assert!((result.0 - 85.0).abs() < f32::EPSILON);
+    fn single_row_uses_the_top_color() {
+        let buf = draw(
+            background(ColorCapability::TrueColor, &[]),
+            Rect::new(0, 0, 4, 1),
+        );
+        assert_eq!(buf[(0, 0)].bg, Color::Rgb(0, 40, 80));
     }
 
     #[test]
-    fn color_to_rgb_gray() {
-        let result = color_to_rgb(Color::Gray);
-        assert!((result.0 - 170.0).abs() < f32::EPSILON);
+    fn palette_terminals_keep_the_gradient() {
+        // Theme colours arrive as palette entries on these terminals.
+        let mut widget = background(ColorCapability::Xterm256, &[]);
+        widget.top = Color::Indexed(24);
+        widget.bottom = Color::Indexed(110);
+        let buf = draw(widget, Rect::new(0, 0, 2, 9));
+        assert_eq!(buf[(0, 0)].bg, Color::Indexed(24));
+        assert_eq!(buf[(0, 8)].bg, Color::Indexed(110));
     }
 
     #[test]
-    fn color_to_rgb_white() {
-        let result = color_to_rgb(Color::White);
-        assert!((result.0 - 255.0).abs() < f32::EPSILON);
-    }
-
-    #[test]
-    fn color_to_rgb_catch_all() {
-        let result = color_to_rgb(Color::Red);
-        assert!((result.0 - 0.0).abs() < f32::EPSILON);
-        assert!((result.1 - 0.0).abs() < f32::EPSILON);
-        assert!((result.2 - 0.0).abs() < f32::EPSILON);
-    }
-
-    #[test]
-    fn gradient_ratio_height_one_returns_zero() {
-        let area = Rect::new(0, 0, 80, 1);
-        let ratio = gradient_ratio(area, 0);
-        assert!((ratio - 0.0).abs() < f32::EPSILON);
-    }
-
-    #[test]
-    fn gradient_ratio_normal_height_computes_correctly() {
-        let area = Rect::new(0, 0, 80, 10);
-        let ratio = gradient_ratio(area, 5);
-        assert!((ratio - 0.555_555_6).abs() < 0.01);
-    }
-
-    #[test]
-    fn particle_position_in_bounds_returns_some() {
+    fn particles_land_inside_the_area() {
         let area = Rect::new(10, 5, 80, 20);
-        let particle = Particle {
-            x: 0.5,
-            y: 0.5,
-            glyph: '●',
-            vx: 0.0,
-            vy: 0.0,
-            ttl: 1.0,
-            age: 0.0,
-        };
-        let pos = particle_position(area, &particle);
-        let Some((x, y)) = pos else {
-            panic!("Expected particle position to be in bounds");
-        };
-        assert_eq!(x, 50);
-        assert_eq!(y, 15);
+        let particles = [particle(0.5, 0.5), particle(0.99, 0.0), particle(1.0, 1.0)];
+        let buf = draw(background(ColorCapability::TrueColor, &particles), area);
+        assert_eq!(buf[(50, 15)].symbol(), "●");
+        assert_eq!(buf[(89, 5)].symbol(), "●");
+        let drawn = buf.content.iter().filter(|cell| cell.symbol() == "●");
+        assert_eq!(drawn.count(), 2, "a particle past the edge is left out");
     }
 
     #[test]
-    fn particle_position_clamped_to_bounds() {
-        let area = Rect::new(0, 0, 80, 20);
-        let particle = Particle {
-            x: 0.99,
-            y: 0.0,
-            glyph: '●',
-            vx: 0.0,
-            vy: 0.0,
-            ttl: 1.0,
-            age: 0.0,
-        };
-        let pos = particle_position(area, &particle);
-        assert!(pos.is_some());
-    }
-
-    #[test]
-    fn lerp_color_interpolates_correctly() {
-        let a = (0.0, 0.0, 0.0);
-        let b = (100.0, 100.0, 100.0);
-        let result = lerp_color(a, b, 0.5);
-        assert!(matches!(result, Color::Rgb(50, 50, 50)));
-    }
-
-    #[test]
-    fn lerp_color_negative_t_goes_opposite_direction() {
-        let a = (10.0, 10.0, 10.0);
-        let b = (0.0, 0.0, 0.0);
-        let result = lerp_color(a, b, -0.5);
-        assert!(matches!(result, Color::Rgb(15, 15, 15)));
-    }
-
-    #[test]
-    fn lerp_color_clamps_above_255() {
-        let a = (200.0, 200.0, 200.0);
-        let b = (300.0, 300.0, 300.0);
-        let result = lerp_color(a, b, 2.0);
-        assert!(matches!(result, Color::Rgb(255, 255, 255)));
+    fn flash_covers_the_whole_area() {
+        let mut widget = background(ColorCapability::TrueColor, &[]);
+        widget.flash = true;
+        let buf = draw(widget, Rect::new(0, 0, 3, 3));
+        assert!(buf.content.iter().all(|cell| cell.bg == Color::Yellow));
     }
 }

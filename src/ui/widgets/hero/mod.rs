@@ -3,6 +3,7 @@ pub mod landmark_panel;
 mod shared;
 #[cfg(test)]
 mod test_support;
+mod vista_panel;
 pub mod weather;
 pub mod weather_expanded;
 
@@ -13,7 +14,8 @@ use crate::{
     ui::{
         animation::{CloudDensity, UiMotionContext, VisibilityBand},
         motion_context,
-        theme::{detect_color_capability, theme_for},
+        pixel::Rgb,
+        theme::{ColorCapability, detect_color_capability, theme_for},
     },
 };
 use background::GradientBackground;
@@ -119,6 +121,7 @@ fn render_hero_background(
         flash: state.particles.flash_active(),
         flash_bg: theme.accent,
         flash_fg: theme.text,
+        capability: detect_color_capability(state.color_mode),
     };
     frame.render_widget(bg, area);
 }
@@ -245,78 +248,9 @@ fn blend_color(
     b: ratatui::style::Color,
     mix: f32,
 ) -> ratatui::style::Color {
-    let mix = mix.clamp(0.0, 1.0);
-    let (ar, ag, ab) = to_rgb(a);
-    let (br, bg, bb) = to_rgb(b);
-    ratatui::style::Color::Rgb(
-        lerp_u8(ar, br, mix),
-        lerp_u8(ag, bg, mix),
-        lerp_u8(ab, bb, mix),
-    )
-}
-
-#[allow(clippy::cast_sign_loss)]
-fn lerp_u8(a: u8, b: u8, mix: f32) -> u8 {
-    (f32::from(a) + (f32::from(b) - f32::from(a)) * mix)
-        .round()
-        .clamp(0.0, 255.0) as u8
-}
-
-fn to_rgb(color: ratatui::style::Color) -> (u8, u8, u8) {
-    use ratatui::style::Color;
-
-    match color {
-        Color::Rgb(r, g, b) => (r, g, b),
-        Color::DarkGray | Color::Gray | Color::White => neutral_color_rgb(color),
-        Color::Red | Color::Green | Color::Yellow | Color::Blue | Color::Magenta | Color::Cyan => {
-            primary_color_rgb(color)
-        }
-        Color::LightRed
-        | Color::LightGreen
-        | Color::LightYellow
-        | Color::LightBlue
-        | Color::LightMagenta
-        | Color::LightCyan => light_color_rgb(color),
-        _ => (0, 0, 0),
-    }
-}
-
-fn neutral_color_rgb(color: ratatui::style::Color) -> (u8, u8, u8) {
-    use ratatui::style::Color;
-
-    match color {
-        Color::DarkGray => (85, 85, 85),
-        Color::Gray => (170, 170, 170),
-        Color::White => (255, 255, 255),
-        _ => (0, 0, 0),
-    }
-}
-
-fn primary_color_rgb(color: ratatui::style::Color) -> (u8, u8, u8) {
-    use ratatui::style::Color;
-
-    match color {
-        Color::Red => (255, 0, 0),
-        Color::Green => (0, 255, 0),
-        Color::Yellow => (255, 255, 0),
-        Color::Blue => (0, 0, 255),
-        Color::Magenta => (255, 0, 255),
-        Color::Cyan => (0, 255, 255),
-        _ => (0, 0, 0),
-    }
-}
-
-fn light_color_rgb(color: ratatui::style::Color) -> (u8, u8, u8) {
-    use ratatui::style::Color;
-
-    match color {
-        Color::LightRed => (255, 128, 128),
-        Color::LightGreen => (128, 255, 128),
-        Color::LightYellow => (255, 255, 128),
-        Color::LightBlue => (128, 128, 255),
-        Color::LightMagenta => (255, 128, 255),
-        Color::LightCyan => (128, 255, 255),
-        _ => (0, 0, 0),
+    match (Rgb::from_color(a), Rgb::from_color(b)) {
+        (Some(a), Some(b)) => a.mix(b, mix).to_color(ColorCapability::TrueColor),
+        _ => a,
     }
 }
 
@@ -361,6 +295,9 @@ fn render_right_landmark(
     is_day: bool,
     theme: crate::ui::theme::Theme,
 ) {
+    if vista_panel::render(frame, right_column, state) {
+        return;
+    }
     let separator = Block::default()
         .borders(Borders::LEFT)
         .border_style(Style::default().fg(theme.border));

@@ -1,0 +1,161 @@
+#![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+
+use ratatui::style::Color;
+
+use crate::ui::theme::{ColorCapability, quantize, terminal_rgb};
+
+/// A colour with channels from 0 to 255, kept as floats so blends stay smooth.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Rgb {
+    pub r: f32,
+    pub g: f32,
+    pub b: f32,
+}
+
+impl Rgb {
+    pub const WHITE: Self = Self::hex(0x00ff_ffff);
+
+    #[must_use]
+    pub const fn new(r: f32, g: f32, b: f32) -> Self {
+        Self { r, g, b }
+    }
+
+    #[must_use]
+    pub const fn hex(value: u32) -> Self {
+        Self::new(
+            ((value >> 16) & 0xff) as u8 as f32,
+            ((value >> 8) & 0xff) as u8 as f32,
+            (value & 0xff) as u8 as f32,
+        )
+    }
+
+    #[must_use]
+    pub fn mix(self, other: Self, amount: f32) -> Self {
+        let t = amount.clamp(0.0, 1.0);
+        self.zip(other, |a, b| a + (b - a) * t)
+    }
+
+    /// Adds light: the result never gets darker and never clips hard.
+    #[must_use]
+    pub fn screen(self, light: Self, amount: f32) -> Self {
+        let t = amount.clamp(0.0, 1.0);
+        self.zip(light, |a, b| a + (255.0 - a) * (b / 255.0) * t)
+    }
+
+    /// Filters this colour through a light colour, where white leaves it as is.
+    #[must_use]
+    pub fn lit_by(self, light: Self) -> Self {
+        self.zip(light, |a, b| a * b / 255.0)
+    }
+
+    #[must_use]
+    pub fn scale(self, factor: f32) -> Self {
+        self.zip(self, |a, _| (a * factor).clamp(0.0, 255.0))
+    }
+
+    /// Moves away from grey at the same brightness. `amount` 1 changes nothing.
+    #[must_use]
+    pub fn saturate(self, amount: f32) -> Self {
+        let grey = self.luma();
+        self.zip(self, |a, _| (grey + (a - grey) * amount).clamp(0.0, 255.0))
+    }
+
+    /// Perceived brightness from 0 to 255.
+    #[must_use]
+    pub fn luma(self) -> f32 {
+        0.2126 * self.r + 0.7152 * self.g + 0.0722 * self.b
+    }
+
+    #[must_use]
+    pub fn from_color(color: Color) -> Option<Self> {
+        terminal_rgb(color).map(Self::from_u8)
+    }
+
+    /// Converts to the closest colour that the terminal can show.
+    #[must_use]
+    pub fn to_color(self, capability: ColorCapability) -> Color {
+        let color = Color::Rgb(channel(self.r), channel(self.g), channel(self.b));
+        quantize(color, capability)
+    }
+
+    pub(super) fn plus(self, other: Self) -> Self {
+        self.zip(other, |a, b| a + b)
+    }
+
+    pub(super) fn minus(self, other: Self) -> Self {
+        self.zip(other, |a, b| a - b)
+    }
+
+    pub(super) fn dot(self, other: Self) -> f32 {
+        self.r * other.r + self.g * other.g + self.b * other.b
+    }
+
+    /// Multiplies without a clamp, for sums of several colours.
+    pub(super) fn scale_raw(self, factor: f32) -> Self {
+        self.zip(self, |a, _| a * factor)
+    }
+
+    /// Whether the two colours look the same next to each other.
+    pub(super) fn is_near(self, other: Self) -> bool {
+        const NEAR: f32 = 1.6;
+        let gap = self.minus(other);
+        gap.r.abs() < NEAR && gap.g.abs() < NEAR && gap.b.abs() < NEAR
+    }
+
+    fn from_u8((r, g, b): (u8, u8, u8)) -> Self {
+        Self::new(f32::from(r), f32::from(g), f32::from(b))
+    }
+
+    fn zip(self, other: Self, f: impl Fn(f32, f32) -> f32) -> Self {
+        Self::new(f(self.r, other.r), f(self.g, other.g), f(self.b, other.b))
+    }
+}
+
+fn channel(value: f32) -> u8 {
+    value.round().clamp(0.0, 255.0) as u8
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mix_and_screen_stay_in_range() {
+        let dark = Rgb::hex(0x0010_2030);
+        assert_eq!(dark.mix(Rgb::WHITE, 0.0), dark);
+        assert_eq!(dark.mix(Rgb::WHITE, 2.0), Rgb::WHITE);
+        let lit = dark.screen(Rgb::hex(0x00ff_8000), 0.5);
+        assert!(lit.r > dark.r && lit.g > dark.g);
+        assert!((lit.b - dark.b).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn white_light_keeps_a_color() {
+        let color = Rgb::hex(0x0040_8020);
+        assert_eq!(color.lit_by(Rgb::WHITE), color);
+        assert!(color.lit_by(Rgb::hex(0x0080_8080)).luma() < color.luma());
+    }
+
+    #[test]
+    fn converts_terminal_colors_both_ways() {
+        let exact = Rgb::hex(0x005f_87af);
+        assert_eq!(
+            exact.to_color(ColorCapability::TrueColor),
+            Color::Rgb(0x5f, 0x87, 0xaf)
+        );
+        let indexed = exact.to_color(ColorCapability::Xterm256);
+        assert_eq!(indexed, Color::Indexed(67));
+        assert_eq!(Rgb::from_color(indexed), Some(exact));
+        assert_eq!(Rgb::from_color(Color::White), Some(Rgb::WHITE));
+        assert_eq!(Rgb::from_color(Color::Reset), None);
+    }
+
+    #[test]
+    fn saturate_keeps_brightness() {
+        let dull = Rgb::new(90.0, 100.0, 120.0);
+        let vivid = dull.saturate(1.5);
+        assert!((vivid.luma() - dull.luma()).abs() < 0.5);
+        assert!(vivid.b - vivid.r > dull.b - dull.r);
+        assert_eq!(dull.saturate(1.0), dull);
+    }
+}

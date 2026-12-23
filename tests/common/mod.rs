@@ -30,7 +30,9 @@ pub fn stockholm_cli() -> Cli {
         ascii_icons: false,
         emoji_icons: false,
         nerd_font: false,
-        color: ColorArg::Auto,
+        // The colours a terminal has decide which hero scene is drawn. Snapshots
+        // must not depend on the terminal that runs the tests.
+        color: ColorArg::Never,
         no_color: false,
         hourly_view: None,
         theme: ThemeArg::Auto,

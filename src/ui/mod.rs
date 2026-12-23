@@ -6,6 +6,7 @@ mod footer;
 pub mod layout;
 pub mod narrative;
 pub mod particles;
+pub mod pixel;
 pub mod symbols;
 pub mod theme;
 pub mod widgets;

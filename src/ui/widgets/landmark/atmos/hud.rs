@@ -7,7 +7,8 @@ use crate::domain::weather::{
 };
 use crate::ui::widgets::landmark::shared::paint_char;
 
-pub(super) fn atmos_context_line(
+#[must_use]
+pub fn atmos_context_line(
     bundle: &ForecastBundle,
     units: Units,
     category: WeatherCategory,
@@ -82,7 +83,12 @@ fn stable_weather_context(
     if matches!(category, WeatherCategory::Unknown) {
         return format!("Currently {temp}°{unit}");
     }
-    format!("Currently {temp}°{unit} · overcast skies")
+    let sky = if bundle.current.weather_code == 2 {
+        "partly cloudy"
+    } else {
+        "overcast skies"
+    };
+    format!("Currently {temp}°{unit} · {sky}")
 }
 
 fn clear_context(bundle: &ForecastBundle) -> String {
