@@ -24,6 +24,11 @@
 - The update-check URL override is validated by parsing the URL (scheme and exact loopback host) instead of prefix matching; the GeoIP endpoint override (`TERMINAL_WEATHER_GEOIP_URL`) uses the same rule.
 - Settings are written atomically (temp file + rename), so a crash can no longer truncate `settings.json`.
 - Forecast, geocoding, and GeoIP clients no longer follow HTTP redirects.
+- `--forecast-url`, `--air-quality-url`, and their environment variables must be HTTPS or loopback again. The check was dropped by accident, so location coordinates could be sent in cleartext. Untrusted endpoints now fail with a clear error.
+- All HTTP clients, including the update check, share one hardened configuration: HTTPS only, no redirects, bounded time and response size.
+- Dependencies with 20 published advisories (TLS, HTTP/2, JSON, and URL parsing among them) are updated to patched releases, and a scheduled workflow now audits them.
+- Settings are written through an unpredictable, exclusively created temp file, so a planted symlink cannot redirect the write. Saved places are validated and cleaned on load.
+- CI exposes the Codacy tokens only to the upload step instead of to every build script and test.
 
 ### Maintenance
 
