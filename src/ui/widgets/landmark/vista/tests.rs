@@ -21,7 +21,7 @@ const fn stage(columns: u16, rows: u16) -> Stage {
     }
 }
 
-fn motion(seconds: f32) -> UiMotionContext {
+pub(super) fn motion(seconds: f32) -> UiMotionContext {
     UiMotionContext {
         elapsed_seconds: seconds,
         dt_seconds: 0.05,
@@ -235,11 +235,25 @@ fn every_place_has_its_own_skyline() {
 fn cached_backdrop_matches_a_fresh_scene() {
     let cache = VistaCache::default();
     let wet = bundle(63, 12);
-    // Two frames within one step of the slow clock, then one in the next.
-    for seconds in [5.01, 5.04, 5.21] {
+    // Two frames within one step of the slow clock are exactly the same.
+    for seconds in [5.01, 5.04] {
         let vista = Vista::from_bundle(&wet, motion(seconds), None);
         let cached = cells(&cache.paint(&vista, SIZE));
         assert_eq!(cached, cells(&scene(&wet, seconds)), "at {seconds}");
+    }
+    // Later steps may keep old pixels, but never ones that look different.
+    for step in 1..40u8 {
+        let seconds = 5.04 + f32::from(step) * 0.2;
+        let vista = Vista::from_bundle(&wet, motion(seconds), None);
+        let (cached, fresh) = (cache.paint(&vista, SIZE), scene(&wet, seconds));
+        for index in 0..u16::from(u8::MAX) {
+            let at = crate::ui::pixel::canvas::Point {
+                x: f32::from(index * 7 % SIZE.columns) + 0.5,
+                y: f32::from(index / 9 % (SIZE.rows * 2)) + 0.5,
+            };
+            let gap = cached.sample(at).differs_by(fresh.sample(at));
+            assert!(gap < 4.5, "{gap} at {seconds}");
+        }
     }
     let resized = Vista::from_bundle(&wet, motion(5.21), None);
     assert_eq!(cache.paint(&resized, stage(30, 8)).stage(), stage(30, 8));

@@ -13,11 +13,13 @@ mod clouds;
 mod land;
 mod light;
 mod model;
+mod panorama;
 mod sky;
 mod water;
 mod weather;
 
 pub use model::Vista;
+pub use panorama::{Look, PanoramaCache, week_scenes};
 
 /// The scene needs room for a sky, a skyline and some ground.
 #[must_use]
@@ -41,13 +43,18 @@ impl VistaCache {
     #[must_use]
     pub fn paint(&self, vista: &Vista, stage: Stage) -> PixelCanvas {
         let mut slot = self.0.borrow_mut();
-        let backdrop = slot
-            .take()
-            .filter(|old| old.canvas.stage() == stage && old.vista.same_backdrop(vista))
-            .unwrap_or_else(|| Backdrop {
-                vista: *vista,
-                canvas: paint_backdrop(vista, stage),
-            });
+        let earlier = slot.take().filter(|old| old.canvas.stage() == stage);
+        let backdrop = match earlier {
+            Some(old) if old.vista.same_backdrop(vista) => old,
+            old => {
+                let mut canvas = paint_backdrop(vista, PixelCanvas::on_stage(stage));
+                if let Some(old) = old {
+                    canvas.settle(&old.canvas);
+                }
+                let vista = *vista;
+                Backdrop { vista, canvas }
+            }
+        };
         let mut canvas = backdrop.canvas.clone();
         *slot = Some(backdrop);
         weather::paint_falling(&mut canvas, vista);
@@ -57,8 +64,7 @@ impl VistaCache {
 
 /// Paints everything except falling rain and snow, from the sky at the back to
 /// the shore in front.
-fn paint_backdrop(vista: &Vista, stage: Stage) -> PixelCanvas {
-    let mut canvas = PixelCanvas::on_stage(stage);
+fn paint_backdrop(vista: &Vista, mut canvas: PixelCanvas) -> PixelCanvas {
     let light = light::Light::new(vista);
     let ground = land::Ground::new(vista, &canvas);
 

@@ -5,6 +5,7 @@ pub mod help;
 pub mod hero;
 pub mod hourly;
 pub mod landmark;
+mod scene;
 pub mod selector;
 pub mod settings;
 pub(super) mod shared;

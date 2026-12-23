@@ -107,7 +107,7 @@ pub(super) fn paint_mist(canvas: &mut PixelCanvas, vista: &Vista, light: &Light,
     }
     let color = light.sky.horizon.mix(light.cloud_lit, 0.30);
     let drift = vista.slow_seconds * vista.wind * 0.12;
-    canvas.cover(|at| {
+    canvas.cover_softly(|at| {
         let bank = fbm(at.x / 14.0 - drift, at.y / 3.4, vista.seed ^ 0xF0, 3);
         let wisp = fbm(at.x / 6.0 - drift * 2.3, at.y / 1.7 + 30.0, 0xF1, 2);
         let low = smoothstep(0.0, ground.horizon, at.y);
@@ -147,7 +147,7 @@ pub(super) fn paint_falling(canvas: &mut PixelCanvas, vista: &Vista) {
 fn paint_rain_curtain(canvas: &mut PixelCanvas, vista: &Vista, light: &Light) {
     let color = light.sky.horizon.mix(Rgb::hex(0x00a9_bdd4), 0.4);
     let slant = vista.wind * 0.8;
-    canvas.cover(|at| {
+    canvas.cover_softly(|at| {
         let lane = at.x - at.y * slant;
         let streak = value(lane * 1.5, at.y * 0.10 - vista.slow_seconds * 2.6, 0xD1);
         let sweep = fbm(
@@ -296,7 +296,7 @@ fn paint_hail(canvas: &mut PixelCanvas, vista: &Vista, light: &Light) {
 fn paint_near_fog(canvas: &mut PixelCanvas, vista: &Vista, light: &Light, ground: &Ground) {
     let color = light.sky.horizon.mix(light.cloud_lit, 0.4);
     let drift = vista.slow_seconds * vista.wind * 0.22;
-    canvas.cover(|at| {
+    canvas.cover_softly(|at| {
         let bank = fbm(at.x / 10.0 - drift, at.y / 2.6 + 11.0, 0xF7, 3);
         let low = smoothstep(ground.horizon * 0.5, ground.horizon * 1.05, at.y);
         let fog = smoothstep(0.42, 0.78, bank) * low * vista.fog * 0.78;

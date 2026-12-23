@@ -14,6 +14,23 @@ fn range_bounds_are_clamped() {
 }
 
 #[test]
+fn range_bar_ends_on_half_cells_and_changes_colour() {
+    let layout = DailyLayout::for_area(Rect::new(0, 0, 40, 10));
+    let state = AppState::new(&crate::test_support::state_test_cli());
+    let theme = resolved_theme(&state);
+    let bar = |min, max| build_range_bar(min, max, -20.0, 30.0, layout, theme);
+    let full = bar(-20.0, 30.0);
+    assert_eq!(full.to_string(), "━".repeat(layout.bar_width));
+    assert_ne!(full.spans[0].style.fg, full.spans.last().unwrap().style.fg);
+
+    for (min, max) in [(-20.0, -20.0), (30.0, 30.0), (3.0, 11.0), (4.0, 13.5)] {
+        let text = bar(min, max).to_string();
+        assert_eq!(text.chars().count(), layout.bar_width);
+        assert!(text.contains(['━', '╸', '╺']), "{text}");
+    }
+}
+
+#[test]
 fn daily_layout_changes_by_width() {
     let wide = DailyLayout::for_area(Rect {
         x: 0,

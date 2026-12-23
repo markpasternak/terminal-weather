@@ -1,5 +1,6 @@
 #![allow(
     clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
     clippy::cast_precision_loss,
     clippy::cast_sign_loss
 )]
@@ -45,6 +46,8 @@ pub struct Stage {
 #[derive(Debug, Clone)]
 pub struct PixelCanvas {
     stage: Stage,
+    /// Column of the stage that this canvas starts at.
+    first: i32,
     columns: usize,
     rows: usize,
     pixels: Vec<Rgb>,
@@ -63,10 +66,18 @@ impl PixelCanvas {
 
     #[must_use]
     pub fn on_stage(stage: Stage) -> Self {
-        let columns = usize::from(stage.margin) + usize::from(stage.columns);
-        let rows = usize::from(stage.rows);
+        let first = -i32::from(stage.margin);
+        Self::window(stage, first, stage.margin + stage.columns)
+    }
+
+    /// A canvas for some columns of a stage. Whatever is painted on it matches
+    /// the same columns of the whole stage.
+    #[must_use]
+    pub fn window(stage: Stage, first: i32, columns: u16) -> Self {
+        let (columns, rows) = (usize::from(columns), usize::from(stage.rows));
         Self {
             stage,
+            first,
             columns,
             rows,
             pixels: vec![Rgb::default(); columns * rows * 4],
@@ -85,13 +96,13 @@ impl PixelCanvas {
         f32::from(self.stage.columns)
     }
 
-    /// The left edge of the margin in units, zero or less.
+    /// The left edge of the canvas in units. Zero is where the stage starts.
     #[must_use]
     pub fn left(&self) -> f32 {
-        -f32::from(self.stage.margin)
+        self.first as f32
     }
 
-    /// Width of the margin and the stage together.
+    /// Width of the canvas, with its margin.
     #[must_use]
     pub fn full_width(&self) -> f32 {
         self.columns as f32
@@ -129,6 +140,24 @@ impl PixelCanvas {
         self.cover_rows(0.0, self.height(), paint);
     }
 
+    /// Like [`Self::cover`] for soft layers such as clouds and fog. It asks for
+    /// one colour per two pixels next to each other, which takes half the time.
+    pub fn cover_softly(&mut self, mut paint: impl FnMut(Point) -> Option<(Rgb, f32)>) {
+        let left = self.left();
+        for y in 0..self.pixel_rows() {
+            for column in 0..self.columns {
+                let middle = Point {
+                    x: left + column as f32 + 0.5,
+                    y: y as f32 + 0.5,
+                };
+                if let Some((color, opacity)) = paint(middle) {
+                    self.blend(column * 2, y, color, opacity);
+                    self.blend(column * 2 + 1, y, color, opacity);
+                }
+            }
+        }
+    }
+
     /// Like [`Self::cover`], from one height down to another.
     pub fn cover_rows(
         &mut self,
@@ -136,7 +165,8 @@ impl PixelCanvas {
         bottom: f32,
         paint: impl FnMut(Point) -> Option<(Rgb, f32)>,
     ) {
-        let (left, right) = (self.left(), self.width());
+        let left = self.left();
+        let right = left + self.full_width();
         let from = Point { x: left, y: top };
         let to = Point {
             x: right,
@@ -167,6 +197,20 @@ impl PixelCanvas {
         }
     }
 
+    /// Keeps the pixels of an earlier frame that hardly changed. The eye cannot
+    /// tell, and their cells need not be sent to the terminal again.
+    pub fn settle(&mut self, earlier: &Self) {
+        const UNSEEN: f32 = 4.5;
+        if earlier.pixels.len() != self.pixels.len() {
+            return;
+        }
+        for (pixel, old) in self.pixels.iter_mut().zip(&earlier.pixels) {
+            if pixel.differs_by(*old) < UNSEEN {
+                *pixel = *old;
+            }
+        }
+    }
+
     /// Changes every colour in the scene, glyphs included.
     pub fn recolor(&mut self, change: impl Fn(Rgb) -> Rgb) {
         for pixel in &mut self.pixels {
@@ -174,6 +218,40 @@ impl PixelCanvas {
         }
         for glyph in self.glyphs.iter_mut().flatten() {
             glyph.color = change(glyph.color);
+        }
+    }
+
+    /// Lays a window of the same stage over this canvas. `weight` says how much
+    /// of it shows at a column, from 0 to 1.
+    pub fn overlay(&mut self, window: &Self, weight: impl Fn(f32) -> f32) {
+        for column in 0..window.columns {
+            let Ok(target) = usize::try_from(window.first + column as i32 - self.first) else {
+                continue;
+            };
+            if target >= self.columns {
+                continue;
+            }
+            for row in 0..self.rows.min(window.rows) {
+                self.overlay_cell(window, (column, target, row), &weight);
+            }
+        }
+    }
+
+    fn overlay_cell(
+        &mut self,
+        window: &Self,
+        (column, target, row): (usize, usize, usize),
+        weight: &impl Fn(f32) -> f32,
+    ) {
+        for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            let from = (row * 2 + dy) * window.pixel_columns() + column * 2 + dx;
+            let to = (row * 2 + dy) * self.pixel_columns() + target * 2 + dx;
+            let share = weight(center(column * 2 + dx, 0, window.left()).x);
+            self.pixels[to] = self.pixels[to].mix(window.pixels[from], share);
+        }
+        let share = weight(window.left() + column as f32 + 0.5);
+        if share >= 0.5 {
+            self.glyphs[row * self.columns + target] = window.glyphs[row * window.columns + column];
         }
     }
 
@@ -342,103 +420,4 @@ fn for_palette(color: Rgb) -> Rgb {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const RED: Rgb = Rgb::hex(0x00ff_0000);
-    const BLUE: Rgb = Rgb::hex(0x0000_00ff);
-
-    fn draw(canvas: &PixelCanvas, reveal: f32) -> Buffer {
-        let area = Rect::new(0, 0, 2, 1);
-        let mut buf = Buffer::empty(area);
-        for x in 0..2 {
-            buf[(x, 0)].set_bg(Color::Rgb(0, 0, 0));
-        }
-        canvas.render(area, &mut buf, ColorCapability::TrueColor, |_, _| reveal);
-        buf
-    }
-
-    #[test]
-    fn quadrants_match_two_color_cells_exactly() {
-        for (mask, symbol) in QUADRANTS.into_iter().enumerate().skip(1) {
-            let pixels = std::array::from_fn(|bit| if (mask >> bit) & 1 == 1 { RED } else { BLUE });
-            assert_eq!(fit_quadrant(pixels), (symbol, RED, BLUE));
-        }
-        assert_eq!(fit_quadrant([RED; 4]), (' ', RED, RED));
-    }
-
-    #[test]
-    fn nearly_flat_cells_stay_blank() {
-        let mut pixels = [RED; 4];
-        pixels[0] = Rgb::new(254.0, 1.0, 0.0);
-        assert_eq!(fit_quadrant(pixels).0, ' ');
-    }
-
-    #[test]
-    fn shapes_keep_their_proportions() {
-        let canvas = PixelCanvas::new(10, 4);
-        assert!((canvas.width() - 10.0).abs() < f32::EPSILON);
-        assert!((canvas.height() - 8.0).abs() < f32::EPSILON);
-        assert_eq!((canvas.pixel_columns(), canvas.pixel_rows()), (20, 8));
-    }
-
-    #[test]
-    fn margin_lies_left_of_the_stage() {
-        let mut canvas = PixelCanvas::on_stage(Stage {
-            margin: 1,
-            columns: 1,
-            rows: 1,
-        });
-        canvas.shade(|at, _| if at.x < 0.0 { RED } else { BLUE });
-        canvas.glyph(Point { x: -0.5, y: 0.5 }, '*', BLUE, 1.0);
-        let shown = draw(&canvas, 1.0);
-        assert_eq!(shown[(0, 0)].symbol(), "*");
-        assert_eq!(shown[(0, 0)].bg, Color::Rgb(255, 0, 0));
-        assert_eq!(shown[(1, 0)].bg, Color::Rgb(0, 0, 255));
-        assert_eq!(canvas.sample(Point { x: -0.5, y: 0.5 }), RED);
-        assert!((canvas.width() - 1.0).abs() < f32::EPSILON);
-        assert!((canvas.full_width() - 2.0).abs() < f32::EPSILON);
-    }
-
-    #[test]
-    fn glyphs_sit_on_the_scene_and_fade_behind_layers() {
-        let mut canvas = PixelCanvas::new(2, 1);
-        canvas.shade(|_, _| BLUE);
-        canvas.glyph(Point { x: 0.5, y: 0.5 }, '*', RED, 1.0);
-        let shown = draw(&canvas, 1.0);
-        assert_eq!(shown[(0, 0)].symbol(), "*");
-        assert_eq!(shown[(0, 0)].fg, Color::Rgb(255, 0, 0));
-        assert_eq!(shown[(0, 0)].bg, Color::Rgb(0, 0, 255));
-
-        canvas.cover(|_| Some((BLUE, 1.0)));
-        assert_eq!(draw(&canvas, 1.0)[(0, 0)].symbol(), " ");
-    }
-
-    #[test]
-    fn reveal_blends_with_the_buffer() {
-        let mut canvas = PixelCanvas::new(2, 1);
-        canvas.shade(|_, _| Rgb::new(240.0, 240.0, 240.0));
-        assert_eq!(draw(&canvas, 0.0)[(1, 0)].bg, Color::Rgb(0, 0, 0));
-        assert_eq!(draw(&canvas, 0.5)[(1, 0)].bg, Color::Rgb(120, 120, 120));
-    }
-
-    #[test]
-    fn palettes_get_clean_greys_and_strong_hues() {
-        let cloud = for_palette(Rgb::new(120.0, 126.0, 131.0));
-        assert!((cloud.r - cloud.b).abs() < 0.5, "{cloud:?}");
-        let woods = Rgb::new(37.0, 70.0, 56.0);
-        let shown = for_palette(woods);
-        assert!(shown.g - shown.r > woods.g - woods.r);
-    }
-
-    #[test]
-    fn boxes_and_samples_clamp_to_the_scene() {
-        let mut canvas = PixelCanvas::new(4, 2);
-        let from = Point { x: -5.0, y: -5.0 };
-        canvas.cover_box(from, Point { x: 1.0, y: 1.0 }, |_| Some((RED, 1.0)));
-        assert_eq!(canvas.sample(from), RED);
-        assert_eq!(canvas.sample(Point { x: 99.0, y: 99.0 }), Rgb::default());
-        canvas.glyph(Point { x: 99.0, y: 0.0 }, '*', RED, 1.0);
-        assert!(canvas.glyphs.iter().all(Option::is_none));
-    }
-}
+mod tests;

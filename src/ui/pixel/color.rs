@@ -96,10 +96,15 @@ impl Rgb {
     }
 
     /// Whether the two colours look the same next to each other.
+    /// The largest difference in any channel.
+    pub(in crate::ui) fn differs_by(self, other: Self) -> f32 {
+        let red = (self.r - other.r).abs();
+        red.max((self.g - other.g).abs())
+            .max((self.b - other.b).abs())
+    }
+
     pub(super) fn is_near(self, other: Self) -> bool {
-        const NEAR: f32 = 1.6;
-        let gap = self.minus(other);
-        gap.r.abs() < NEAR && gap.g.abs() < NEAR && gap.b.abs() < NEAR
+        self.differs_by(other) < 1.6
     }
 
     fn from_u8((r, g, b): (u8, u8, u8)) -> Self {

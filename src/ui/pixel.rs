@@ -7,6 +7,8 @@
 
 pub mod canvas;
 pub mod color;
+pub mod curve;
+pub mod label;
 pub mod noise;
 
 pub use canvas::{PixelCanvas, Stage};
