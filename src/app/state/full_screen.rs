@@ -118,6 +118,16 @@ impl FullScreen {
         }
     }
 
+    /// Back to now, and from there to the panels.
+    fn go_back(&mut self) {
+        if self.is_travelling() {
+            self.playing = false;
+            self.target = 0.0;
+        } else {
+            self.toggle();
+        }
+    }
+
     fn travel(&mut self, hours: f32) {
         self.playing = false;
         // Whole hours from where the trip stopped.
@@ -142,19 +152,16 @@ impl AppState {
         self.full_screen.idle = 0.0;
         let last = self.last_hour_ahead();
         match code {
-            KeyCode::Esc if self.full_screen.is_travelling() => {
-                self.full_screen.playing = false;
-                self.full_screen.target = 0.0;
-            }
-            KeyCode::Esc | KeyCode::Enter => self.full_screen.toggle(),
-            KeyCode::Left => self.full_screen.travel(-1.0),
-            KeyCode::Right => self.full_screen.travel(1.0),
-            KeyCode::Home => self.full_screen.travel(-last),
-            KeyCode::End => self.full_screen.travel(last),
+            KeyCode::Esc | KeyCode::Enter => self.full_screen.go_back(),
             KeyCode::Char(' ') => self.full_screen.play(last),
             // Without panels there is no focus to move.
             KeyCode::Tab | KeyCode::BackTab => {}
-            _ => return false,
+            _ => {
+                let Some(hours) = hours_for_key(code, last) else {
+                    return false;
+                };
+                self.full_screen.travel(hours);
+            }
         }
         true
     }
@@ -182,6 +189,17 @@ impl AppState {
         } else {
             Cow::Borrowed(bundle)
         })
+    }
+}
+
+/// How far a key moves through a forecast of `last` hours.
+fn hours_for_key(code: KeyCode, last: f32) -> Option<f32> {
+    match code {
+        KeyCode::Left => Some(-1.0),
+        KeyCode::Right => Some(1.0),
+        KeyCode::Home => Some(-last),
+        KeyCode::End => Some(last),
+        _ => None,
     }
 }
 
