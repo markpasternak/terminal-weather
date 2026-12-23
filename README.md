@@ -179,7 +179,7 @@ If a fetch fails, the error state now shows direct keyboard actions so recovery 
 
 ## Configuration
 
-Settings persist to `~/.config/terminal-weather/settings.json`. A value that the app cannot read falls back to its default, and the file as it was is kept as `settings.json.bak`. Override the directory with `TERMINAL_WEATHER_CONFIG_DIR`. The legacy `ATMOS_TUI_CONFIG_DIR` name still works for compatibility.
+Settings persist to `~/.config/terminal-weather/settings.json`. The last forecasts of your recent places are kept next to it in `forecasts.json`, so the app starts at once with what the forecast says about the current hour, also without a network, and fetches a new one meanwhile. A value that the app cannot read falls back to its default, and the file as it was is kept as `settings.json.bak`. Override the directory with `TERMINAL_WEATHER_CONFIG_DIR`. The legacy `ATMOS_TUI_CONFIG_DIR` name still works for compatibility.
 
 Persisted values include units, theme, motion mode, thunder flash, icon mode, inline hints, command bar enabled/disabled, hourly view, hero visual, sound and volume, refresh interval, recent locations, and update-check metadata (`last_update_check_unix`, `last_seen_latest_version`).
 
@@ -208,7 +208,7 @@ When you launch the interactive app without a city, `terminal-weather` may send 
 
 Forecast and forward-geocoding requests go to [Open-Meteo](https://open-meteo.com/). Reverse geocoding for coordinate-based locations goes to [Nominatim](https://nominatim.openstreetmap.org/). The app also may fetch the Homebrew formula from `raw.githubusercontent.com` to check whether a newer release exists. That update check is throttled to once every 24 hours, has a short timeout, ignores quiet failure cases, and can be disabled with `TERMINAL_WEATHER_DISABLE_UPDATE_CHECK=1`.
 
-Remote text from GeoIP and geocoding responses is sanitized before it reaches the UI, and network requests use bounded timeouts and payload limits. No account or API key is required. Outside local settings and recent-location history on your machine, the app does not persist your data.
+Remote text from GeoIP and geocoding responses is sanitized before it reaches the UI, and network requests use bounded timeouts and payload limits. No account or API key is required. The app keeps your settings, your recent places and their last forecasts in its config directory on your machine, readable only by you, and nothing else. Removing a place removes its forecast too.
 
 ---
 

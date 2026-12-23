@@ -14,6 +14,35 @@ pub(crate) fn is_city_char(ch: char) -> bool {
     ch.is_alphanumeric() || matches!(ch, ' ' | '-' | '\'' | '’' | ',' | '.')
 }
 
+/// Letters that also match without their marks.
+const MARKED: [(char, &str); 9] = [
+    ('a', "àáâãäåā"),
+    ('c', "çćč"),
+    ('e', "èéêëēę"),
+    ('i', "ìíîïī"),
+    ('l', "ł"),
+    ('n', "ñńň"),
+    ('o', "òóôõöøō"),
+    ('s', "śš"),
+    ('u', "ùúûüū"),
+];
+
+/// Text in small letters, without marks and punctuation.
+pub(super) fn plain(text: &str) -> String {
+    let letter = |ch: char| {
+        let is_marked = |(_, marked): &&(char, &str)| marked.contains(ch);
+        MARKED
+            .iter()
+            .find(is_marked)
+            .map_or(ch, |(plain, _)| *plain)
+    };
+    text.to_lowercase()
+        .replace(|ch: char| !ch.is_alphanumeric(), " ")
+        .chars()
+        .map(letter)
+        .collect()
+}
+
 pub(super) fn command_char(key: KeyEvent) -> Option<char> {
     if key
         .modifiers

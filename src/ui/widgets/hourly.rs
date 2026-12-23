@@ -217,13 +217,7 @@ fn shorten_next_change(next_change: &str) -> String {
 }
 
 fn chart_freshness_summary(state: &AppState) -> String {
-    freshness_summary_for_state(
-        state,
-        state
-            .refresh_meta
-            .age_minutes()
-            .map(|minutes| format!("{minutes}m")),
-    )
+    freshness_summary_for_state(state, state.refresh_meta.age_label())
 }
 
 fn freshness_summary_for_state(state: &AppState, age: Option<String>) -> String {

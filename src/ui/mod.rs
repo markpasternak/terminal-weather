@@ -260,13 +260,15 @@ fn compact_logo_lines(inner_width: u16) -> Vec<&'static str> {
 fn render_status_badge(frame: &mut Frame, area: Rect, state: &AppState) {
     let theme = resolved_theme(state);
 
+    // An old forecast is no problem yet while the first try for a new one runs.
+    let is_first_try = state.fetch_in_flight && state.refresh_meta.consecutive_failures == 0;
     let label = match state.refresh_meta.state {
-        FreshnessState::Offline => Some((freshness_badge_text("⚠ offline", state), theme.danger)),
-        FreshnessState::Stale => Some((freshness_badge_text("⚠ stale", state), theme.warning)),
-        FreshnessState::Fresh if state.fetch_in_flight => Some((
+        _ if is_first_try => Some((
             format!("{} syncing", spinner(state.animation_clock.elapsed_seconds)),
             theme.info,
         )),
+        FreshnessState::Offline => Some((freshness_badge_text("⚠ offline", state), theme.danger)),
+        FreshnessState::Stale => Some((freshness_badge_text("⚠ stale", state), theme.warning)),
         FreshnessState::Fresh => None,
     };
 

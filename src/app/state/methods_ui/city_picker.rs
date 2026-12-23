@@ -1,5 +1,5 @@
 use crate::app::settings::RECENT_LOCATIONS_MAX;
-use crate::app::state::input::is_city_char;
+use crate::app::state::input::{is_city_char, plain};
 use crate::app::state::{AppEvent, AppMode, AppState, LocationKey, RecentLocation};
 use crate::cli::Cli;
 use crate::domain::weather::Location;
@@ -172,6 +172,7 @@ impl AppState {
         self.city_history_selected = 0;
         self.city_status = Some("Cleared all recent places · Ctrl+Z brings them back".to_string());
         self.persist_settings();
+        self.save_forecasts();
     }
 
     /// Forgets the selected place.
@@ -186,6 +187,7 @@ impl AppState {
         self.city_history_selected = self.city_history_selected.min(rows.len().saturating_sub(3));
         self.city_status = Some(format!("Removed {} · Ctrl+Z brings it back", place.name));
         self.persist_settings();
+        self.save_forecasts();
     }
 
     fn remember_recent_locations(&mut self) {
@@ -198,6 +200,7 @@ impl AppState {
             self.settings.recent_locations = list;
             self.city_status = Some("Brought back your recent places".to_string());
             self.persist_settings();
+            self.save_forecasts();
         } else {
             self.city_status = Some("There is nothing to bring back".to_string());
         }
@@ -225,9 +228,11 @@ impl AppState {
     }
 
     pub(crate) fn switch_to_location(&mut self, tx: &mpsc::Sender<AppEvent>, location: Location) {
+        let on_screen = self.weather.as_ref().map(|bundle| &bundle.location);
         let previous_location = self
             .selected_location
             .as_ref()
+            .or(on_screen)
             .map(crate::domain::weather::Location::display_name);
         let next_location = location.display_name();
         self.selected_location = Some(location.clone());
@@ -287,35 +292,6 @@ fn fits(place: &RecentLocation, query: &str) -> bool {
     let text = plain(&parts.into_iter().flatten().collect::<Vec<_>>().join(" "));
     let starts_a_word = |start: &str| text.split_whitespace().any(|word| word.starts_with(start));
     query.split_whitespace().all(starts_a_word)
-}
-
-/// Letters that also match without their marks.
-const MARKED: [(char, &str); 9] = [
-    ('a', "àáâãäåā"),
-    ('c', "çćč"),
-    ('e', "èéêëēę"),
-    ('i', "ìíîïī"),
-    ('l', "ł"),
-    ('n', "ñńň"),
-    ('o', "òóôõöøō"),
-    ('s', "śš"),
-    ('u', "ùúûüū"),
-];
-
-/// Text in small letters, without marks and punctuation.
-fn plain(text: &str) -> String {
-    let letter = |ch: char| {
-        let is_marked = |(_, marked): &&(char, &str)| marked.contains(ch);
-        MARKED
-            .iter()
-            .find(is_marked)
-            .map_or(ch, |(plain, _)| *plain)
-    };
-    text.to_lowercase()
-        .replace(|ch: char| !ch.is_alphanumeric(), " ")
-        .chars()
-        .map(letter)
-        .collect()
 }
 
 #[cfg(test)]

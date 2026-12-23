@@ -1,4 +1,4 @@
-use crate::resilience::freshness::FreshnessState;
+use crate::{domain::weather::age_label, resilience::freshness::FreshnessState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InsightConfidence {
@@ -72,7 +72,7 @@ impl ReliabilitySummary {
         };
         let age = self
             .age_minutes
-            .map(|minutes| format!(" · age {}m", minutes.max(0)));
+            .map(|minutes| format!(" · age {}", age_label(minutes)));
         let retry = self
             .retry_in_seconds
             .map(|seconds| format!(" · retry {seconds}s"));

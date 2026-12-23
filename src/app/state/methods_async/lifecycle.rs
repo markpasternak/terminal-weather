@@ -41,6 +41,7 @@ impl AppState {
             start_demo_task(tx.clone());
         }
         self.start_update_check_if_needed(tx, cli);
+        self.show_saved_forecast(cli);
         self.start_fetch(tx, cli).await
     }
 
@@ -90,6 +91,7 @@ impl AppState {
             self.mode,
             AppMode::Ready | AppMode::Error | AppMode::Loading
         ) {
+            self.follow_the_clock();
             self.start_fetch(tx, cli).await?;
         }
         Ok(())
@@ -152,7 +154,7 @@ impl AppState {
 
     /// Keeps the hourly panel on the hour the user was reading. A cursor on the
     /// first hour means "now" and moves along with the forecast.
-    fn hourly_position_after_refresh(&self, bundle: &ForecastBundle) -> (usize, usize) {
+    pub(crate) fn hourly_position_after_refresh(&self, bundle: &ForecastBundle) -> (usize, usize) {
         let focused = self
             .weather
             .as_ref()
@@ -184,13 +186,14 @@ impl AppState {
         let key: LocationKey = (&location).into();
         self.forecast_cache.put(key, bundle.clone());
         self.fetch_in_flight = false;
-        self.weather = Some(bundle);
+        self.refresh_meta.mark_success(bundle.fetched_at);
+        self.weather = Some(saved_forecasts::at(bundle, chrono::Utc::now()));
         self.mode = AppMode::Ready;
         self.last_error = None;
-        self.refresh_meta.mark_success();
         self.backoff.reset();
         self.push_recent_location(&location);
         self.persist_settings();
+        self.save_forecasts();
         if self.active_transition.is_none() {
             let transition = if had_weather {
                 crate::ui::animation::SceneTransitionState::fetch_reveal(self.motion_mode)
