@@ -145,6 +145,11 @@ scripts/
 
 Do not mirror this tree mechanically in new docs or comments. It changes often.
 
+The documentation site is `docs/`, as GitHub Pages builds it from there (Jekyll, no other build step):
+
+- `guide.md` is the reference for keys, commands, options and terminals. Change it together with the app, and keep the README short
+- `media/sky/` has one capture of full screen per hour of a day, `assets/site.js` says what the weather is in each
+
 ---
 
 ## Architecture Contracts
@@ -213,7 +218,7 @@ Persistence/config:
 
 - Runtime settings live in `settings.json`, the last forecasts of the recent places in `forecasts.json` next to it (`app/forecast_store.rs`)
 - `forecast_cache` holds forecasts as they were fetched. `AppState::weather` may be moved on to the current hour (`app/state/saved_forecasts.rs`), so never put it into the cache
-- Config path precedence is `TERMINAL_WEATHER_CONFIG_DIR` -> legacy `ATMOS_TUI_CONFIG_DIR` -> `~/.config/terminal-weather/settings.json`
+- Config path precedence is `TERMINAL_WEATHER_CONFIG_DIR` -> legacy `ATMOS_TUI_CONFIG_DIR` -> `~/.config/terminal-weather/settings.json`, and on Windows `%APPDATA%\terminal-weather\settings.json`
 
 ---
 
