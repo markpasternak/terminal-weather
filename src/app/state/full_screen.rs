@@ -285,4 +285,16 @@ mod tests {
         full_screen.play(48.0);
         assert!(!full_screen.is_playing());
     }
+
+    #[tokio::test]
+    async fn full_command_toggles_full_screen() {
+        let mut state = AppState::new(&crate::test_support::state_test_cli());
+        let (tx, _rx) = tokio::sync::mpsc::channel(2);
+        let cli = crate::test_support::state_test_cli();
+        for is_open in [true, false] {
+            state.command_bar.buffer = ":full".to_string();
+            state.execute_command_bar(&tx, &cli).await;
+            assert_eq!(state.full_screen.is_open(), is_open);
+        }
+    }
 }

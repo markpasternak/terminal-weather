@@ -117,6 +117,7 @@ Options:
   --theme <THEME>                       Theme (default: auto)
   --hero-visual <atmos-canvas|gauge-cluster|sky-observatory>
   --full-screen                         Start with the scene on the whole terminal
+  --sound <off|weather|noise>           Play the sound of the weather (default: off)
   --country-code <ISO2>                 Geocode bias (e.g. SE, US)
   --lat <FLOAT>                         Direct latitude (requires --lon)
   --lon <FLOAT>                         Direct longitude (requires --lat)
@@ -149,6 +150,8 @@ Available themes: `auto` `aurora` `midnight-cyan` `aubergine` `hoth` `monument` 
 | `v` | Cycle hourly view (Chart -> Table -> Hybrid) |
 | `h` | Cycle hero visual (Atmos Canvas -> Gauge Cluster -> Sky Observatory) |
 | `z` | Full screen: the scene on the whole terminal |
+| `m` | Sound: weather, weather over soft noise, off |
+| `-` / `+` | Volume |
 | `s` | Settings panel |
 | `l` | City switcher |
 | `f` / `c` | Switch to Fahrenheit / Celsius |
@@ -159,6 +162,8 @@ Available themes: `auto` `aurora` `midnight-cyan` `aubergine` `hoth` `monument` 
 | `1..5` | Select ambiguous location |
 
 **Full screen:** `←`/`→` travel hour by hour through the forecast, `Space` plays it as a time-lapse, `Home`/`End` jump to now / the last hour, `h` changes the picture, `Esc` goes back to now and then to the panels. The clock and the weather fade out after a few seconds; any of these keys brings them back.
+
+**Sound:** rain, wind, thunder, water, birds at dawn, crickets on warm nights and an owl now and then. The app makes all of it up while it plays, there are no recordings, and it follows the weather and the hour on screen, also during a time-lapse. It is off until you press `m`, and the app remembers your choice. macOS and Windows need nothing extra. On Linux it plays through `pacat`, `pw-cat`, `aplay` or `play`, whichever is installed.
 
 **Settings panel:** `↑`/`↓` navigate in visual order, `←`/`→` or `Enter` change a value, `s` or `Esc` close
 
@@ -176,7 +181,7 @@ If a fetch fails, the error state now shows direct keyboard actions so recovery 
 
 Settings persist to `~/.config/terminal-weather/settings.json`. Override the directory with `TERMINAL_WEATHER_CONFIG_DIR`. The legacy `ATMOS_TUI_CONFIG_DIR` name still works for compatibility.
 
-Persisted values include units, theme, motion mode, thunder flash, icon mode, inline hints, command bar enabled/disabled, hourly view, hero visual, refresh interval, recent locations, and update-check metadata (`last_update_check_unix`, `last_seen_latest_version`).
+Persisted values include units, theme, motion mode, thunder flash, icon mode, inline hints, command bar enabled/disabled, hourly view, hero visual, sound and volume, refresh interval, recent locations, and update-check metadata (`last_update_check_unix`, `last_seen_latest_version`).
 
 Color detection falls back from TrueColor to xterm-256 to 16-color based on `COLORTERM` and `TERM`. `NO_COLOR` is honored when color mode is `auto`.
 

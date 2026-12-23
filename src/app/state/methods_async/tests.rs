@@ -29,11 +29,28 @@ fn command_from_char_maps_known_commands() {
     assert_eq!(command_from_char('s'), Some(KeyCommand::OpenSettings));
     assert_eq!(command_from_char('l'), Some(KeyCommand::OpenCityPicker));
     assert_eq!(command_from_char('r'), Some(KeyCommand::Refresh));
-    assert_eq!(command_from_char('f'), Some(KeyCommand::SetFahrenheit));
-    assert_eq!(command_from_char('c'), Some(KeyCommand::SetCelsius));
-    assert_eq!(command_from_char('v'), Some(KeyCommand::CycleHourlyView));
-    assert_eq!(command_from_char('h'), Some(KeyCommand::CycleHeroVisual));
+    assert_eq!(
+        command_from_char('f'),
+        Some(KeyCommand::SetUnits(Units::Fahrenheit))
+    );
+    assert_eq!(
+        command_from_char('c'),
+        Some(KeyCommand::SetUnits(Units::Celsius))
+    );
+    assert_eq!(
+        command_from_char('v'),
+        Some(KeyCommand::Cycle(Choice::HourlyView))
+    );
+    assert_eq!(
+        command_from_char('h'),
+        Some(KeyCommand::Cycle(Choice::HeroVisual))
+    );
     assert_eq!(command_from_char('z'), Some(KeyCommand::ToggleFullScreen));
+    assert_eq!(
+        command_from_char('m'),
+        Some(KeyCommand::Cycle(Choice::Sound))
+    );
+    assert_eq!(command_from_char('='), Some(KeyCommand::ChangeVolume(1)));
     assert_eq!(command_from_char('x'), None);
 }
 
@@ -127,18 +144,6 @@ fn open_helpers_toggle_expected_modal_state() {
     assert!(!state.settings_open);
     assert!(!state.help_open);
     assert_eq!(state.city_history_selected, 0);
-}
-
-#[tokio::test]
-async fn full_command_toggles_full_screen() {
-    let mut state = state();
-    let (tx, _rx) = mpsc::channel(2);
-    let cli = crate::test_support::state_test_cli();
-    for is_open in [true, false] {
-        state.command_bar.buffer = ":full".to_string();
-        state.execute_command_bar(&tx, &cli).await;
-        assert_eq!(state.full_screen.is_open(), is_open);
-    }
 }
 
 #[tokio::test]

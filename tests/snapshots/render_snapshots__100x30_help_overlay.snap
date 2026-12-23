@@ -14,20 +14,20 @@ expression: "render_help_to_string(100, 30, 61)"
 ╭▶ Hourly│  V           hours: chart, cards, table    Ctrl+L   redraw the screen          │────────╮
 │keep pre│  H           landscape, dials, sun path    Q   Esc  quit, also Ctrl+C          │        │
 │Temp    │  Z           the scene on full screen                                          │     11C│
-│        │                                           Commands                             │        │
-│        │ Places                                     :city    name of a city             │        │
-│        │  L           find a city, 1-9 recent       :theme   name of a theme            │        │
-│      ██│  1-5         pick one of several places    :view    table, hybrid or chart     │      5C│
-│Rain  ▂▂│                                            :units   c or f                     │ 1.5mm/h│
+│        │  M   -   +   sound, volume                Commands                             │        │
+│        │                                            :city    name of a city             │        │
+│        │ Places                                     :theme   name of a theme            │        │
+│      ██│  L           find a city, 1-9 recent       :view    table, hybrid or chart     │      5C│
+│Rain  ▂▂│  1-5         pick one of several places    :units   c or f                     │ 1.5mm/h│
 │Time    │                                            :full    full screen on or off      │        │
-│Wind 4 m│                                                                                │        │
-╰────────│ Good to know                                                                   │────────╯
-╭7-Day Fo│ Pale scenes and a badge at the top mean that the forecast is old.              │────────╮
-│Day  Wx │ The dot on the hourly curve is the selected hour, its details stand above.     │        │
-│Thu  ☂  │ Alerts say what to do, why, and in how many hours.                             │        │
-│Fri  ☂  │ Colours: never. Change with --color auto|always|never, or set NO_COLOR.        │        │
-│Sat  ☂  ╰────────────────────────────────── Esc close ───────────────────────────────────╯        │
-│Sun  ☂   2°    ··╺━━━━━━━━━━━━━━━━━━━━━━━········ 11°    4.3                                      │
+│Wind 4 m│                                            :sound   off, weather or noise      │        │
+╰────────│                                                                                │────────╯
+╭7-Day Fo│ Good to know                                                                   │────────╮
+│Day  Wx │ Pale scenes and a badge at the top mean that the forecast is old.              │        │
+│Thu  ☂  │ The dot on the hourly curve is the selected hour, its details stand above.     │        │
+│Fri  ☂  │ Alerts say what to do, why, and in how many hours.                             │        │
+│Sat  ☂  │ Colours: never. Change with --color auto|always|never, or set NO_COLOR.        │        │
+│Sun  ☂  ╰────────────────────────────────── Esc close ───────────────────────────────────╯        │
 │Mon  ☂   2°    ···━━━━━━━━━━━━━━━━━━━━━━━━━━····· 12°    4.9                                      │
 │Tue  ☂   3°    ····━━━━━━━━━━━━━━━━━━━━━━━━━━━╸·· 13°    5.5                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

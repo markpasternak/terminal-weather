@@ -34,6 +34,7 @@ fn base_test_cli() -> Cli {
         air_quality_url: None,
         refresh_interval: 600,
         full_screen: false,
+        sound: None,
         demo: false,
         one_shot: false,
         format: crate::cli::FormatArg::Text,

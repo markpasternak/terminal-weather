@@ -101,6 +101,8 @@ impl AppState {
                 self.start_city_search(tx, query, cli.country_code.clone());
             }
             CommandAction::FullScreen => self.full_screen.toggle(),
+            CommandAction::Sound(mode) => self.set_sound(mode),
+            CommandAction::Volume(volume) => self.set_volume(volume),
             CommandAction::Refresh | CommandAction::Quit => {}
         }
     }

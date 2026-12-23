@@ -13,10 +13,12 @@ use crate::{
     app::private_file,
     cli::{Cli, HeroVisualArg, HourlyViewArg, IconMode, ThemeArg, UnitsArg},
     domain::weather::{HourlyViewMode, Location, Units, has_valid_coordinates, sanitize_text},
+    sound::SoundMode,
     ui::animation::MotionMode,
 };
 
 pub(crate) const RECENT_LOCATIONS_MAX: usize = 12;
+const DEFAULT_VOLUME: u8 = 60;
 const SETTINGS_BODY_LIMIT_BYTES: u64 = 64 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -35,6 +37,9 @@ pub struct RuntimeSettings {
     #[serde(default, alias = "silhouette_source", alias = "silhouetteSource")]
     pub hero_visual: HeroVisualArg,
     pub refresh_interval_secs: u64,
+    pub sound: SoundMode,
+    /// From 0 to 100.
+    pub sound_volume: u8,
     #[serde(default)]
     pub last_update_check_unix: Option<i64>,
     #[serde(default)]
@@ -70,6 +75,8 @@ impl RuntimeSettings {
             command_bar_enabled: true,
             hero_visual: cli.hero_visual,
             refresh_interval_secs: cli.refresh_interval,
+            sound: cli.sound.unwrap_or_default(),
+            sound_volume: DEFAULT_VOLUME,
             last_update_check_unix: None,
             last_seen_latest_version: None,
             recent_locations: Vec::new(),
@@ -90,6 +97,8 @@ impl Default for RuntimeSettings {
             command_bar_enabled: true,
             hero_visual: HeroVisualArg::AtmosCanvas,
             refresh_interval_secs: 600,
+            sound: SoundMode::Off,
+            sound_volume: DEFAULT_VOLUME,
             last_update_check_unix: None,
             last_seen_latest_version: None,
             recent_locations: Vec::new(),
@@ -185,6 +194,7 @@ pub fn load_runtime_settings(cli: &Cli, enable_disk: bool) -> (RuntimeSettings, 
 
     // Prevent DoS panics from maliciously large refresh intervals (e.g. u64::MAX)
     settings.refresh_interval_secs = settings.refresh_interval_secs.clamp(10, 86400);
+    settings.sound_volume = settings.sound_volume.min(100);
 
     (settings, Some(path))
 }
@@ -211,6 +221,7 @@ fn apply_cli_overrides(settings: &mut RuntimeSettings, cli: &Cli) {
     override_icon_mode(settings, cli);
     override_hero_visual(settings, cli);
     override_refresh_interval(settings, cli);
+    settings.sound = cli.sound.unwrap_or(settings.sound);
 }
 
 fn override_units(settings: &mut RuntimeSettings, cli: &Cli) {

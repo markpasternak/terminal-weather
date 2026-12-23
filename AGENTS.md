@@ -112,6 +112,7 @@ src/
   resilience/
     backoff.rs            # retry scheduling
     freshness.rs          # stale/offline freshness semantics
+  sound/                  # synthesized weather sounds and the way to the loudspeaker
   ui/
     mod.rs                # render entrypoint and overlays
     blocks.rs             # shared block-ramp sparkline primitives
@@ -191,6 +192,13 @@ Rendering model:
 - The 7-day panel is a panorama: one scene per day over one skyline, drawn through `PanoramaCache`. `daily/week.rs` falls back to the table in small panels and on 16 colours
 - Full screen (`widgets/full_screen.rs`, state in `app/state/full_screen.rs`) draws the same hero pictures over the whole terminal. Trips through the forecast go through `ForecastBundle::ahead`, so everything that draws from `AppState::weather_on_screen` follows them
 - Dialogs (selector, settings, city picker, help) open through `widgets/dialog.rs`: frosted glass over the dimmed scene, or a filled box on 16 colours. `widgets/places.rs` draws cities as cards with a small window on their sky
+
+Sound (`src/sound/`):
+
+- Nothing is recorded: `synth.rs` mixes the voices in `voices/` sample by sample, on the audio thread, so it must not allocate, lock or block there
+- `ambience.rs` turns a `ForecastBundle` into loudness per voice. The app sends that and lightning strikes as `Cue`s over a channel, see `app/state/sound.rs`
+- `speaker/native.rs` plays through `cpal` on macOS and Windows. `speaker/player.rs` pipes samples into `pacat`, `pw-cat`, `aplay` or `play` everywhere else, so Linux builds need no ALSA headers
+- Sound is off by default. Tests must never open a real output
 
 Persistence/config:
 

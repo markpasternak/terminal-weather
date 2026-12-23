@@ -7,6 +7,7 @@ pub mod help;
 pub mod hero;
 pub mod hourly;
 pub mod landmark;
+pub mod notice;
 mod numerals;
 mod places;
 mod scene;

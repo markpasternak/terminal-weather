@@ -76,6 +76,8 @@ impl AppState {
             delta,
             self.motion_seed("hero-particles"),
         );
+        self.tick_sound(delta);
+        self.tick_notice(delta);
         self.last_render_signature = Some(self.render_signature());
     }
 

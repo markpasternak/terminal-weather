@@ -1,0 +1,2 @@
+# Snapshots and scripts need the same line ends on every system.
+* text=auto eol=lf

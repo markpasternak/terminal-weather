@@ -23,16 +23,17 @@ const fn action(key: &'static str, label: &'static str, rank: u8) -> Action {
 }
 
 /// All keys, in the order on screen.
-const ACTIONS: [Action; 11] = [
+const ACTIONS: [Action; 12] = [
     action("R", "Refresh", 4),
     action("V", "View", 6),
     action("Z", "Full screen", 5),
     action("L", "Cities", 2),
     action("S", "Settings", 3),
-    action("←/→", "Scroll", 7),
-    action("F/C", "Units", 9),
-    action(FOCUS_KEY, "Focus", 10),
-    action(COMMAND_KEY, "Command", 8),
+    action("M", "Sound", 7),
+    action("←/→", "Scroll", 8),
+    action("F/C", "Units", 10),
+    action(FOCUS_KEY, "Focus", 11),
+    action(COMMAND_KEY, "Command", 9),
     action("Q", "Quit", 1),
     action("F1/?", "Help", 0),
 ];

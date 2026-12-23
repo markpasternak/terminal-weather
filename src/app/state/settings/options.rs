@@ -60,6 +60,8 @@ pub enum SettingsSelection {
     Flash,
     Icons,
     HeroVisual,
+    Sound,
+    Volume,
     InlineHints,
     CommandBar,
     HourlyView,
@@ -69,12 +71,14 @@ pub enum SettingsSelection {
     Close,
 }
 
-pub(crate) const SETTINGS_ORDER: [SettingsSelection; 12] = [
+pub(crate) const SETTINGS_ORDER: [SettingsSelection; 14] = [
     SettingsSelection::Theme,
     SettingsSelection::Motion,
     SettingsSelection::Flash,
     SettingsSelection::Icons,
     SettingsSelection::HeroVisual,
+    SettingsSelection::Sound,
+    SettingsSelection::Volume,
     SettingsSelection::InlineHints,
     SettingsSelection::CommandBar,
     SettingsSelection::HourlyView,
