@@ -1,10 +1,12 @@
 #![allow(clippy::cast_precision_loss, clippy::missing_errors_doc)]
 
+use std::time::Duration;
+
 use anyhow::{Context, Result};
 use reqwest::Client;
 use serde::Deserialize;
 
-use crate::data::http::{API_BODY_LIMIT_BYTES, apply_loopback_proxy_policy, read_capped_body};
+use crate::data::http::{API_BODY_LIMIT_BYTES, build_http_client, read_capped_body};
 use crate::domain::weather::{GeocodeResolution, Location, sanitize_text};
 
 const GEOCODE_URL: &str = "https://geocoding-api.open-meteo.com/v1/search";
@@ -31,14 +33,11 @@ impl GeocodeClient {
     pub fn with_urls(base_url: impl Into<String>, reverse_url: impl Into<String>) -> Result<Self> {
         let base_url = base_url.into();
         let reverse_url = reverse_url.into();
-        let client_builder = Client::builder()
-            .user_agent(concat!("terminal-weather/", env!("CARGO_PKG_VERSION")))
-            .timeout(std::time::Duration::from_secs(8))
-            .redirect(reqwest::redirect::Policy::none());
-        let client =
-            apply_loopback_proxy_policy(client_builder, &[base_url.as_str(), reverse_url.as_str()])
-                .build()
-                .context("failed to build geocode client")?;
+        let client = build_http_client(
+            "geocode",
+            Duration::from_secs(8),
+            &[&base_url, &reverse_url],
+        )?;
         Ok(Self {
             client,
             base_url,

@@ -17,7 +17,10 @@ const JSON_SCHEMA_VERSION: u32 = 1;
 pub(crate) async fn run(cli: &Cli) -> Result<()> {
     let geocoder = GeocodeClient::new()?;
     let location = resolve_location(cli, &geocoder).await?;
-    let client = build_forecast_client(cli)?;
+    let client = ForecastClient::from_overrides(
+        cli.forecast_url.as_deref(),
+        cli.air_quality_url.as_deref(),
+    )?;
     let bundle = client.fetch(location).await?;
     let options = RenderOptions::from_cli(cli);
 
@@ -26,16 +29,6 @@ pub(crate) async fn run(cli: &Cli) -> Result<()> {
         FormatArg::Text => print!("{}", render_text(&bundle, &options)),
     }
     Ok(())
-}
-
-fn build_forecast_client(cli: &Cli) -> Result<ForecastClient> {
-    match (&cli.forecast_url, &cli.air_quality_url) {
-        (Some(forecast_url), Some(air_quality_url)) => {
-            ForecastClient::with_urls(forecast_url.clone(), air_quality_url.clone())
-        }
-        (Some(forecast_url), None) => ForecastClient::with_base_url(forecast_url.clone()),
-        (None, _) => ForecastClient::new(),
-    }
 }
 
 async fn resolve_location(cli: &Cli, geocoder: &GeocodeClient) -> Result<Location> {
