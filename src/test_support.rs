@@ -1,7 +1,7 @@
 use chrono::{NaiveDate, NaiveDateTime, Utc};
 
 use crate::{
-    cli::{Cli, ColorArg, HeroVisualArg, ThemeArg, UnitsArg},
+    cli::{Cli, ColorArg},
     domain::weather::{CurrentConditions, DailyForecast, ForecastBundle, HourlyForecast, Location},
     ui::animation::{MotionMode, SeededMotion, UiMotionContext},
 };
@@ -13,7 +13,7 @@ fn parse_time(value: &str) -> NaiveDateTime {
 fn base_test_cli() -> Cli {
     Cli {
         city: None,
-        units: UnitsArg::Celsius,
+        units: None,
         fps: 30,
         no_animation: true,
         reduced_motion: false,
@@ -25,14 +25,14 @@ fn base_test_cli() -> Cli {
         color: ColorArg::Auto,
         no_color: false,
         hourly_view: None,
-        theme: ThemeArg::Auto,
-        hero_visual: HeroVisualArg::AtmosCanvas,
+        theme: None,
+        hero_visual: None,
         country_code: None,
         lat: None,
         lon: None,
         forecast_url: None,
         air_quality_url: None,
-        refresh_interval: 600,
+        refresh_interval: None,
         full_screen: false,
         sound: None,
         demo: false,
