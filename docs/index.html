@@ -1,0 +1,200 @@
+---
+layout: default
+---
+<header class="sky" data-pictures="{{ '/media/sky' | relative_url }}">
+  <img src="{{ '/media/sky/07.webp' | relative_url }}" alt="">
+  <div class="bar">
+    <span class="label">terminal weather</span>
+    <nav aria-label="Site">
+      <a class="label" href="{{ '/guide.html' | relative_url }}">Guide</a>
+      <a class="label" href="{{ site.repo_url }}">GitHub</a>
+    </nav>
+  </div>
+  <div class="opening">
+    <h1><span class="label">Your terminal, as a window on the weather</span></h1>
+    <p>
+      <span class="label">The forecast for any place on earth, painted with letters and blocks. This picture is
+      the app itself in a terminal, at your hour of the day.</span>
+    </p>
+    <div class="command">
+      <code>brew install markpasternak/tap/terminal-weather</code>
+      <button type="button" data-copy>Copy</button>
+    </div>
+  </div>
+  <div class="day">
+    <button type="button" data-play>Play</button>
+    <output for="hour">07:00  Sunrise</output>
+    <input id="hour" type="range" min="0" max="23" value="7" aria-label="Hour of the day">
+    <small>Drag, or press ← and →. The app has the same keys, and there they go through your forecast.</small>
+  </div>
+</header>
+
+<main id="content" class="page">
+  <section>
+    <h2>The whole app in a minute</h2>
+    <p>
+      Panels, places, themes and full screen, with made-up weather so that you see every kind of it.
+      The same walkthrough runs in your terminal: <code>terminal-weather --demo</code>.
+    </p>
+    <video class="wide" controls muted playsinline preload="none" width="1430" height="924"
+      poster="{{ '/media/walkthrough.webp' | relative_url }}">
+      <source src="{{ '/media/walkthrough.mp4' | relative_url }}" type="video/mp4">
+    </video>
+  </section>
+
+  <section>
+    <h2>Forecasts that look like what is coming</h2>
+    <div class="panels">
+      <figure>
+        <a href="{{ '/media/hours.webp' | relative_url }}">
+          <img loading="lazy" width="2080" height="384" src="{{ '/media/hours.webp' | relative_url }}"
+            alt="Hourly panel: a strip of sky from morning to the next morning, with a temperature curve and bars of rain">
+        </a>
+        <figcaption><strong>The next hours.</strong> Behind the temperature stands the sky of every hour: sunset, a shower, stars, sunrise.</figcaption>
+      </figure>
+      <figure>
+        <a href="{{ '/media/week.webp' | relative_url }}">
+          <img loading="lazy" width="2080" height="416" src="{{ '/media/week.webp' | relative_url }}"
+            alt="Seven-day panel: one landscape under seven different skies, with a curve of highs and lows">
+        </a>
+        <figcaption><strong>The week.</strong> One landscape under seven skies, with highs, lows, rain, wind and UV.</figcaption>
+      </figure>
+      <figure>
+        <a href="{{ '/media/instruments.webp' | relative_url }}">
+          <img loading="lazy" width="2080" height="512" src="{{ '/media/instruments.webp' | relative_url }}"
+            alt="Eight round instruments for temperature, wind, rain, humidity, pressure, UV, sight and air">
+        </a>
+        <figcaption><strong>Instruments.</strong> Press <kbd>H</kbd> and the landscape makes room for eight dials.</figcaption>
+      </figure>
+      <figure>
+        <a href="{{ '/media/sun-and-moon.webp' | relative_url }}">
+          <img loading="lazy" width="2080" height="512" src="{{ '/media/sun-and-moon.webp' | relative_url }}"
+            alt="The path of the sun over one day, with the moon and the current time">
+        </a>
+        <figcaption><strong>Sun and moon.</strong> Press it again for one day of light: rise, set, noon and the phase of the moon.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>The colours follow the sky</h2>
+    <p>
+      The auto theme takes its colours from the weather and the time at the place you look at. If you would rather
+      keep one look, there are 20 other themes, from Nord to Rosé Pine.
+    </p>
+    <div class="pair">
+      <figure>
+        <a href="{{ '/media/clear.webp' | relative_url }}">
+          <img loading="lazy" width="1456" height="941" src="{{ '/media/clear.webp' | relative_url }}" alt="The app on a clear morning, in teal">
+        </a>
+        <figcaption>A clear morning</figcaption>
+      </figure>
+      <figure>
+        <a href="{{ '/media/storm.webp' | relative_url }}">
+          <img loading="lazy" width="1456" height="941" src="{{ '/media/storm.webp' | relative_url }}" alt="The app during a thunderstorm at night, in dark blue">
+        </a>
+        <figcaption>A thunderstorm in the evening</figcaption>
+      </figure>
+      <figure>
+        <a href="{{ '/media/fog.webp' | relative_url }}">
+          <img loading="lazy" width="1456" height="941" src="{{ '/media/fog.webp' | relative_url }}" alt="The app in fog, in brown and gray">
+        </a>
+        <figcaption>Fog</figcaption>
+      </figure>
+      <figure>
+        <a href="{{ '/media/night.webp' | relative_url }}">
+          <img loading="lazy" width="1456" height="941" src="{{ '/media/night.webp' | relative_url }}" alt="The app on a clear night, in deep blue">
+        </a>
+        <figcaption>A clear night</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>You can hear it, too</h2>
+    <p>
+      Press <kbd>M</kbd> for rain, wind, thunder, waves, birds at dawn and crickets at night. Nothing is recorded:
+      the app makes up every drop while it plays, and it follows the forecast. Sound is off until you ask for it.
+    </p>
+    <div class="sounds">
+      <button type="button" aria-pressed="false" data-sound="{{ '/media/sound/rain.mp3' | relative_url }}">Rain</button>
+      <button type="button" aria-pressed="false" data-sound="{{ '/media/sound/storm.mp3' | relative_url }}">Thunderstorm</button>
+      <button type="button" aria-pressed="false" data-sound="{{ '/media/sound/dawn.mp3' | relative_url }}">Birds at dawn</button>
+      <button type="button" aria-pressed="false" data-sound="{{ '/media/sound/night.mp3' | relative_url }}">Crickets at night</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>It runs in the terminal you have</h2>
+    <p>
+      The app looks at what your terminal can do and draws for that. You see everything on any of them,
+      only the painting changes. <a href="{{ '/guide.html#what-your-terminal-needs' | relative_url }}">Which terminal does what</a>
+    </p>
+    <div class="three">
+      <figure>
+        <a href="{{ '/media/colors-true.webp' | relative_url }}">
+          <img loading="lazy" width="1456" height="1008" src="{{ '/media/colors-true.webp' | relative_url }}" alt="The app in true colour, with smooth skies">
+        </a>
+        <figcaption><strong>True colour.</strong> Ghostty, iTerm2, kitty, WezTerm, Alacritty, Windows Terminal, VS Code and most others.</figcaption>
+      </figure>
+      <figure>
+        <a href="{{ '/media/colors-256.webp' | relative_url }}">
+          <img loading="lazy" width="1456" height="1008" src="{{ '/media/colors-256.webp' | relative_url }}" alt="The app in 256 colours, with skies mixed from a pattern of dots">
+        </a>
+        <figcaption><strong>256 colours.</strong> The same scenes, mixed from the colours there are. Older versions of Apple's Terminal, for one.</figcaption>
+      </figure>
+      <figure>
+        <a href="{{ '/media/colors-16.webp' | relative_url }}">
+          <img loading="lazy" width="1456" height="1008" src="{{ '/media/colors-16.webp' | relative_url }}" alt="The app in 16 colours, with charts and a table on black">
+        </a>
+        <figcaption><strong>16 colours.</strong> Charts and tables on plain black, drawn for a Linux console.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>One line for your scripts</h2>
+    <p>
+      <code>--one-shot</code> prints the forecast and leaves. With <code>--format json</code> it feeds a status bar,
+      a message of the day, or whatever you pipe it into.
+    </p>
+    <pre tabindex="0"><b class="dim">$</b> terminal-weather --one-shot --days 4 Stockholm
+  <b class="bold">Stockholm, Sweden</b>
+  ☀  <b class="bold green">13°C</b>  Mainly clear · feels <b class="green">11°</b>
+     <b class="dim">Humidity</b> 72% · <b class="dim">Wind</b> 5-9 m/s SW · <b class="dim">Pressure</b> 1016 hPa
+     <b class="dim">Visibility</b> 22 km · <b class="dim">Sunrise</b> 07:12 · <b class="dim">Sunset</b> 17:05 · <b class="dim">UV</b> 3
+     <b class="dim">Air quality</b> <b class="green">42 Good</b>
+
+  <b class="cyan">→</b> Conditions shift to Partly cloudy in ~3 h
+
+  <b class="bold">Next 24 hours</b>   <b class="cyan">8°</b> → <b class="green">18°</b>
+  <b class="green">▅▆▇▇████▇▅▄▄▄</b><b class="cyan">▃▂▁▁▁▁▂▂</b><b class="green">▃▄▅</b>
+  <b class="dim">now   16    22    04</b>
+  <b class="dim">Rain chance</b> ···▁▁▁▁▁▂▅▄▃▁▁▁·········  <b class="dim">peak 75% ~19:00</b>
+
+  <b class="bold">4-day forecast</b>
+  Wed 23  ☀  <b class="cyan">  7°</b> <b class="dim">·</b><b class="green">██████████</b><b class="dim">···</b> <b class="green"> 18°</b>  2.6 mm
+  Thu 24  ☁  <b class="cyan">  5°</b> <b class="green">██████████</b><b class="dim">····</b> <b class="green"> 16°</b>  <b class="dim">0.0 mm (20%)</b>
+  Fri 25  ☂  <b class="cyan">  8°</b> <b class="dim">··</b><b class="green">██████████</b><b class="dim">··</b> <b class="yellow"> 19°</b>  4.2 mm<b class="dim"> (80%)</b>
+  Sat 26  ☀  <b class="cyan"> 10°</b> <b class="dim">····</b><b class="green">██████████</b> <b class="yellow"> 22°</b>  <b class="dim">0.0 mm</b>
+
+  <b class="dim">data: Open-Meteo</b></pre>
+    <pre tabindex="0"><b class="dim">$</b> terminal-weather --one-shot --format json Stockholm | jq .current.temperature
+13.4</pre>
+  </section>
+
+  <section id="install">
+    <h2>Install it</h2>
+    <p>With Homebrew, on macOS and Linux:</p>
+    <pre tabindex="0">brew install markpasternak/tap/terminal-weather</pre>
+    <p>
+      For Windows, or without Homebrew, take the program for your system from the
+      <a href="{{ site.repo_url }}/releases/latest">latest release</a>. With Rust, build it from source:
+    </p>
+    <pre tabindex="0">cargo install --locked --git {{ site.repo_url }}</pre>
+    <p>
+      Then type <code>terminal-weather</code>, or name a place: <code>terminal-weather Reykjavik</code>.
+      You need no account and no key. The <a href="{{ '/guide.html' | relative_url }}">guide</a> has all keys and options.
+    </p>
+  </section>
+</main>
