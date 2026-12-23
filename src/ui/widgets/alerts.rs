@@ -1,4 +1,8 @@
-#![allow(clippy::must_use_candidate)]
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::must_use_candidate
+)]
 
 use ratatui::{
     Frame,
@@ -14,6 +18,9 @@ use crate::{
     ui::theme::resolved_theme,
 };
 
+/// How long each alert leads the strip before the next one takes over.
+const ALERT_ROTATION_SECONDS: f32 = 4.0;
+
 pub fn render(frame: &mut Frame, area: Rect, alerts: &[WeatherAlert], state: &AppState) {
     if alerts.is_empty() || area.height == 0 || area.width < 10 {
         return;
@@ -24,7 +31,8 @@ pub fn render(frame: &mut Frame, area: Rect, alerts: &[WeatherAlert], state: &Ap
     let mut spans = Vec::new();
     let mut current_width = 0usize;
 
-    let start = ((state.frame_tick / 45) as usize) % alerts.len();
+    let rotation = state.animation_clock.elapsed_seconds / ALERT_ROTATION_SECONDS;
+    let start = rotation as usize % alerts.len();
     for local_idx in 0..alerts.len() {
         let idx = (start + local_idx) % alerts.len();
         let alert = &alerts[idx];

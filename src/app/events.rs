@@ -10,7 +10,7 @@ use std::{
     },
     time::Duration,
 };
-use tokio::time::{interval, sleep};
+use tokio::time::sleep;
 
 use crate::{
     cli::{HeroVisualArg, ThemeArg},
@@ -48,19 +48,6 @@ pub enum AppEvent {
 
 pub fn spawn_input_task() -> impl futures::Stream<Item = Event> {
     EventStream::new().filter_map(|event| async move { event.ok() })
-}
-
-pub fn start_frame_task(tx: tokio::sync::mpsc::Sender<AppEvent>, fps: u8) {
-    let fps = fps.max(15);
-    tokio::spawn(async move {
-        let mut ticker = interval(Duration::from_millis(1000_u64 / u64::from(fps)));
-        loop {
-            ticker.tick().await;
-            if tx.send(AppEvent::TickFrame).await.is_err() {
-                break;
-            }
-        }
-    });
 }
 
 pub fn start_refresh_task(tx: tokio::sync::mpsc::Sender<AppEvent>, refresh_secs: Arc<AtomicU64>) {
@@ -315,27 +302,5 @@ mod tests {
             .expect("retry event should arrive")
             .expect("channel event");
         assert!(matches!(event, AppEvent::TickRefresh));
-    }
-
-    #[tokio::test]
-    async fn start_frame_task_emits_tick_frame() {
-        let (tx, mut rx) = mpsc::channel(4);
-        start_frame_task(tx, 60);
-        let event = timeout(Duration::from_secs(1), rx.recv())
-            .await
-            .expect("frame event should arrive")
-            .expect("channel event");
-        assert!(matches!(event, AppEvent::TickFrame));
-    }
-
-    #[tokio::test]
-    async fn start_frame_task_clamps_fps_to_minimum() {
-        let (tx, mut rx) = mpsc::channel(4);
-        start_frame_task(tx, 5);
-        let event = timeout(Duration::from_secs(1), rx.recv())
-            .await
-            .expect("frame event should arrive with clamped fps")
-            .expect("channel event");
-        assert!(matches!(event, AppEvent::TickFrame));
     }
 }

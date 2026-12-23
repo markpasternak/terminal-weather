@@ -35,7 +35,6 @@ impl AppState {
         cli.validate()?;
         self.last_render_signature = Some(self.render_signature());
         self.sync_motion_profile();
-        start_frame_task(tx.clone(), cli.fps);
         start_refresh_task(tx.clone(), self.refresh_interval_secs_runtime.clone());
         if cli.demo {
             start_demo_task(tx.clone());

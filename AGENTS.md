@@ -97,7 +97,7 @@ src/
   cli.rs                  # clap definitions and validation
   update.rs               # background Homebrew update-check logic
   app/
-    events.rs             # AppEvent enum, input/timer/demo tasks
+    events.rs             # AppEvent enum, input/refresh/demo tasks
     settings.rs           # persisted settings and config path resolution
     state.rs              # AppState/AppMode and shared state
     state/                # async, fetch, input, and UI state handlers
@@ -175,6 +175,8 @@ Important boundaries:
 
 Rendering model:
 
+- The loop in `src/lib.rs` owns frame timing; `AppState::frame_interval` picks the rate from what is on screen
+- Time animations with `animation_clock.elapsed_seconds`, never by counting frames, because the frame rate varies
 - `ui::render` composes the main panels, status badge, footer/command bar, and modal overlays
 - Hero rendering owns its background gradient and particle paint path
 - Overlays include selector, settings, city picker, and help

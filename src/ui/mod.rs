@@ -241,9 +241,10 @@ fn render_status_badge(frame: &mut Frame, area: Rect, state: &AppState) {
     let label = match state.refresh_meta.state {
         FreshnessState::Offline => Some((freshness_badge_text("⚠ offline", state), theme.danger)),
         FreshnessState::Stale => Some((freshness_badge_text("⚠ stale", state), theme.warning)),
-        FreshnessState::Fresh if state.fetch_in_flight => {
-            Some((format!("{} syncing", spinner(state.frame_tick)), theme.info))
-        }
+        FreshnessState::Fresh if state.fetch_in_flight => Some((
+            format!("{} syncing", spinner(state.animation_clock.elapsed_seconds)),
+            theme.info,
+        )),
         FreshnessState::Fresh => None,
     };
 
@@ -369,9 +370,11 @@ fn has_modal_overlay(state: &AppState) -> bool {
         || state.help_open
 }
 
-fn spinner(frame_tick: u64) -> &'static str {
+#[allow(clippy::cast_sign_loss)]
+fn spinner(elapsed_seconds: f32) -> &'static str {
     const FRAMES: [&str; 4] = ["-", "\\", "|", "/"];
-    FRAMES[(frame_tick as usize) % FRAMES.len()]
+    const STEPS_PER_SECOND: f32 = 8.0;
+    FRAMES[(elapsed_seconds * STEPS_PER_SECOND) as usize % FRAMES.len()]
 }
 
 fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
