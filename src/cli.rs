@@ -177,7 +177,7 @@ pub struct Cli {
     #[arg(long, value_enum)]
     pub sound: Option<SoundMode>,
 
-    /// Run automated demo script and exit
+    /// Show a walkthrough of the app with made-up weather, and exit
     #[arg(long)]
     pub demo: bool,
 

@@ -4,6 +4,7 @@ impl AppState {
     pub(crate) fn handle_sync_event(&mut self, event: AppEvent, tx: &mpsc::Sender<AppEvent>) {
         match event {
             AppEvent::UpdateCheckFinished(status) => self.handle_update_check_finished(status),
+            AppEvent::Caption(text) => self.notify(text),
             AppEvent::Quit => self.mode = AppMode::Quit,
             other => self.handle_sync_fetch_event(other, tx),
         }
@@ -21,7 +22,7 @@ impl AppState {
             | AppEvent::TickRefresh
             | AppEvent::ForceRedraw
             | AppEvent::Input(_)
-            | AppEvent::Demo(_)
+            | AppEvent::Caption(_)
             | AppEvent::UpdateCheckFinished(_)
             | AppEvent::Quit => {}
         }
@@ -35,13 +36,24 @@ impl AppState {
         cli.validate()?;
         self.last_render_signature = Some(self.render_signature());
         self.sync_motion_profile();
-        start_refresh_task(tx.clone(), self.refresh_interval_secs_runtime.clone());
         if cli.demo {
-            start_demo_task(tx.clone());
+            self.start_demo(tx);
+            return Ok(());
         }
+        start_refresh_task(tx.clone(), self.refresh_interval_secs_runtime.clone());
         self.start_update_check_if_needed(tx, cli);
         self.show_saved_forecast(cli);
         self.start_fetch(tx, cli).await
+    }
+
+    /// Starts the walkthrough with the forecasts of all its places in the cache,
+    /// so that it never asks the network.
+    fn start_demo(&mut self, tx: &mpsc::Sender<AppEvent>) {
+        for bundle in demo::forecasts().into_iter().rev() {
+            self.push_recent_location(&bundle.location);
+            self.forecast_cache.put((&bundle.location).into(), bundle);
+        }
+        demo::start_demo_task(tx.clone());
     }
 
     pub(crate) fn handle_tick_frame(&mut self) {
