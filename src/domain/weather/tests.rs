@@ -47,18 +47,10 @@ fn sample_hour(
         temperature_2m_c: Some(temp_c),
         weather_code: Some(weather_code),
         is_day: Some(true),
-        relative_humidity_2m: None,
         precipitation_probability: Some(precip_probability),
         precipitation_mm: Some(precip_mm),
-        rain_mm: None,
-        snowfall_cm: None,
         wind_speed_10m: Some(wind_kmh),
-        wind_gusts_10m: None,
-        pressure_msl_hpa: None,
         visibility_m: Some(visibility_m),
-        cloud_cover: None,
-        cloud_cover_low: None,
-        cloud_cover_mid: None,
-        cloud_cover_high: None,
+        ..HourlyForecast::default()
     }
 }

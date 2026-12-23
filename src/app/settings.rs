@@ -9,7 +9,9 @@ use serde_json::Value;
 use crate::{
     app::private_file,
     cli::{Cli, HeroVisualArg, HourlyViewArg, IconMode, ThemeArg, UnitsArg},
-    domain::weather::{HourlyViewMode, Location, Units, has_valid_coordinates, sanitize_text},
+    domain::weather::{
+        HourlyViewMode, Location, Units, has_valid_coordinates, place_name, sanitize_text,
+    },
     sound::SoundMode,
     ui::animation::MotionMode,
 };
@@ -141,11 +143,7 @@ impl RecentLocation {
 
     #[must_use]
     pub fn display_name(&self) -> String {
-        match (&self.admin1, &self.country) {
-            (Some(admin), Some(country)) => format!("{}, {}, {}", self.name, admin, country),
-            (None, Some(country)) => format!("{}, {}", self.name, country),
-            _ => self.name.clone(),
-        }
+        place_name(&self.name, self.admin1.as_deref(), self.country.as_deref())
     }
 
     #[must_use]
