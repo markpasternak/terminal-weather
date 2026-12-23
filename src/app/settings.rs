@@ -1,13 +1,10 @@
 #![allow(clippy::missing_errors_doc)]
 
-use std::{
-    fs,
-    io::ErrorKind,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::{
     app::private_file,
@@ -185,7 +182,7 @@ pub fn load_runtime_settings(cli: &Cli, enable_disk: bool) -> (RuntimeSettings, 
     };
 
     if let Ok(content) = private_file::read_capped(&path, SETTINGS_BODY_LIMIT_BYTES)
-        && let Ok(mut saved) = serde_json::from_str::<RuntimeSettings>(&content)
+        && let Some(mut saved) = parse_settings(&content, &path)
     {
         sanitize_recent_locations(&mut saved.recent_locations);
         settings = saved;
@@ -197,6 +194,29 @@ pub fn load_runtime_settings(cli: &Cli, enable_disk: bool) -> (RuntimeSettings, 
     settings.sound_volume = settings.sound_volume.min(100);
 
     (settings, Some(path))
+}
+
+/// Reads settings that somebody may have edited. A value that makes no sense
+/// costs only itself, and the file as it was stays next to the settings, because
+/// the next change of a setting replaces them.
+fn parse_settings(content: &str, path: &Path) -> Option<RuntimeSettings> {
+    if let Ok(saved) = serde_json::from_str(content) {
+        return Some(saved);
+    }
+    // Without the copy there is still a way to start.
+    let _ = private_file::write_atomic(&path.with_extension("json.bak"), content.as_bytes());
+
+    let saved: serde_json::Map<String, Value> = serde_json::from_str(content).ok()?;
+    let mut settings = RuntimeSettings::default();
+    let mut good = serde_json::Map::new();
+    for (name, value) in saved {
+        good.insert(name.clone(), value);
+        match serde_json::from_value(Value::Object(good.clone())) {
+            Ok(parsed) => settings = parsed,
+            Err(_) => _ = good.remove(&name),
+        }
+    }
+    Some(settings)
 }
 
 /// The file can be edited or replaced outside the app, so saved places get the
@@ -292,14 +312,6 @@ pub fn save_runtime_settings(path: &Path, settings: &RuntimeSettings) -> anyhow:
     let payload =
         serde_json::to_string_pretty(&settings).context("serializing settings payload failed")?;
     private_file::write_atomic(path, payload.as_bytes())
-}
-
-pub fn clear_runtime_settings(path: &Path) -> anyhow::Result<()> {
-    match fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(err) if err.kind() == ErrorKind::NotFound => Ok(()),
-        Err(err) => Err(err).context("clearing settings file failed"),
-    }
 }
 
 #[must_use]

@@ -1,6 +1,8 @@
 mod city_picker;
 mod settings;
 
+pub(crate) use city_picker::PickerRow;
+
 #[cfg(test)]
 mod tests {
     use crate::app::state::{AppEvent, AppMode, AppState, LocationKey, RecentLocation};
@@ -117,7 +119,7 @@ mod tests {
         state.clear_recent_locations();
         assert_eq!(
             state.city_status.as_deref(),
-            Some("No recent locations to clear")
+            Some("No recent places to clear")
         );
 
         state
@@ -130,7 +132,7 @@ mod tests {
         assert!(state.settings.recent_locations.is_empty());
         assert_eq!(
             state.city_status.as_deref(),
-            Some("Cleared all recent locations")
+            Some("Cleared all recent places · Ctrl+Z brings them back")
         );
     }
 
@@ -155,8 +157,7 @@ mod tests {
     #[test]
     fn city_picker_index_helpers_track_visible_rows() {
         let mut state = state();
-        assert_eq!(state.visible_recent_count(), 0);
-        assert_eq!(state.city_picker_action_index(), None);
+        assert!(state.city_picker_rows().is_empty());
         assert_eq!(state.city_picker_max_index(), 0);
 
         state
@@ -165,8 +166,7 @@ mod tests {
             .push(RecentLocation::from_location(
                 &test_support::stockholm_location(),
             ));
-        assert_eq!(state.visible_recent_count(), 1);
-        assert_eq!(state.city_picker_action_index(), Some(1));
+        assert_eq!(state.city_picker_rows().len(), 2);
         assert_eq!(state.city_picker_max_index(), 1);
     }
 
@@ -179,7 +179,7 @@ mod tests {
             .push(RecentLocation::from_location(
                 &test_support::stockholm_location(),
             ));
-        state.city_history_selected = state.city_picker_action_index().expect("action index");
+        state.city_history_selected = state.city_picker_max_index();
         let (tx, _rx) = mpsc::channel(2);
         let cli = test_support::state_test_cli();
 
@@ -187,7 +187,7 @@ mod tests {
         assert!(state.settings.recent_locations.is_empty());
         assert_eq!(
             state.city_status.as_deref(),
-            Some("Cleared all recent locations")
+            Some("Cleared all recent places · Ctrl+Z brings them back")
         );
     }
 

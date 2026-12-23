@@ -5,7 +5,6 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::Paragraph,
 };
 
 use super::{
@@ -14,7 +13,10 @@ use super::{
     selector::region,
 };
 use crate::{
-    app::{settings::RecentLocation, state::AppState},
+    app::{
+        settings::RecentLocation,
+        state::{AppState, PickerRow},
+    },
     ui::theme::Theme,
 };
 
@@ -33,14 +35,15 @@ const FEWEST_CARDS: u16 = 3;
 
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     let places = recent_places(state);
-    let cards = (places.len() as u16).max(FEWEST_CARDS);
+    // The dialog keeps its size while typing narrows the list.
+    let cards = (state.settings.recent_locations.len() as u16).max(FEWEST_CARDS);
     let pane = Dialog {
         title: "Places",
         keys: &[
             ("Enter", "go"),
             ("↑↓", "pick"),
             ("1-9", "jump"),
-            ("Del", "clear all"),
+            ("Del", "remove"),
             ("Esc", "close"),
         ],
         size: (78, cards * CARD_ROWS + OTHER_ROWS),
@@ -58,7 +61,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     let line = "─".repeat(usize::from(rule.width));
     let border = Style::default().fg(pane.theme.popup_border);
     frame.render_widget(Line::styled(line, border), rule);
-    render_recent(frame, list, &places, state, &pane);
+    render_rows(frame, list, &places, state, &pane);
     let text = status_text(state);
     let color = status_color(text, pane.theme);
     frame.render_widget(Line::styled(text, color), status);
@@ -92,53 +95,77 @@ fn query_cursor_x(state: &AppState, area: Rect) -> u16 {
     (area.x + before as u16).min(area.right().saturating_sub(1))
 }
 
-fn render_recent(frame: &mut Frame, area: Rect, places: &[Place], state: &AppState, pane: &Pane) {
-    if places.is_empty() {
+fn render_rows(frame: &mut Frame, area: Rect, places: &[Place], state: &AppState, pane: &Pane) {
+    // The last row searches or clears the list.
+    let Some(action) = state.city_picker_rows().last().copied() else {
         let empty = Line::styled("Places that you look at show up here.", pane.muted());
         frame.render_widget(empty, area);
         return;
-    }
-    let selected = state.city_history_selected.min(places.len());
+    };
+    let selected = state.city_history_selected;
+    let on_card = (selected < places.len()).then_some(selected);
     let cards = Rect {
         height: area.height.saturating_sub(1),
         ..area
     };
-    let on_card = (selected < places.len()).then_some(selected);
-    let used = places::render(frame, cards, pane, (places, on_card), state);
+    let used = if places.is_empty() {
+        0
+    } else {
+        places::render(frame, cards, pane, (places, on_card), state)
+    };
 
-    let mut style = Style::default().fg(pane.theme.warning);
-    if on_card.is_none() {
-        style = style.patch(pane.selected());
-    }
+    let (text, color) = match action {
+        PickerRow::Search => {
+            let query = state.city_query.trim();
+            (format!("   Search for “{query}”"), pane.theme.accent)
+        }
+        _ => ("   Clear all recent places".to_string(), pane.theme.warning),
+    };
     let row = Rect {
         y: area.y + used,
         height: 1,
         ..area
-    };
-    let clear = Paragraph::new("   Clear all recent places").style(style);
-    frame.render_widget(clear, row.intersection(area));
+    }
+    .intersection(area);
+    frame.render_widget(Line::styled(text, Style::default().fg(color)), row);
+    if on_card.is_none() {
+        frame.buffer_mut().set_style(row, pane.selected());
+    }
 }
 
+/// The recent places that fit what is typed.
 fn recent_places(state: &AppState) -> Vec<Place> {
-    let recent = state.settings.recent_locations.iter();
-    recent
-        .take(state.visible_recent_count())
-        .map(recent_place)
+    let rows = state.city_picker_rows();
+    let recent = |row: &PickerRow| match row {
+        PickerRow::Recent(index) => Some(*index),
+        PickerRow::Search | PickerRow::Clear => None,
+    };
+    rows.iter()
+        .filter_map(recent)
+        .map(|index| {
+            let is_reachable = state.city_query.is_empty() && index < 9;
+            let digit = is_reachable.then_some(index + 1);
+            recent_place(&state.settings.recent_locations[index], digit)
+        })
         .collect()
 }
 
-fn recent_place(saved: &RecentLocation) -> Place {
+fn recent_place(saved: &RecentLocation, digit: Option<usize>) -> Place {
     let location = saved.to_location();
     let detail = region(&location)
         .unwrap_or_else(|| format!("{:.2}, {:.2}", location.latitude, location.longitude));
-    Place { location, detail }
+    Place {
+        location,
+        detail,
+        digit,
+    }
 }
 
 fn status_text(state: &AppState) -> &str {
     state
         .city_status
         .as_deref()
-        .unwrap_or("Search for a city, or pick a place from the list")
+        .unwrap_or("Type to search, or pick a place")
 }
 
 fn status_color(status: &str, theme: Theme) -> ratatui::style::Color {

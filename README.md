@@ -66,7 +66,7 @@ terminal-weather --hero-visual sky-observatory --motion cinematic London
 terminal-weather --motion reduced London
 terminal-weather --ascii-icons --no-animation Reykjavik
 terminal-weather --nerd-font Stockholm
-terminal-weather --demo
+terminal-weather --demo   # your settings stay as they are
 ```
 
 ### Scripts And Automation
@@ -167,7 +167,7 @@ Available themes: `auto` `aurora` `midnight-cyan` `aubergine` `hoth` `monument` 
 
 **Settings panel:** `↑`/`↓` navigate in visual order, `←`/`→` or `Enter` change a value, `s` or `Esc` close
 
-**City switcher:** type to search, `Enter` confirm, `↑`/`↓` browse recents, `1..9` quick-switch, `Delete` clear all, `Esc` close
+**City switcher:** type to filter your recent places or search for a new one, `Enter` go, `↑`/`↓` pick, `1..9` quick-switch, `Delete` remove the picked place, `Ctrl+Z` bring it back, `Esc` close
 
 Recent-location navigation wraps around, and searches keep the picker open so you can refine input without reopening it.
 
@@ -179,7 +179,7 @@ If a fetch fails, the error state now shows direct keyboard actions so recovery 
 
 ## Configuration
 
-Settings persist to `~/.config/terminal-weather/settings.json`. Override the directory with `TERMINAL_WEATHER_CONFIG_DIR`. The legacy `ATMOS_TUI_CONFIG_DIR` name still works for compatibility.
+Settings persist to `~/.config/terminal-weather/settings.json`. A value that the app cannot read falls back to its default, and the file as it was is kept as `settings.json.bak`. Override the directory with `TERMINAL_WEATHER_CONFIG_DIR`. The legacy `ATMOS_TUI_CONFIG_DIR` name still works for compatibility.
 
 Persisted values include units, theme, motion mode, thunder flash, icon mode, inline hints, command bar enabled/disabled, hourly view, hero visual, sound and volume, refresh interval, recent locations, and update-check metadata (`last_update_check_unix`, `last_seen_latest_version`).
 

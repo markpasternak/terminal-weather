@@ -33,6 +33,8 @@ pub(super) struct Place {
     pub location: Location,
     /// What tells it apart from other places with its name.
     pub detail: String,
+    /// The digit that goes there.
+    pub digit: Option<usize>,
 }
 
 /// Draws the cards from top to bottom and returns the rows they took.
@@ -57,22 +59,17 @@ pub(super) fn render(
         if selected == Some(index) {
             frame.buffer_mut().set_style(card, pane.selected());
         }
-        render_card(frame, card, pane, (index, place), state);
+        render_card(frame, card, pane, place, state);
         y += rows;
     }
     y.min(area.bottom()) - area.y
 }
 
-fn render_card(
-    frame: &mut Frame,
-    area: Rect,
-    pane: &Pane,
-    (index, place): (usize, &Place),
-    state: &AppState,
-) {
+fn render_card(frame: &mut Frame, area: Rect, pane: &Pane, place: &Place, state: &AppState) {
     let forecast = recent_forecast(state, &place.location);
-    let number = Line::styled(format!(" {} ", index + 1), pane.key());
-    frame.render_widget(number, area);
+    if let Some(digit) = place.digit {
+        frame.render_widget(Line::styled(format!(" {digit} "), pane.key()), area);
+    }
     let mut text = Rect {
         x: area.x + 3,
         width: area.width.saturating_sub(4),
@@ -195,6 +192,7 @@ mod tests {
                     ..here.clone()
                 },
                 detail: format!("detail {}", index + 1),
+                digit: Some(index as usize + 1),
             })
             .collect();
         let mut terminal = Terminal::new(TestBackend::new(70, height)).expect("terminal");

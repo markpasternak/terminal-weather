@@ -368,7 +368,7 @@ impl AppState {
         self.city_picker_open = true;
         self.city_query.clear();
         self.city_history_selected = 0;
-        self.city_status = Some("Type a city and press Enter, or pick from history".to_string());
+        self.city_status = None;
         self.command_bar.close();
     }
 
