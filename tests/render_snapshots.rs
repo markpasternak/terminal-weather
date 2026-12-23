@@ -27,49 +27,26 @@ fn fixture_bundle_with_aqi(code: u8) -> terminal_weather::domain::weather::Forec
     shared_fixture_bundle_with_aqi(FixtureProfile::Snapshot, code)
 }
 
+fn render_state_to_string(width: u16, height: u16, state: &AppState, cli: &Cli) -> String {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+    terminal
+        .draw(|frame| ui::render(frame, state, cli))
+        .expect("draw");
+    let buffer = terminal.backend().buffer();
+    let row = |y| {
+        let symbols = (0..width).map(|x| buffer[(x, y)].symbol());
+        symbols.collect::<String>().trim_end().to_string()
+    };
+    (0..height).map(row).collect::<Vec<_>>().join("\n")
+}
+
 fn render_to_string(width: u16, height: u16, weather_code: u8) -> String {
     let cli = cli();
     let mut state = ready_state_with_weather(&cli, fixture_bundle(weather_code));
     // The other views have snapshots of their own.
     state.hourly_view_mode = HourlyViewMode::Table;
 
-    let backend = TestBackend::new(width, height);
-    let mut terminal = Terminal::new(backend).unwrap();
-    terminal
-        .draw(|frame| ui::render(frame, &state, &cli))
-        .expect("draw");
-
-    let buffer = terminal.backend().buffer().clone();
-    let mut lines = Vec::new();
-    for y in 0..height {
-        let mut line = String::new();
-        for x in 0..width {
-            line.push_str(buffer[(x, y)].symbol());
-        }
-        lines.push(line.trim_end().to_string());
-    }
-
-    lines.join("\n")
-}
-
-fn render_state_to_string(width: u16, height: u16, state: &AppState, cli: &Cli) -> String {
-    let backend = TestBackend::new(width, height);
-    let mut terminal = Terminal::new(backend).unwrap();
-    terminal
-        .draw(|frame| ui::render(frame, state, cli))
-        .expect("draw");
-
-    let buffer = terminal.backend().buffer().clone();
-    let mut lines = Vec::new();
-    for y in 0..height {
-        let mut line = String::new();
-        for x in 0..width {
-            line.push_str(buffer[(x, y)].symbol());
-        }
-        lines.push(line.trim_end().to_string());
-    }
-
-    lines.join("\n")
+    render_state_to_string(width, height, &state, &cli)
 }
 
 fn render_with_hourly_mode_to_string(
@@ -83,23 +60,7 @@ fn render_with_hourly_mode_to_string(
     state.settings.hourly_view = mode;
     state.hourly_view_mode = mode;
 
-    let backend = TestBackend::new(width, height);
-    let mut terminal = Terminal::new(backend).unwrap();
-    terminal
-        .draw(|frame| ui::render(frame, &state, &cli))
-        .expect("draw");
-
-    let buffer = terminal.backend().buffer().clone();
-    let mut lines = Vec::new();
-    for y in 0..height {
-        let mut line = String::new();
-        for x in 0..width {
-            line.push_str(buffer[(x, y)].symbol());
-        }
-        lines.push(line.trim_end().to_string());
-    }
-
-    lines.join("\n")
+    render_state_to_string(width, height, &state, &cli)
 }
 
 fn render_help_to_string(width: u16, height: u16, weather_code: u8) -> String {
@@ -107,23 +68,7 @@ fn render_help_to_string(width: u16, height: u16, weather_code: u8) -> String {
     let mut state = ready_state_with_weather(&cli, fixture_bundle(weather_code));
     state.help_open = true;
 
-    let backend = TestBackend::new(width, height);
-    let mut terminal = Terminal::new(backend).unwrap();
-    terminal
-        .draw(|frame| ui::render(frame, &state, &cli))
-        .expect("draw");
-
-    let buffer = terminal.backend().buffer().clone();
-    let mut lines = Vec::new();
-    for y in 0..height {
-        let mut line = String::new();
-        for x in 0..width {
-            line.push_str(buffer[(x, y)].symbol());
-        }
-        lines.push(line.trim_end().to_string());
-    }
-
-    lines.join("\n")
+    render_state_to_string(width, height, &state, &cli)
 }
 
 #[test]
@@ -175,7 +120,7 @@ fn small_terminal_still_renders_main_ui() {
 #[test]
 fn below_minimum_terminal_shows_resize_guidance() {
     let rendered = render_to_string(19, 9, 0);
-    assert!(rendered.contains("terminal-weather"));
+    assert!(rendered.contains("20x10 for more"));
     assert!(!rendered.contains("Current"));
 }
 

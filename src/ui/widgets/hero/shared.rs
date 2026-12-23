@@ -1,5 +1,11 @@
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss
+)]
+
 use chrono::Local;
-use ratatui::style::Color;
+use ratatui::{style::Color, text::Line};
 use std::fmt::Write as _;
 
 use crate::{
@@ -8,6 +14,25 @@ use crate::{
     resilience::freshness::FreshnessState,
     ui::theme::Theme,
 };
+
+/// Lets text settle into place after a change: rows come in one by one, from
+/// `least` of them on, while all of them rise by `rise` rows.
+pub(super) fn reveal_lines(
+    lines: Vec<Line<'static>>,
+    progress: Option<f32>,
+    least: f32,
+    rise: f32,
+) -> Vec<Line<'static>> {
+    let progress = progress.unwrap_or(1.0).clamp(0.0, 1.0);
+    if progress >= 0.999 {
+        return lines;
+    }
+    let visible = ((lines.len() as f32) * progress.max(least)).ceil() as usize;
+    let above = ((1.0 - progress) * rise).round() as usize;
+    let mut revealed = vec![Line::default(); above];
+    revealed.extend(lines.into_iter().take(visible.max(1)));
+    revealed
+}
 
 pub(super) fn last_updated_label(state: &AppState, weather: &ForecastBundle) -> String {
     let timezone = weather.location.timezone.as_deref().unwrap_or("--");
@@ -107,7 +132,16 @@ pub(super) fn aqi_color(theme: Theme, category: AirQualityCategory, available: b
 
 #[cfg(test)]
 mod tests {
-    use super::summarize_error;
+    use super::{Line, reveal_lines, summarize_error};
+
+    #[test]
+    fn text_settles_into_place() {
+        let lines = vec![Line::from("a"), Line::from("b"), Line::from("c")];
+        assert_eq!(reveal_lines(lines.clone(), None, 0.3, 2.0), lines);
+        let start = reveal_lines(lines.clone(), Some(0.0), 0.3, 2.0);
+        assert_eq!(start, [Line::default(), Line::default(), Line::from("a")]);
+        assert_eq!(reveal_lines(lines.clone(), Some(1.0), 0.3, 2.0), lines);
+    }
 
     #[test]
     fn summarize_error_keeps_short_first_line() {

@@ -1,12 +1,117 @@
-use crate::domain::weather::HourlyForecast;
+//! The numbers of the hero panel, which both of its layouts print.
+
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss
+)]
+
+use ratatui::{
+    style::{Color, Modifier, Style},
+    text::Span,
+};
+
+use super::shared::{aqi_color, aqi_summary, next_precip_probability};
+use crate::{
+    domain::weather::{
+        ForecastBundle, HourlyForecast, Units, convert_temp, round_temp, round_wind_speed,
+    },
+    ui::theme::Theme,
+};
+
+/// One number with its name.
+#[derive(Debug, Clone)]
+pub(super) struct Metric {
+    label: &'static str,
+    value: String,
+    color: Color,
+}
+
+impl Metric {
+    pub(super) fn new(label: &'static str, value: impl Into<String>, color: Color) -> Self {
+        Self {
+            label,
+            value: value.into(),
+            color,
+        }
+    }
+
+    pub(super) fn width(&self) -> usize {
+        self.label.chars().count() + 1 + self.value.chars().count()
+    }
+
+    pub(super) fn spans(&self, theme: Theme, emphasis: Modifier) -> [Span<'static>; 2] {
+        let label = Style::default().fg(theme.muted_text);
+        let value = Style::default().fg(self.color).add_modifier(emphasis);
+        [
+            Span::styled(format!("{} ", self.label), label),
+            Span::styled(self.value.clone(), value),
+        ]
+    }
+}
+
+/// The weather right now, in the colours and words of the hero panel.
+#[derive(Debug)]
+pub(super) struct WeatherMetrics {
+    pub(super) feels: Metric,
+    pub(super) dew: String,
+    pub(super) wind: String,
+    pub(super) wind_dir: &'static str,
+    pub(super) wind_arrow: char,
+    pub(super) visibility: Metric,
+    pub(super) pressure: String,
+    pub(super) pressure_trend: &'static str,
+    pub(super) humidity: Metric,
+    pub(super) cloud: Metric,
+    pub(super) cloud_layers: String,
+    pub(super) uv: Metric,
+    pub(super) rain_chance: String,
+    pub(super) aqi: Metric,
+}
+
+impl WeatherMetrics {
+    pub(super) fn new(weather: &ForecastBundle, units: Units, theme: Theme) -> Self {
+        let now = &weather.current;
+        let degrees = |celsius| format!("{}°", round_temp(convert_temp(celsius, units)));
+        let percent = |share: f32| format!("{}%", share.round() as i32);
+        let uv = weather.daily.first().and_then(|day| day.uv_index_max);
+        let (low, mid, high) =
+            cloud_layers_from_hourly(&weather.hourly).unwrap_or((None, None, None));
+        let (aqi, category, available) = aqi_summary(weather);
+        Self {
+            feels: Metric::new("Feels", degrees(now.apparent_temperature_c), theme.text),
+            dew: degrees(now.dew_point_2m_c),
+            wind: format!(
+                "{}/{} m/s",
+                round_wind_speed(now.wind_speed_10m),
+                round_wind_speed(now.wind_gusts_10m)
+            ),
+            wind_dir: compass(now.wind_direction_10m),
+            wind_arrow: wind_arrow(now.wind_direction_10m),
+            visibility: Metric::new(
+                "Visibility",
+                format_visibility(now.visibility_m),
+                theme.accent,
+            ),
+            pressure: (now.pressure_msl_hpa.round() as i32).to_string(),
+            pressure_trend: pressure_trend_marker(&weather.hourly),
+            humidity: Metric::new("Humidity", percent(now.relative_humidity_2m), theme.info),
+            cloud: Metric::new("Cloud", percent(now.cloud_cover), theme.landmark_neutral),
+            cloud_layers: format_cloud_layers(low, mid, high),
+            uv: Metric::new(
+                "UV",
+                uv.map_or_else(|| "--".to_string(), |value| format!("{value:.1}")),
+                theme.warning,
+            ),
+            rain_chance: next_precip_probability(&weather.hourly),
+            aqi: Metric::new("AQI", aqi, aqi_color(theme, category, available)),
+        }
+    }
+}
 
 pub fn compass(deg: f32) -> &'static str {
     const DIRS: [&str; 8] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-    let mut idx = ((deg.rem_euclid(360.0) / 45.0).round() as usize) % 8;
-    if idx >= DIRS.len() {
-        idx = 0;
-    }
-    DIRS[idx]
+    DIRS[(deg.rem_euclid(360.0) / 45.0).round() as usize % DIRS.len()]
 }
 
 /// Points where the wind blows to. `deg` is where it comes from.
@@ -89,9 +194,10 @@ pub fn format_cloud_layers(low: Option<f32>, mid: Option<f32>, high: Option<f32>
 }
 
 fn format_pct(value: Option<f32>) -> String {
-    value
-        .map(|v| format!("{:>2}", v.round() as i32))
-        .unwrap_or_else(|| "--".to_string())
+    value.map_or_else(
+        || "--".to_string(),
+        |percent| format!("{:>2}", percent.round() as i32),
+    )
 }
 
 fn average(values: &[f32]) -> Option<f32> {
@@ -115,22 +221,8 @@ mod tests {
             .unwrap();
         HourlyForecast {
             time,
-            temperature_2m_c: None,
-            weather_code: None,
-            is_day: None,
-            relative_humidity_2m: None,
-            precipitation_probability: None,
-            precipitation_mm: None,
-            rain_mm: None,
-            snowfall_cm: None,
-            wind_speed_10m: None,
-            wind_gusts_10m: None,
             pressure_msl_hpa: pressure,
-            visibility_m: None,
-            cloud_cover: None,
-            cloud_cover_low: None,
-            cloud_cover_mid: None,
-            cloud_cover_high: None,
+            ..HourlyForecast::default()
         }
     }
 
@@ -216,5 +308,26 @@ mod tests {
         let out = format_cloud_layers(Some(20.0), None, Some(60.0));
         assert!(out.contains("--"));
         assert!(out.contains('%'));
+    }
+
+    #[test]
+    fn compass_rounds_directions() {
+        assert_eq!(compass(0.0), "N");
+        assert_eq!(compass(44.0), "NE");
+        assert_eq!(compass(225.0), "SW");
+    }
+
+    #[test]
+    fn wind_arrow_points_downwind() {
+        assert_eq!(wind_arrow(270.0), '→');
+        assert_eq!(wind_arrow(0.0), '↓');
+        assert_eq!(wind_arrow(-45.0), '↘');
+    }
+
+    #[test]
+    fn format_visibility_formats_km() {
+        assert_eq!(format_visibility(12_345.0), "12.3km");
+        assert_eq!(format_visibility(20_100.0), "20km");
+        assert_eq!(format_visibility(-1.0), "--");
     }
 }

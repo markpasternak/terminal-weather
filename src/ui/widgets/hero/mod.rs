@@ -2,6 +2,7 @@ pub mod background;
 mod dials;
 mod header;
 pub mod landmark_panel;
+mod metrics;
 pub(super) mod scene_panel;
 mod shared;
 #[cfg(test)]
@@ -12,8 +13,7 @@ pub mod weather_expanded;
 use crate::ui::widgets::shared::panel_block;
 use crate::{
     app::state::AppState,
-    cli::Cli,
-    domain::weather::WeatherCategory,
+    domain::weather::{ForecastBundle, WeatherCategory},
     ui::{
         animation::{CloudDensity, UiMotionContext, VisibilityBand},
         motion_context,
@@ -44,7 +44,7 @@ fn inset_rect(r: Rect, dw: u16, dh: u16) -> Rect {
     }
 }
 
-pub fn render(frame: &mut Frame, area: Rect, state: &AppState, _cli: &Cli) {
+pub fn render(frame: &mut Frame, area: Rect, state: &AppState, bundle: &ForecastBundle) {
     let theme = resolved_theme(state);
     let inner = panel_block().inner(area);
     let capability = detect_color_capability(state.color_mode);
@@ -88,11 +88,10 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, _cli: &Cli) {
     frame.render_widget(block, area);
 
     let left_area = left_weather_area(columns[0]);
-    render_weather_info(frame, left_area, state, theme);
+    render_weather_info(frame, left_area, state, bundle, theme);
 
     if columns.len() > 1 && !has_scene {
-        let is_day = state.weather.as_ref().is_some_and(|w| w.current.is_day);
-        render_right_landmark(frame, columns[1], state, is_day, theme);
+        render_right_landmark(frame, columns[1], state, bundle, theme);
     }
 }
 
@@ -279,7 +278,7 @@ fn render_right_landmark(
     frame: &mut Frame,
     right_column: Rect,
     state: &AppState,
-    is_day: bool,
+    bundle: &ForecastBundle,
     theme: crate::ui::theme::Theme,
 ) {
     let separator = Block::default()
@@ -297,5 +296,5 @@ fn render_right_landmark(
     } else {
         right_inner
     };
-    render_landmark(frame, right_content, state, is_day, theme);
+    render_landmark(frame, right_content, state, bundle, theme);
 }

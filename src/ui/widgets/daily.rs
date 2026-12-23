@@ -15,68 +15,28 @@ use ratatui::{
 use crate::ui::widgets::{scene::scene_colors, shared::panel_block};
 use crate::{
     app::state::{AppState, PanelFocus},
-    cli::{Cli, IconMode},
+    cli::IconMode,
     domain::weather::{
         DailyForecast, ForecastBundle, Units, convert_temp, round_temp, weather_code_to_category,
         weather_icon,
     },
     ui::{
-        motion_context,
         narrative::build_narrative,
         theme::{icon_color, resolved_theme, temp_color},
     },
 };
 
 mod layout;
-mod loading;
 mod summary;
 mod table;
 mod week;
 
 use layout::DailyLayout;
-use loading::render_loading_daily;
 use table::{build_daily_table, render_daily_table_and_summary};
 
 use summary::utils::short_weekday;
 
-pub fn render(frame: &mut Frame, area: Rect, state: &AppState, _cli: &Cli) {
-    match state.weather.as_ref() {
-        Some(bundle) => render_daily_with_bundle(frame, area, state, bundle),
-        None => render_daily_loading(frame, area, state),
-    }
-}
-
-fn render_daily_loading(frame: &mut Frame, area: Rect, state: &AppState) {
-    let theme = resolved_theme(state);
-    let panel_style = Style::default().fg(theme.text).bg(theme.surface_alt);
-    let block = panel_block()
-        .title(
-            if state.panel_focus == crate::app::state::PanelFocus::Daily {
-                "▶ 7-Day"
-            } else {
-                "7-Day"
-            },
-        )
-        .style(panel_style)
-        .border_style(Style::default().fg(theme.border).bg(theme.surface_alt));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    render_loading_daily(
-        frame,
-        inner,
-        motion_context(state, "daily-loading"),
-        panel_style,
-        theme.accent,
-        theme.muted_text,
-    );
-}
-
-fn render_daily_with_bundle(
-    frame: &mut Frame,
-    area: Rect,
-    state: &AppState,
-    bundle: &ForecastBundle,
-) {
+pub fn render(frame: &mut Frame, area: Rect, state: &AppState, bundle: &ForecastBundle) {
     let (layout, theme, panel_style, inner) = prepare_daily_bundle_panel(frame, area, state);
     let content_area = render_daily_context_strip(frame, inner, state, bundle, theme);
     if let Some(colors) = scene_colors(state)

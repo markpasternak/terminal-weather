@@ -16,7 +16,6 @@ use ratatui::{
 use crate::ui::widgets::{scene::scene_colors, shared::panel_block};
 use crate::{
     app::state::{AppState, PanelFocus},
-    cli::Cli,
     domain::weather::{
         Daypart, DaypartSummary, ForecastBundle, HourlyForecast, HourlyViewMode, Units,
         convert_temp, round_temp, summarize_dayparts, weather_code_to_category, weather_icon,
@@ -37,45 +36,7 @@ use daypart::render_daypart_cards;
 use table::render_table_mode;
 use timeline::{render_chart_metrics, render_temp_precip_timeline};
 
-pub fn render(frame: &mut Frame, area: Rect, state: &AppState, _cli: &Cli) {
-    if let Some(bundle) = &state.weather {
-        render_hourly_with_bundle(frame, area, state, bundle);
-    } else {
-        render_hourly_loading(frame, area, state);
-    }
-}
-
-fn render_hourly_loading(frame: &mut Frame, area: Rect, state: &AppState) {
-    let theme = resolved_theme(state);
-    let panel_style = Style::default().fg(theme.text).bg(theme.surface);
-    let block = panel_block()
-        .title(
-            if state.panel_focus == crate::app::state::PanelFocus::Hourly {
-                "▶ Hourly"
-            } else {
-                "Hourly"
-            },
-        )
-        .style(panel_style)
-        .border_style(Style::default().fg(theme.border).bg(theme.surface));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    render_loading_placeholder(
-        frame,
-        inner,
-        motion_context(state, "hourly-loading"),
-        panel_style,
-        theme.accent,
-        theme.muted_text,
-    );
-}
-
-fn render_hourly_with_bundle(
-    frame: &mut Frame,
-    area: Rect,
-    state: &AppState,
-    bundle: &ForecastBundle,
-) {
+pub fn render(frame: &mut Frame, area: Rect, state: &AppState, bundle: &ForecastBundle) {
     let theme = resolved_theme(state);
     let panel_style = Style::default().fg(theme.text).bg(theme.surface);
     let focused = state.panel_focus == PanelFocus::Hourly;
@@ -95,7 +56,7 @@ fn render_hourly_with_bundle(
     let slice = hourly_slice(bundle, state.hourly_offset, area.width);
     let title = hourly_panel_title(effective_mode, &slice, focused);
     let inner = render_hourly_block(frame, area, title, panel_style, theme);
-    if render_empty_hourly_slice(frame, inner, state, &slice, panel_style, theme) {
+    if slice.is_empty() {
         return;
     }
 
@@ -138,28 +99,6 @@ fn render_hourly_block(
     let inner = block.inner(area);
     frame.render_widget(block, area);
     inner
-}
-
-fn render_empty_hourly_slice(
-    frame: &mut Frame,
-    inner: Rect,
-    state: &AppState,
-    slice: &[&HourlyForecast],
-    panel_style: Style,
-    theme: Theme,
-) -> bool {
-    if !slice.is_empty() {
-        return false;
-    }
-    render_loading_placeholder(
-        frame,
-        inner,
-        motion_context(state, "hourly-empty"),
-        panel_style,
-        theme.accent,
-        theme.muted_text,
-    );
-    true
 }
 
 fn render_hourly_context_strip(
@@ -207,7 +146,7 @@ fn compact_chart_context_line(
     let next_change = shorten_next_change(&narrative.next_change);
     let freshness = chart_freshness_summary(state);
     let raw = format!("{action}  |  {next_change}  |  {freshness}");
-    truncate_with_ellipsis(&raw, width as usize)
+    crate::ui::narrative::truncate_with_ellipsis(&raw, usize::from(width))
 }
 
 fn shorten_next_change(next_change: &str) -> String {
@@ -238,29 +177,6 @@ fn offline_freshness_label(state: &AppState) -> String {
     state.refresh_meta.retry_in_seconds().map_or_else(
         || "Offline".to_string(),
         |retry| format!("Offline retry {retry}s"),
-    )
-}
-
-fn truncate_with_ellipsis(input: &str, max_chars: usize) -> String {
-    if max_chars == 0 {
-        return String::new();
-    }
-    let count = input.chars().count();
-    if count <= max_chars {
-        return input.to_string();
-    }
-    if max_chars <= 3 {
-        return ".".repeat(max_chars);
-    }
-
-    input.char_indices().nth(max_chars - 3).map_or_else(
-        || input.to_string(),
-        |(byte_idx, _)| {
-            let mut out = String::with_capacity(byte_idx + 3);
-            out.push_str(&input[..byte_idx]);
-            out.push_str("...");
-            out
-        },
     )
 }
 
@@ -380,55 +296,6 @@ fn render_chart_mode(
     let timeline_stats = render_temp_precip_timeline(frame, chunks[0], slice, theme, state.units);
     render_chart_metrics(frame, chunks[1], timeline_stats, theme);
     true
-}
-
-fn render_loading_placeholder(
-    frame: &mut Frame,
-    area: Rect,
-    motion: crate::ui::animation::UiMotionContext,
-    panel_style: Style,
-    accent: Color,
-    muted: Color,
-) {
-    if area.height == 0 || area.width == 0 {
-        return;
-    }
-    let slots = (usize::from(area.width) / 6).max(4);
-    let row1 = (0..slots)
-        .map(|idx| {
-            let wave = motion
-                .lane("hourly-loading")
-                .pulse(motion.elapsed_seconds, 1.0, idx as u64);
-            if wave > 0.82 {
-                '◆'
-            } else if wave > 0.68 {
-                '◇'
-            } else {
-                '·'
-            }
-        })
-        .collect::<String>();
-    let row2 = (0..slots)
-        .map(|i| {
-            let wave =
-                motion
-                    .lane("hourly-loading-bottom")
-                    .pulse(motion.elapsed_seconds, 0.7, i as u64);
-            if wave > 0.62 { '◦' } else { ' ' }
-        })
-        .collect::<String>();
-
-    let placeholder_rows = [
-        Row::new(vec![
-            Cell::from("Loading timeline").style(Style::default().fg(accent)),
-        ]),
-        Row::new(vec![Cell::from(row1).style(Style::default().fg(muted))]),
-        Row::new(vec![Cell::from(row2).style(Style::default().fg(accent))]),
-    ];
-    let table = Table::new(placeholder_rows, [Constraint::Min(1)])
-        .column_spacing(1)
-        .style(panel_style);
-    frame.render_widget(table, area);
 }
 
 #[cfg(test)]

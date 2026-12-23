@@ -15,19 +15,17 @@ use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
     style::{Modifier, Style},
-    text::{Line, Span},
+    text::Line,
     widgets::Paragraph,
 };
 
-use crate::ui::widgets::shared::panel_block;
 use crate::{
     app::state::{AppMode, AppState},
     cli::Cli,
-    domain::weather::{HourlyViewMode, weather_label_for_time},
+    domain::weather::{ForecastBundle, HourlyViewMode},
     resilience::freshness::FreshnessState,
     ui::{
         animation::{SeededMotion, UiMotionContext},
-        narrative::build_narrative,
         theme::resolved_theme,
     },
 };
@@ -63,16 +61,13 @@ pub fn motion_context(state: &AppState, lane: &str) -> UiMotionContext {
 
 pub fn render(frame: &mut Frame, state: &AppState, cli: &Cli) {
     let area = frame.area();
-    let theme = resolved_theme(state);
-
     if area.width < MIN_RENDER_WIDTH || area.height < MIN_RENDER_HEIGHT {
-        if !widgets::waiting::render_tiny(frame, area, state) {
-            render_small_terminal_hint(frame, area, theme, state);
-        }
+        widgets::waiting::render_tiny(frame, area, state);
         return;
     }
-    if !widgets::waiting::render(frame, area, state) {
-        render_weather(frame, area, state, cli);
+    match &state.weather {
+        Some(bundle) => render_weather(frame, area, state, bundle),
+        None => widgets::waiting::render(frame, area, state),
     }
     if state.command_bar.open && !has_modal_overlay(state) {
         let last_row = Rect::new(area.x, area.bottom() - 1, area.width, 1);
@@ -81,96 +76,14 @@ pub fn render(frame: &mut Frame, state: &AppState, cli: &Cli) {
     render_modal_overlay(frame, area, state, cli);
 }
 
-fn render_weather(frame: &mut Frame, area: Rect, state: &AppState, cli: &Cli) {
+fn render_weather(frame: &mut Frame, area: Rect, state: &AppState, bundle: &ForecastBundle) {
     let content_area = content_area_with_footer(frame, area, state);
-    let alerts = state
-        .weather
-        .as_ref()
-        .map(|bundle| crate::domain::alerts::scan_alerts(bundle, state.units))
-        .unwrap_or_default();
     if !widgets::full_screen::hides_panels(state) {
-        render_main_panels(frame, content_area, state, cli, &alerts);
+        render_main_panels(frame, content_area, state, bundle);
     }
     widgets::full_screen::render(frame, area, state);
     render_status_badge(frame, content_area, state);
     widgets::notice::render(frame, area, state);
-}
-
-fn render_small_terminal_hint(
-    frame: &mut Frame,
-    area: Rect,
-    theme: crate::ui::theme::Theme,
-    state: &AppState,
-) {
-    let warning = Paragraph::new(small_terminal_hint_lines(
-        area.width.saturating_sub(2),
-        theme,
-        state,
-    ))
-    .style(Style::default().fg(theme.text).bg(theme.surface))
-    .block(
-        panel_block()
-            .title("terminal weather")
-            .style(Style::default().fg(theme.text).bg(theme.surface))
-            .border_style(Style::default().fg(theme.border).bg(theme.surface)),
-    );
-    frame.render_widget(warning, area);
-}
-
-fn small_terminal_hint_lines(
-    inner_width: u16,
-    theme: crate::ui::theme::Theme,
-    state: &AppState,
-) -> Vec<Line<'static>> {
-    let mut lines = compact_logo_lines(inner_width)
-        .into_iter()
-        .map(|line| {
-            Line::from(line).style(
-                Style::default()
-                    .fg(theme.accent)
-                    .add_modifier(Modifier::BOLD),
-            )
-        })
-        .collect::<Vec<_>>();
-    lines.push(Line::from(""));
-    append_small_terminal_weather(&mut lines, state);
-    lines.extend([
-        Line::from("Too small for full render"),
-        Line::from(format!("Need {MIN_RENDER_WIDTH}x{MIN_RENDER_HEIGHT}+")),
-        Line::from(""),
-        small_terminal_tip_line(theme),
-    ]);
-    lines
-}
-
-fn append_small_terminal_weather(lines: &mut Vec<Line<'static>>, state: &AppState) {
-    let Some(weather) = &state.weather else {
-        return;
-    };
-    lines.push(Line::from(format!(
-        "{}° {}",
-        weather.current_temp(state.units),
-        weather_label_for_time(weather.current.weather_code, weather.current.is_day)
-    )));
-    let narrative = build_narrative(state, weather);
-    lines.push(Line::from(narrative.now_action));
-    lines.push(Line::from(format!(
-        "{} Confidence {} · {}",
-        narrative.confidence_symbol,
-        narrative.confidence.label(),
-        narrative.reliability
-    )));
-}
-
-fn small_terminal_tip_line(theme: crate::ui::theme::Theme) -> Line<'static> {
-    Line::from(vec![
-        Span::styled("Tip: press ", Style::default().fg(theme.muted_text)),
-        Span::styled(
-            "Q",
-            Style::default().fg(theme.text).add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(" to quit", Style::default().fg(theme.muted_text)),
-    ])
 }
 
 fn content_area_with_footer(frame: &mut Frame, area: Rect, state: &AppState) -> Rect {
@@ -196,38 +109,21 @@ fn render_main_panels(
     frame: &mut Frame,
     content_area: Rect,
     state: &AppState,
-    cli: &Cli,
-    alerts: &[crate::domain::alerts::WeatherAlert],
+    bundle: &ForecastBundle,
 ) {
     let draws_scenes = widgets::draws_scenes(state);
-    let constraints = panel_constraints(content_area, state.hourly_view_mode, draws_scenes);
-    let alert_height = crate::ui::widgets::alerts::alert_row_height(alerts);
+    let [hero, hourly, daily] =
+        panel_constraints(content_area, state.hourly_view_mode, draws_scenes);
+    let alerts = crate::domain::alerts::scan_alerts(bundle, state.units);
+    let alert_rows = Constraint::Length(widgets::alerts::alert_row_height(&alerts));
+    let rows = Layout::vertical([hero, alert_rows, hourly, daily]).split(content_area);
 
-    if alert_height > 0 {
-        let chunks = Layout::default()
-            .direction(Direction::Vertical)
-            .constraints([
-                constraints[0],
-                Constraint::Length(alert_height),
-                constraints[1],
-                constraints[2],
-            ])
-            .split(content_area);
-
-        widgets::hero::render(frame, chunks[0], state, cli);
-        widgets::alerts::render(frame, chunks[1], alerts, state);
-        widgets::hourly::render(frame, chunks[2], state, cli);
-        widgets::daily::render(frame, chunks[3], state, cli);
-        return;
+    widgets::hero::render(frame, rows[0], state, bundle);
+    if !alerts.is_empty() {
+        widgets::alerts::render(frame, rows[1], &alerts, state);
     }
-
-    let chunks = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints(constraints)
-        .split(content_area);
-    widgets::hero::render(frame, chunks[0], state, cli);
-    widgets::hourly::render(frame, chunks[1], state, cli);
-    widgets::daily::render(frame, chunks[2], state, cli);
+    widgets::hourly::render(frame, rows[2], state, bundle);
+    widgets::daily::render(frame, rows[3], state, bundle);
 }
 
 fn render_modal_overlay(frame: &mut Frame, area: Rect, state: &AppState, cli: &Cli) {
@@ -239,21 +135,6 @@ fn render_modal_overlay(frame: &mut Frame, area: Rect, state: &AppState, cli: &C
         widgets::city_picker::render(frame, area, state);
     } else if state.help_open {
         widgets::help::render(frame, area, state, cli);
-    }
-}
-
-fn compact_logo_lines(inner_width: u16) -> Vec<&'static str> {
-    if inner_width >= 16 {
-        vec![
-            "terminal-weather",
-            " .--.   .--.   ",
-            " (tw)---(wx)   ",
-            " '--'   '--'   ",
-        ]
-    } else if inner_width >= 8 {
-        vec!["terminal", "weather", "[ tw ]"]
-    } else {
-        vec!["tw"]
     }
 }
 
