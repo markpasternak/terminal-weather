@@ -7,13 +7,13 @@
 use chrono::{Datelike, Timelike};
 use ratatui::{
     Frame,
-    layout::{Alignment, Constraint, Layout, Rect},
+    layout::{Alignment, Constraint, Layout, Margin, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Cell, Paragraph, Row, Table},
 };
 
-use crate::ui::widgets::shared::panel_block;
+use crate::ui::widgets::{scene::scene_colors, shared::panel_block};
 use crate::{
     app::state::{AppState, PanelFocus},
     cli::Cli,
@@ -23,11 +23,13 @@ use crate::{
         weather_label_for_time,
     },
     ui::layout::visible_hour_count,
-    ui::theme::{Theme, icon_color, resolved_theme, temp_color},
+    ui::theme::{ColorCapability, Theme, icon_color, resolved_theme, temp_color},
     ui::{motion_context, narrative::build_narrative},
 };
 
 mod daypart;
+mod parts;
+mod sky;
 mod table;
 mod timeline;
 
@@ -76,13 +78,22 @@ fn render_hourly_with_bundle(
 ) {
     let theme = resolved_theme(state);
     let panel_style = Style::default().fg(theme.text).bg(theme.surface);
+    let focused = state.panel_focus == PanelFocus::Hourly;
+    if let Some(colors) = sky_colors(state, bundle, area) {
+        let hours = sky::shown(state, bundle, area.width - 2);
+        let title = hourly_panel_title(
+            state.hourly_view_mode,
+            &hours.iter().collect::<Vec<_>>(),
+            focused,
+        );
+        let inner = render_hourly_block(frame, area, title, panel_style, theme);
+        let with_cards = state.hourly_view_mode == HourlyViewMode::Hybrid;
+        sky::render(frame, inner, state, bundle, (theme, colors), with_cards);
+        return;
+    }
     let effective_mode = effective_hourly_mode(state.hourly_view_mode, area);
     let slice = hourly_slice(bundle, state.hourly_offset, area.width);
-    let title = hourly_panel_title(
-        effective_mode,
-        &slice,
-        state.panel_focus == crate::app::state::PanelFocus::Hourly,
-    );
+    let title = hourly_panel_title(effective_mode, &slice, focused);
     let inner = render_hourly_block(frame, area, title, panel_style, theme);
     if render_empty_hourly_slice(frame, inner, state, &slice, panel_style, theme) {
         return;
@@ -99,6 +110,18 @@ fn render_hourly_with_bundle(
         theme,
         effective_mode,
     );
+}
+
+/// The colours for the chart as a sky, or `None` when another view is wanted or
+/// there is no room for one.
+fn sky_colors(state: &AppState, bundle: &ForecastBundle, area: Rect) -> Option<ColorCapability> {
+    let inner = area.inner(Margin::new(1, 1));
+    let wanted = match state.hourly_view_mode {
+        HourlyViewMode::Table => false,
+        HourlyViewMode::Hybrid => sky::fits(inner, bundle) && inner.height >= 8,
+        HourlyViewMode::Chart => sky::fits(inner, bundle),
+    };
+    scene_colors(state).filter(|_| wanted)
 }
 
 fn render_hourly_block(

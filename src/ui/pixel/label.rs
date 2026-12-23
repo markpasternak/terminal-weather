@@ -1,6 +1,12 @@
 //! Text on top of a scene that has already been drawn.
 
-use ratatui::{buffer::Buffer, layout::Rect, style::Modifier};
+use ratatui::{
+    Frame,
+    buffer::{Buffer, Cell},
+    layout::Rect,
+    style::Modifier,
+    widgets::Widget,
+};
 
 use super::Rgb;
 use crate::ui::theme::ColorCapability;
@@ -24,14 +30,7 @@ pub fn write_over(
         let Some(cell) = buf.cell_mut((x, y)) else {
             continue;
         };
-        let behind = Rgb::from_color(cell.bg).unwrap_or_default();
-        // Only blocks are part of the picture. A star or a drop just goes.
-        let is_block = cell
-            .symbol()
-            .starts_with(|symbol| ('▀'..='▟').contains(&symbol));
-        let scene = Rgb::from_color(cell.fg)
-            .filter(|_| is_block)
-            .map_or(behind, |fg| behind.mix(fg, 0.5));
+        let scene = scene_color(cell);
         // Bright skies need more shade under the text than a night does.
         let shade = scene.mix(SHADE, 0.18 + scene.luma() / 255.0 * 0.55);
         cell.set_char(symbol)
@@ -41,10 +40,40 @@ pub fn write_over(
     }
 }
 
+/// Draws a widget onto a dimmed scene, which goes on around and behind its text.
+pub fn lay_over(frame: &mut Frame, area: Rect, widget: impl Widget, capability: ColorCapability) {
+    let mut text = Buffer::empty(area);
+    widget.render(area, &mut text);
+    let buf = frame.buffer_mut();
+    for position in area.positions() {
+        let (Some(from), Some(cell)) = (text.cell(position), buf.cell_mut(position)) else {
+            continue;
+        };
+        if from.symbol().trim().is_empty() {
+            continue;
+        }
+        let behind = scene_color(cell).to_color(capability);
+        cell.clone_from(from);
+        cell.set_bg(behind);
+    }
+}
+
+/// The colour of a cell seen from a distance.
+fn scene_color(cell: &Cell) -> Rgb {
+    let behind = Rgb::from_color(cell.bg).unwrap_or_default();
+    // Only blocks are part of the picture. A star or a drop just goes.
+    let is_block = cell
+        .symbol()
+        .starts_with(|symbol| ('▀'..='▟').contains(&symbol));
+    Rgb::from_color(cell.fg)
+        .filter(|_| is_block)
+        .map_or(behind, |fg| behind.mix(fg, 0.5))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ratatui::style::Color;
+    use ratatui::{Terminal, backend::TestBackend, style::Color, text::Line};
 
     #[test]
     fn text_stays_readable_on_a_bright_scene_and_inside_the_area() {
@@ -71,5 +100,25 @@ mod tests {
         let bg = Rgb::from_color(buf[(17, 0)].bg).expect("background");
         assert!(bg.luma() < 120.0, "{bg:?}");
         assert_eq!(buf[(1, 0)].bg, Color::White);
+    }
+
+    #[test]
+    fn a_table_leaves_the_scene_between_its_words() {
+        let area = Rect::new(0, 0, 4, 1);
+        let mut terminal = Terminal::new(TestBackend::new(4, 1)).expect("terminal");
+        let scene = Line::styled("▀▀▀▀", (Color::White, Color::Black));
+        terminal
+            .draw(|frame| {
+                frame.render_widget(scene, area);
+                let words = Line::styled(" 9°", Color::Yellow);
+                lay_over(frame, area, words, ColorCapability::TrueColor);
+            })
+            .expect("draw");
+        let buf = terminal.backend().buffer();
+        let symbols: String = (0..4).map(|x| buf[(x, 0)].symbol()).collect();
+        assert_eq!(symbols, "▀9°▀");
+        assert_eq!(buf[(1, 0)].fg, Color::Yellow);
+        let bg = Rgb::from_color(buf[(1, 0)].bg).expect("background");
+        assert!((60.0..200.0).contains(&bg.luma()), "{bg:?}");
     }
 }

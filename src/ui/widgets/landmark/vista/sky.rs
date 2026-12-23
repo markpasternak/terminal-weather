@@ -154,7 +154,7 @@ fn paint_stars(canvas: &mut PixelCanvas, vista: &Vista, light: &Light, ground: &
     let clearness = darkness * (1.0 - vista.overcast());
     let count = (canvas.full_width() * ground.horizon / 13.0) as i32;
     for star in 0..count {
-        let roll = |lane: i32| hash(star, lane, 9_001);
+        let roll = |lane: i32| hash(star, lane, 0x2329 ^ canvas.salt());
         let at = Point {
             x: canvas.left() + roll(0) * canvas.full_width(),
             y: roll(1).powf(1.15) * ground.horizon,

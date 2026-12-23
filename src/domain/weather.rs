@@ -28,12 +28,11 @@ pub use types::{
 
 #[must_use]
 pub fn daypart_for_time(time: NaiveDateTime) -> Daypart {
-    match time.hour() {
-        6..=11 => Daypart::Morning,
-        12..=17 => Daypart::Noon,
-        18..=23 => Daypart::Evening,
-        _ => Daypart::Night,
-    }
+    let started = |part: &Daypart| part.first_hour() <= time.hour();
+    let parts = Daypart::all().into_iter().filter(started);
+    parts
+        .max_by_key(|part| part.first_hour())
+        .unwrap_or(Daypart::Night)
 }
 
 #[must_use]

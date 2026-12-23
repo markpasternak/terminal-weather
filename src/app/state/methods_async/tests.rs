@@ -132,7 +132,7 @@ async fn handle_char_command_cycles_hourly_view() {
     let mut state = state();
     let (tx, _rx) = mpsc::channel(2);
     let cli = crate::test_support::state_test_cli();
-    assert_eq!(state.hourly_view_mode, HourlyViewMode::Table);
+    assert_eq!(state.hourly_view_mode, HourlyViewMode::Chart);
     state
         .handle_char_command(
             KeyEvent::new(KeyCode::Char('v'), KeyModifiers::NONE),
@@ -141,7 +141,7 @@ async fn handle_char_command_cycles_hourly_view() {
         )
         .await
         .expect("v command");
-    assert_eq!(state.hourly_view_mode, HourlyViewMode::Hybrid);
+    assert_eq!(state.hourly_view_mode, HourlyViewMode::Table);
 }
 
 #[test]

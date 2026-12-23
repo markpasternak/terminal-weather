@@ -26,16 +26,16 @@ use crate::{
         widgets::{
             landmark::{
                 scene_name,
-                vista::{Look, week_scenes},
+                vista::panorama::{self, Look},
             },
             scene::{grade, reveal},
         },
     },
 };
 
-const MIN_DAY_COLUMNS: u16 = 13;
-/// A name row, a scene and one row of details.
-const MIN_ROWS: u16 = 8;
+const MIN_DAY_COLUMNS: u16 = 11;
+/// The names and a scene of three rows.
+const MIN_ROWS: u16 = 4;
 const MAX_SCENE_ROWS: u16 = 13;
 /// The coolest and the warmest hour of a usual day.
 const COOLEST: f32 = 5.0;
@@ -71,7 +71,8 @@ impl Chart {
 
     /// Leaves a row for labels above the warmest and below the coolest point.
     fn y(&self, celsius: f32) -> f32 {
-        let (top, bottom) = (3.0, f32::from(self.rows) * 2.0 - 3.6);
+        let top = if self.rows > 4 { 3.0 } else { 2.2 };
+        let bottom = (f32::from(self.rows) * 2.0 - 3.6).max(top + 1.2);
         let share = (celsius - self.low) / (self.high - self.low).max(1.0);
         bottom + (top - bottom) * share
     }
@@ -132,7 +133,11 @@ pub(super) fn render_week(
     theme: Theme,
     capability: ColorCapability,
 ) {
-    let detail_rows = if area.height >= 11 { 2 } else { 1 };
+    let detail_rows = match area.height {
+        ..6 => 0,
+        6..11 => 1,
+        _ => 2,
+    };
     let row = |y, height| Rect {
         y: area.y + y,
         height,
@@ -163,11 +168,12 @@ fn render_scene(
         theme,
         capability,
         fetched_at: bundle.fetched_at,
+        first: 0,
         revealed: reveal(state),
     };
-    let scenes = week_scenes(bundle, motion_context(state, "week"));
+    let week = panorama::week(bundle, motion_context(state, "week"));
     let buf = frame.buffer_mut();
-    state.week_cache.draw(scenes, look, area, buf, |canvas| {
+    state.week_cache.draw(week, look, area, buf, |canvas| {
         grade(canvas, state);
         if !bundle.current.is_day {
             // Seven bright days would outshine a night scene above them.
@@ -199,8 +205,9 @@ fn render_extremes(
         let Some(celsius) = celsius else { return };
         let text = format!("{}°", round_temp(convert_temp(celsius, units)));
         let middle = chart.x(day, hour) - text.chars().count() as f32 / 2.0;
-        let row = (chart.y(celsius) / 2.0 + below).floor().max(0.0);
-        let at = (area.x + middle.max(0.0) as u16, area.y + row as u16);
+        let row = (chart.y(celsius) / 2.0 + below).floor().max(0.0) as u16;
+        let row = row.min(area.height - 1);
+        let at = (area.x + middle.max(0.0) as u16, area.y + row);
         let bright = temperature(&look.theme, celsius).mix(Rgb::WHITE, 0.35);
         write_over(buf, area, at, &text, bright, look.capability);
     };
@@ -345,9 +352,9 @@ mod tests {
     #[test]
     fn small_panels_keep_the_table() {
         let week = week();
-        assert!(fits(Rect::new(0, 0, 98, 8), &week));
-        assert!(!fits(Rect::new(0, 0, 80, 12), &week));
-        assert!(!fits(Rect::new(0, 0, 128, 7), &week));
+        assert!(fits(Rect::new(0, 0, 78, 4), &week));
+        assert!(!fits(Rect::new(0, 0, 70, 12), &week));
+        assert!(!fits(Rect::new(0, 0, 128, 3), &week));
     }
 
     #[test]
@@ -361,6 +368,16 @@ mod tests {
         }
         assert!(rows[10].starts_with("Dry") && rows[10].contains("2.0mm"));
         assert!(rows[11].contains("m/s"));
+    }
+
+    #[test]
+    fn short_panels_drop_details_before_the_scene() {
+        let week = week();
+        let tiny = draw(&week, 4);
+        assert!(tiny[0].starts_with("Today"));
+        assert!(tiny[1..].concat().contains("17°"));
+        assert!(!tiny.concat().contains("m/s"));
+        assert!(draw(&week, 6)[5].contains("2.0mm"));
     }
 
     #[test]

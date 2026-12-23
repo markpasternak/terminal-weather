@@ -178,6 +178,7 @@ fn drops(
     slant: f32,
 ) -> Vec<Drop> {
     let (width, height) = (canvas.full_width(), canvas.height());
+    let seed = seed ^ canvas.salt();
     (0..(count * vista.density) as i32)
         .map(|index| {
             let nearness = hash(index, 1, seed);

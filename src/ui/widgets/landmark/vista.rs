@@ -13,13 +13,13 @@ mod clouds;
 mod land;
 mod light;
 mod model;
-mod panorama;
+pub mod panorama;
 mod sky;
 mod water;
 mod weather;
 
 pub use model::Vista;
-pub use panorama::{Look, PanoramaCache, week_scenes};
+pub use panorama::PanoramaCache;
 
 /// The scene needs room for a sky, a skyline and some ground.
 #[must_use]

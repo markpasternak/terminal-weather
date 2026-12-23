@@ -108,6 +108,16 @@ impl PixelCanvas {
         self.columns as f32
     }
 
+    /// Differs between the windows of a stage. Mixed into random seeds, it keeps
+    /// stars and drops from repeating in every window.
+    #[must_use]
+    pub fn salt(&self) -> u32 {
+        const SPREAD: u32 = 0x9E37_79B1;
+        (self.first + i32::from(self.stage.margin))
+            .unsigned_abs()
+            .wrapping_mul(SPREAD)
+    }
+
     /// Scene height in units.
     #[must_use]
     pub fn height(&self) -> f32 {
@@ -193,6 +203,20 @@ impl PixelCanvas {
                 if let Some((color, opacity)) = paint(center(x, y, left)) {
                     self.blend(x, y, color, opacity);
                 }
+            }
+        }
+    }
+
+    /// Removes glyphs that would hide something drawn after them.
+    pub fn clear_glyphs(&mut self, hides: impl Fn(Point) -> bool) {
+        let (columns, left) = (self.columns, self.left());
+        for (index, glyph) in self.glyphs.iter_mut().enumerate() {
+            let at = Point {
+                x: left + (index % columns) as f32 + 0.5,
+                y: (index / columns) as f32 * 2.0 + 1.0,
+            };
+            if glyph.is_some() && hides(at) {
+                *glyph = None;
             }
         }
     }

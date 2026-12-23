@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::pixel::label::lay_over;
 
 pub(super) fn render_table_mode(
     frame: &mut Frame,
@@ -8,7 +9,7 @@ pub(super) fn render_table_mode(
     slice: &[&HourlyForecast],
     theme: Theme,
 ) {
-    let panel_style = Style::default().fg(theme.text).bg(theme.surface);
+    let panel_style = Style::default().fg(theme.text);
     let label_width = table_label_width(area.width);
     let offset = state.hourly_offset;
     let cursor_in_view = cursor_in_view(state.hourly_cursor, offset, slice.len());
@@ -26,7 +27,19 @@ pub(super) fn render_table_mode(
     let insight =
         crate::domain::weather::derive_nowcast_insight(bundle, state.units, &state.refresh_meta);
     let (table_area, detail_area, window_area) = split_table_and_detail_areas(area);
-    frame.render_widget(table, table_area);
+    if let Some(colors) = scene_colors(state) {
+        let label_width = label_width.min(table_area.width);
+        let behind = Rect {
+            x: table_area.x + label_width,
+            width: table_area.width - label_width,
+            ..table_area
+        };
+        let hours = offset..offset + slice.len();
+        sky::render_behind(frame, behind, state, bundle, hours, (theme, colors));
+        lay_over(frame, table_area, table, colors);
+    } else {
+        frame.render_widget(table, table_area);
+    }
     let detail_text = cursor_detail_text(
         state,
         bundle,

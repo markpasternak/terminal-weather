@@ -9,3 +9,8 @@ mod scene;
 pub mod selector;
 pub mod settings;
 pub(super) mod shared;
+
+/// Whether panels draw scenes on this terminal, or their character versions.
+pub(super) fn draws_scenes(state: &crate::app::state::AppState) -> bool {
+    scene::scene_colors(state).is_some()
+}
