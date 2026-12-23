@@ -21,7 +21,7 @@ use crate::{
         theme::{ColorCapability, Theme, icon_color},
         widgets::{
             landmark::vista::panorama::{self, Look},
-            scene::{grade, reveal},
+            scene::{grade, reveal, saturation},
         },
     },
 };
@@ -63,6 +63,7 @@ pub(super) fn render(
         fetched_at: bundle.fetched_at,
         first: 0,
         revealed: reveal(state),
+        saturation: saturation(state),
     };
     let picks = parts
         .iter()

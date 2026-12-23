@@ -28,7 +28,7 @@ use crate::{
                 scene_name,
                 vista::panorama::{self, Look},
             },
-            scene::{grade, reveal},
+            scene::{grade, reveal, saturation},
         },
     },
 };
@@ -170,6 +170,7 @@ fn render_scene(
         fetched_at: bundle.fetched_at,
         first: 0,
         revealed: reveal(state),
+        saturation: saturation(state),
     };
     let week = panorama::week(bundle, motion_context(state, "week"));
     let buf = frame.buffer_mut();

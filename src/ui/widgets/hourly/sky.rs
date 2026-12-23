@@ -27,7 +27,7 @@ use crate::{
         theme::{ColorCapability, Theme, icon_color, temp_color},
         widgets::{
             landmark::vista::panorama::{self, Look},
-            scene::{grade, reveal},
+            scene::{grade, reveal, saturation},
         },
     },
 };
@@ -199,6 +199,7 @@ pub(super) fn render(
         fetched_at: bundle.fetched_at,
         first: hours.first,
         revealed: reveal(state),
+        saturation: saturation(state),
     };
     render_words(frame, words, state, &hours, theme);
     render_scene(frame, scene, state, bundle, &hours, look);
@@ -226,6 +227,7 @@ pub(super) fn render_behind(
         fetched_at: bundle.fetched_at,
         first: hours.start,
         revealed: reveal(state) * BEHIND_TABLE,
+        saturation: saturation(state),
     };
     let sky = panorama::hours(
         bundle,
