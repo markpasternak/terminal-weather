@@ -6,22 +6,13 @@ use crate::{
 
 use super::auto::{auto_theme_from_bundle, auto_theme_preview};
 use super::basic16::theme_for_basic16;
+use super::capability::{Terminal, detect_color_capability_from};
 use super::data::{AUTO_THEME_SEEDS, ThemeSpec, theme_specs};
 use super::extended::{ThemePalette, theme_for_palette};
 use super::{ColorCapability, Theme, ThemeSeed};
 
 pub(super) fn detect_color_capability(mode: ColorArg) -> ColorCapability {
-    let term = std::env::var("TERM").ok();
-    let colorterm = std::env::var("COLORTERM").ok();
-    let no_color = std::env::var("NO_COLOR").ok();
-    let term_program = std::env::var("TERM_PROGRAM").ok();
-    super::capability::detect_color_capability_from(
-        mode,
-        term.as_deref(),
-        colorterm.as_deref(),
-        no_color.as_deref(),
-        term_program.as_deref(),
-    )
+    detect_color_capability_from(mode, &Terminal::read())
 }
 
 pub(super) fn resolved_theme(state: &AppState) -> Theme {

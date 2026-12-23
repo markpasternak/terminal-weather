@@ -1,6 +1,9 @@
 #![allow(clippy::missing_errors_doc)]
 
-use std::path::{Path, PathBuf};
+use std::{
+    ffi::OsString,
+    path::{Path, PathBuf},
+};
 
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
@@ -294,20 +297,17 @@ pub fn settings_path() -> Option<PathBuf> {
         return Some(path);
     }
 
-    if let Some(base) = std::env::var_os("TERMINAL_WEATHER_CONFIG_DIR") {
-        return Some(PathBuf::from(base).join("settings.json"));
-    }
-    if let Some(base) = std::env::var_os("ATMOS_TUI_CONFIG_DIR") {
-        return Some(PathBuf::from(base).join("settings.json"));
-    }
+    settings_path_from(|name| std::env::var_os(name))
+}
 
-    let home = std::env::var_os("HOME")?;
-    Some(
-        PathBuf::from(home)
-            .join(".config")
-            .join("terminal-weather")
-            .join("settings.json"),
-    )
+fn settings_path_from(read: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    let folder = |name| read(name).map(PathBuf::from);
+    let chosen = folder("TERMINAL_WEATHER_CONFIG_DIR").or_else(|| folder("ATMOS_TUI_CONFIG_DIR"));
+    let at_home = || folder("HOME").map(|home| home.join(".config").join("terminal-weather"));
+    // Windows has no HOME, except in shells such as Git Bash.
+    let on_windows = || folder("APPDATA").map(|data| data.join("terminal-weather"));
+    let folder = chosen.or_else(at_home).or_else(on_windows)?;
+    Some(folder.join("settings.json"))
 }
 
 #[cfg(test)]

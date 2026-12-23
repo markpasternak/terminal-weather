@@ -28,7 +28,7 @@ mod quantize;
 mod resolve;
 
 #[cfg(test)]
-use capability::detect_color_capability_from;
+use capability::{Terminal, detect_color_capability_from};
 #[cfg(test)]
 use contrast::{contrast_ratio, min_contrast_ratio, relative_luminance};
 use contrast::{ensure_contrast, ensure_contrast_multi, luma, mix_rgb};

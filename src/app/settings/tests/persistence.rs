@@ -234,3 +234,30 @@ fn a_wrong_value_costs_only_itself_and_the_file_is_kept() {
     let copy = std::fs::read_to_string(temp_dir.path().join("settings.json.bak"));
     assert_eq!(copy.expect("a copy"), content);
 }
+
+#[test]
+fn settings_live_in_the_folder_that_the_system_has_for_them() {
+    let path = |variables: &[(&str, &str)]| {
+        settings_path_from(|name| {
+            let mut found = variables.iter().filter(|(known, _)| *known == name);
+            found.next().map(|(_, value)| value.into())
+        })
+    };
+    let unix = Path::new("/home/me/.config/terminal-weather/settings.json");
+    assert_eq!(path(&[("HOME", "/home/me")]).as_deref(), Some(unix));
+    // Windows has no HOME, and where a shell adds one, that wins.
+    let windows = [("APPDATA", "/roaming")];
+    let expected = Path::new("/roaming/terminal-weather/settings.json");
+    assert_eq!(path(&windows).as_deref(), Some(expected));
+    let git_bash = [("APPDATA", "/roaming"), ("HOME", "/home/me")];
+    assert_eq!(path(&git_bash).as_deref(), Some(unix));
+    let chosen = [
+        ("TERMINAL_WEATHER_CONFIG_DIR", "/here"),
+        ("HOME", "/home/me"),
+    ];
+    assert_eq!(
+        path(&chosen).as_deref(),
+        Some(Path::new("/here/settings.json"))
+    );
+    assert_eq!(path(&[]), None);
+}
