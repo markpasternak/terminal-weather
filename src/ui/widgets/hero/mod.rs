@@ -2,8 +2,7 @@ pub mod background;
 mod dials;
 mod header;
 pub mod landmark_panel;
-mod numerals;
-mod scene_panel;
+pub(super) mod scene_panel;
 mod shared;
 #[cfg(test)]
 mod test_support;

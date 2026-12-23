@@ -58,7 +58,7 @@ enum Lit {
 /// Text on top of the instruments. The position is in cells from the top left of
 /// the picture, and `x` is the middle of the text.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct Label {
+pub(in crate::ui::widgets) struct Label {
     pub x: f32,
     pub y: u16,
     pub text: String,

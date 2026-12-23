@@ -43,6 +43,7 @@ pub fn stockholm_cli() -> Cli {
         forecast_url: None,
         air_quality_url: None,
         refresh_interval: 600,
+        full_screen: false,
         demo: false,
         one_shot: false,
         format: terminal_weather::cli::FormatArg::Text,

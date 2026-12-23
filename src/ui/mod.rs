@@ -82,7 +82,14 @@ pub fn render(frame: &mut Frame, state: &AppState, cli: &Cli) {
         .as_ref()
         .map(|bundle| crate::domain::alerts::scan_alerts(bundle, state.units))
         .unwrap_or_default();
-    render_main_panels(frame, content_area, state, cli, &alerts);
+    if !widgets::full_screen::hides_panels(state) {
+        render_main_panels(frame, content_area, state, cli, &alerts);
+    }
+    if widgets::full_screen::render(frame, area, state) && state.command_bar.open {
+        let last = Rect::new(area.x, area.bottom() - 1, area.width, 1);
+        frame.render_widget(ratatui::widgets::Clear, last);
+        render_bottom_bar(frame, last, state);
+    }
     render_status_badge(frame, content_area, state);
     render_modal_overlay(frame, area, state, cli);
 }

@@ -16,4 +16,4 @@ expression: "render_to_string(40, 15, 45)"
 │Thu  1°    ━━━━━━━━━╸········ 8°      │
 │Fri  1°    ╺━━━━━━━━━━······· 9°      │
 ╰──────────────────────────────────────╯
-R Refresh  Q Quit  F1/? Help
+L Cities  S Settings  Q Quit  F1/? Help

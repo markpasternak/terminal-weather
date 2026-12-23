@@ -169,6 +169,10 @@ pub struct Cli {
     #[arg(long, default_value_t = 600, value_parser = clap::value_parser!(u64).range(10..=86400))]
     pub refresh_interval: u64,
 
+    /// Start with the scene on the whole terminal (Z leaves it)
+    #[arg(long, conflicts_with = "one_shot")]
+    pub full_screen: bool,
+
     /// Run automated demo script and exit
     #[arg(long)]
     pub demo: bool,

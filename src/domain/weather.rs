@@ -2,6 +2,7 @@
 
 use chrono::{NaiveDate, NaiveDateTime, Timelike};
 
+mod ahead;
 mod conditions;
 mod conversions;
 mod insights;

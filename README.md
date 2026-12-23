@@ -116,6 +116,7 @@ Options:
   --hourly-view <table|hybrid|chart>    Hourly panel mode
   --theme <THEME>                       Theme (default: auto)
   --hero-visual <atmos-canvas|gauge-cluster|sky-observatory>
+  --full-screen                         Start with the scene on the whole terminal
   --country-code <ISO2>                 Geocode bias (e.g. SE, US)
   --lat <FLOAT>                         Direct latitude (requires --lon)
   --lon <FLOAT>                         Direct longitude (requires --lat)
@@ -147,6 +148,7 @@ Available themes: `auto` `aurora` `midnight-cyan` `aubergine` `hoth` `monument` 
 | `r` | Manual refresh |
 | `v` | Cycle hourly view (Chart -> Table -> Hybrid) |
 | `h` | Cycle hero visual (Atmos Canvas -> Gauge Cluster -> Sky Observatory) |
+| `z` | Full screen: the scene on the whole terminal |
 | `s` | Settings panel |
 | `l` | City switcher |
 | `f` / `c` | Switch to Fahrenheit / Celsius |
@@ -156,13 +158,15 @@ Available themes: `auto` `aurora` `midnight-cyan` `aubergine` `hoth` `monument` 
 | `:` | Open command bar (when enabled in Settings) |
 | `1..5` | Select ambiguous location |
 
+**Full screen:** `←`/`→` travel hour by hour through the forecast, `Space` plays it as a time-lapse, `Home`/`End` jump to now / the last hour, `h` changes the picture, `Esc` goes back to now and then to the panels. The clock and the weather fade out after a few seconds; any of these keys brings them back.
+
 **Settings panel:** `↑`/`↓` navigate in visual order, `←`/`→` or `Enter` change a value, `s` or `Esc` close
 
 **City switcher:** type to search, `Enter` confirm, `↑`/`↓` browse recents, `1..9` quick-switch, `Delete` clear all, `Esc` close
 
 Recent-location navigation wraps around, and searches keep the picker open so you can refine input without reopening it.
 
-**Command bar:** `:refresh`, `:quit`, `:units c|f`, `:view table|hybrid|chart`, `:theme <name>`, `:city <name>`
+**Command bar:** `:refresh`, `:quit`, `:full`, `:units c|f`, `:view table|hybrid|chart`, `:theme <name>`, `:city <name>`
 
 If a fetch fails, the error state now shows direct keyboard actions so recovery does not require guesswork.
 

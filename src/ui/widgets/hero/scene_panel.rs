@@ -26,6 +26,10 @@ use crate::{
     },
 };
 
+/// How much further clouds and waves are for each hour of a trip through the
+/// forecast.
+const SECONDS_PER_HOUR: f32 = 14.0;
+
 const CAPTION: Rgb = Rgb::hex(0x00ee_f2fa);
 const QUIET: Rgb = Rgb::hex(0x00a9_b6cc);
 const SUN: Rgb = Rgb::hex(0x00ff_d892);
@@ -85,7 +89,7 @@ pub(super) fn render(
 }
 
 /// The chosen visual and its labels.
-fn picture(
+pub(in crate::ui::widgets) fn picture(
     bundle: &ForecastBundle,
     state: &AppState,
     scene: Stage,
@@ -116,7 +120,9 @@ fn picture(
 }
 
 fn landscape(bundle: &ForecastBundle, state: &AppState, scene: Stage) -> PixelCanvas {
-    let motion = motion_context(state, "landmark");
+    let mut motion = motion_context(state, "landmark");
+    // Clouds race by while the hours do.
+    motion.elapsed_seconds += state.full_screen.hours_ahead() * SECONDS_PER_HOUR;
     let vista = Vista::from_bundle(bundle, motion, state.particles.strike());
     state.vista_cache.paint(&vista, scene)
 }
@@ -238,7 +244,12 @@ fn half_width(text: &str) -> f32 {
 }
 
 /// Writes a label around its middle, but never past the edges of the picture.
-fn write_label(buf: &mut Buffer, area: Rect, label: &Label, capability: ColorCapability) {
+pub(in crate::ui::widgets) fn write_label(
+    buf: &mut Buffer,
+    area: Rect,
+    label: &Label,
+    capability: ColorCapability,
+) {
     let width = half_width(&label.text) * 2.0;
     let last = (f32::from(area.width) - width).max(0.0);
     let left = area.x + row((label.x - width / 2.0).clamp(0.0, last));

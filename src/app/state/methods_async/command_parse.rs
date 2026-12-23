@@ -15,6 +15,7 @@ pub(super) enum KeyCommand {
     SetCelsius,
     CycleHourlyView,
     CycleHeroVisual,
+    ToggleFullScreen,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,10 +26,11 @@ pub(super) enum CommandAction {
     View(HourlyViewMode),
     Theme(ThemeArg),
     City(String),
+    FullScreen,
 }
 
 pub(super) fn command_from_char(cmd: char) -> Option<KeyCommand> {
-    const KEY_COMMANDS: [(char, KeyCommand); 8] = [
+    const KEY_COMMANDS: [(char, KeyCommand); 9] = [
         ('q', KeyCommand::Quit),
         ('s', KeyCommand::OpenSettings),
         ('l', KeyCommand::OpenCityPicker),
@@ -37,6 +39,7 @@ pub(super) fn command_from_char(cmd: char) -> Option<KeyCommand> {
         ('c', KeyCommand::SetCelsius),
         ('v', KeyCommand::CycleHourlyView),
         ('h', KeyCommand::CycleHeroVisual),
+        ('z', KeyCommand::ToggleFullScreen),
     ];
 
     KEY_COMMANDS
@@ -75,6 +78,7 @@ pub(super) fn parse_command_action(command: &str) -> std::result::Result<Command
     match verb.as_str() {
         "refresh" => Ok(CommandAction::Refresh),
         "quit" => Ok(CommandAction::Quit),
+        "full" => Ok(CommandAction::FullScreen),
         "units" => cmd_units(&rest),
         "view" => cmd_view(&rest),
         "theme" => cmd_theme(&rest),

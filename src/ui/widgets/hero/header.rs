@@ -5,7 +5,7 @@ use ratatui::{
     text::{Line, Span},
 };
 
-use super::numerals::large_number;
+use crate::ui::widgets::numerals::large_number;
 use crate::{
     app::state::AppState,
     domain::weather::{

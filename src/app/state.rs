@@ -35,6 +35,7 @@ use crate::{
     update::UpdateStatus,
 };
 
+mod full_screen;
 mod input;
 mod methods_async;
 mod methods_fetch;
@@ -42,6 +43,7 @@ mod methods_ui;
 mod pacing;
 mod settings;
 
+pub use full_screen::FullScreen;
 use input::command_char;
 pub(crate) use input::initial_selected_location;
 pub(crate) use settings::SETTINGS_ORDER;
@@ -194,6 +196,7 @@ pub struct AppState {
     pub settings: RuntimeSettings,
     pub settings_open: bool,
     pub help_open: bool,
+    pub full_screen: FullScreen,
     pub settings_selected: SettingsSelection,
     pub city_picker_open: bool,
     pub city_query: String,
@@ -267,6 +270,7 @@ impl AppState {
             settings: settings.clone(),
             settings_open: false,
             help_open: false,
+            full_screen: FullScreen::default(),
             settings_selected: SettingsSelection::default(),
             city_picker_open: false,
             city_query: String::new(),
@@ -294,6 +298,7 @@ impl AppState {
         runtime_hourly_view: HourlyViewMode,
     ) {
         self.demo_mode = cli.demo;
+        self.full_screen = FullScreen::new(cli.full_screen);
         self.settings = settings;
         self.settings_path = settings_path;
         self.color_mode = cli.effective_color_mode();
@@ -329,8 +334,8 @@ impl AppState {
     }
 
     pub(crate) fn sync_motion_profile(&mut self) {
-        self.weather_motion_profile = self.weather.as_ref().map(|bundle| {
-            WeatherMotionProfile::from_bundle(bundle, self.active_transition.is_some())
+        self.weather_motion_profile = self.weather_on_screen().map(|bundle| {
+            WeatherMotionProfile::from_bundle(&bundle, self.active_transition.is_some())
         });
     }
 
