@@ -4,7 +4,7 @@
 use chrono::{DateTime, NaiveDate, NaiveDateTime};
 use terminal_weather::{
     app::state::{AppMode, AppState},
-    cli::{Cli, ColorArg, HeroVisualArg, ThemeArg, UnitsArg},
+    cli::{Cli, ColorArg},
     domain::weather::{
         AirQualityCategory, AirQualityReading, CurrentConditions, DailyForecast, ForecastBundle,
         HourlyForecast, Location,
@@ -21,7 +21,7 @@ pub enum FixtureProfile {
 pub fn stockholm_cli() -> Cli {
     Cli {
         city: Some("Stockholm".to_string()),
-        units: UnitsArg::Celsius,
+        units: None,
         fps: 30,
         no_animation: true,
         reduced_motion: false,
@@ -35,14 +35,14 @@ pub fn stockholm_cli() -> Cli {
         color: ColorArg::Never,
         no_color: false,
         hourly_view: None,
-        theme: ThemeArg::Auto,
-        hero_visual: HeroVisualArg::AtmosCanvas,
+        theme: None,
+        hero_visual: None,
         country_code: None,
         lat: None,
         lon: None,
         forecast_url: None,
         air_quality_url: None,
-        refresh_interval: 600,
+        refresh_interval: None,
         full_screen: false,
         sound: None,
         demo: false,
@@ -108,9 +108,9 @@ pub fn ready_state_with_weather(cli: &Cli, bundle: ForecastBundle) -> AppState {
 
 pub fn assert_stockholm_cli_shape(cli: &Cli) {
     assert_eq!(cli.city.as_deref(), Some("Stockholm"));
-    assert_eq!(cli.refresh_interval, 600);
-    assert_eq!(cli.theme, ThemeArg::Auto);
-    assert_eq!(cli.hero_visual, HeroVisualArg::AtmosCanvas);
+    assert_eq!(cli.refresh_interval, None);
+    assert_eq!(cli.theme, None);
+    assert_eq!(cli.hero_visual, None);
     assert!(!cli.demo);
     assert!(!cli.one_shot);
 }

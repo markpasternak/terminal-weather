@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::{
     app::private_file,
-    cli::{Cli, HeroVisualArg, HourlyViewArg, IconMode, ThemeArg, UnitsArg},
+    cli::{Cli, HeroVisualArg, HourlyViewArg, IconMode, ThemeArg},
     domain::weather::{
         HourlyViewMode, Location, Units, has_valid_coordinates, place_name, sanitize_text,
     },
@@ -18,6 +18,7 @@ use crate::{
 
 pub(crate) const RECENT_LOCATIONS_MAX: usize = 12;
 const DEFAULT_VOLUME: u8 = 60;
+const DEFAULT_REFRESH_SECS: u64 = 600;
 const SETTINGS_BODY_LIMIT_BYTES: u64 = 64 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -49,10 +50,6 @@ pub struct RuntimeSettings {
 impl RuntimeSettings {
     #[must_use]
     pub fn from_cli_defaults(cli: &Cli) -> Self {
-        let units = match cli.units {
-            UnitsArg::Celsius => Units::Celsius,
-            UnitsArg::Fahrenheit => Units::Fahrenheit,
-        };
         let icon_mode = if cli.ascii_icons {
             IconMode::Ascii
         } else if cli.emoji_icons {
@@ -64,16 +61,16 @@ impl RuntimeSettings {
         };
 
         Self {
-            units,
-            theme: cli.theme,
+            units: cli.units.map_or(Units::Celsius, Units::from),
+            theme: cli.theme.unwrap_or(ThemeArg::Auto),
             motion_mode: cli.effective_motion_mode(),
             no_flash: cli.no_flash,
             icon_mode,
             hourly_view: HourlyViewMode::Chart,
             inline_hints: true,
             command_bar_enabled: true,
-            hero_visual: cli.hero_visual,
-            refresh_interval_secs: cli.refresh_interval,
+            hero_visual: cli.hero_visual.unwrap_or(HeroVisualArg::AtmosCanvas),
+            refresh_interval_secs: cli.refresh_interval.unwrap_or(DEFAULT_REFRESH_SECS),
             sound: cli.sound.unwrap_or_default(),
             sound_volume: DEFAULT_VOLUME,
             last_update_check_unix: None,
@@ -95,7 +92,7 @@ impl Default for RuntimeSettings {
             inline_hints: true,
             command_bar_enabled: true,
             hero_visual: HeroVisualArg::AtmosCanvas,
-            refresh_interval_secs: 600,
+            refresh_interval_secs: DEFAULT_REFRESH_SECS,
             sound: SoundMode::Off,
             sound_volume: DEFAULT_VOLUME,
             last_update_check_unix: None,
@@ -232,26 +229,16 @@ fn sanitize_recent_locations(locations: &mut Vec<RecentLocation>) {
 }
 
 fn apply_cli_overrides(settings: &mut RuntimeSettings, cli: &Cli) {
-    override_units(settings, cli);
-    override_theme(settings, cli);
+    settings.units = cli.units.map_or(settings.units, Units::from);
+    settings.theme = cli.theme.unwrap_or(settings.theme);
+    settings.hero_visual = cli.hero_visual.unwrap_or(settings.hero_visual);
+    settings.refresh_interval_secs = cli
+        .refresh_interval
+        .unwrap_or(settings.refresh_interval_secs);
     override_motion(settings, cli);
     override_flash(settings, cli);
     override_icon_mode(settings, cli);
-    override_hero_visual(settings, cli);
-    override_refresh_interval(settings, cli);
     settings.sound = cli.sound.unwrap_or(settings.sound);
-}
-
-fn override_units(settings: &mut RuntimeSettings, cli: &Cli) {
-    if cli.units != UnitsArg::Celsius {
-        settings.units = Units::Fahrenheit;
-    }
-}
-
-fn override_theme(settings: &mut RuntimeSettings, cli: &Cli) {
-    if cli.theme != ThemeArg::Auto {
-        settings.theme = cli.theme;
-    }
 }
 
 fn override_motion(settings: &mut RuntimeSettings, cli: &Cli) {
@@ -274,18 +261,6 @@ fn override_icon_mode(settings: &mut RuntimeSettings, cli: &Cli) {
         settings.icon_mode = IconMode::Emoji;
     } else if cli.nerd_font {
         settings.icon_mode = IconMode::NerdFont;
-    }
-}
-
-fn override_hero_visual(settings: &mut RuntimeSettings, cli: &Cli) {
-    if cli.hero_visual != HeroVisualArg::AtmosCanvas {
-        settings.hero_visual = cli.hero_visual;
-    }
-}
-
-fn override_refresh_interval(settings: &mut RuntimeSettings, cli: &Cli) {
-    if cli.refresh_interval != 600 {
-        settings.refresh_interval_secs = cli.refresh_interval;
     }
 }
 
