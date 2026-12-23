@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.10.0] - 2026-12-23
 
 The app becomes a window on the weather. Every panel is now a scene that shows what the forecast says, down to the height of the sun and the thickness of the clouds, and there is a full screen and sound to go with it. It starts at once with the last forecast, needs less of your machine, and works in every terminal that the last version worked in.
 
