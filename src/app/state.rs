@@ -11,7 +11,7 @@ use std::{
 use anyhow::Result;
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use lru::LruCache;
-use tokio::sync::mpsc;
+use tokio::{sync::mpsc, task::AbortHandle};
 
 use crate::{
     app::{
@@ -202,6 +202,8 @@ pub struct AppState {
     forecast_url_override: Option<String>,
     air_quality_url_override: Option<String>,
     settings_path: Option<PathBuf>,
+    forecast_client: Option<ForecastClient>,
+    active_lookup: Option<AbortHandle>,
 }
 
 impl AppState {
@@ -268,6 +270,8 @@ impl AppState {
             forecast_url_override: None,
             air_quality_url_override: None,
             settings_path: None,
+            forecast_client: None,
+            active_lookup: None,
         }
     }
 

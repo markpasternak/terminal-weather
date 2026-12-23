@@ -78,78 +78,84 @@ fn should_auto_lookup_only_without_city_or_lat() {
 }
 
 #[tokio::test]
-async fn try_fetch_coords_emits_selected_location_when_present() {
-    let cli = coords_cli();
+async fn reverse_lookup_names_coordinates_and_keeps_the_point() {
     let (_server, geocoder) = reverse_geocoder_client(200, Some(stockholm_reverse_payload())).await;
+    let location = Location::from_coords(TEST_LAT, TEST_LON);
 
-    let (tx, mut rx) = mpsc::channel(2);
-    let handled = AppState::try_fetch_coords_with_geocoder(&tx, &cli, &geocoder)
+    let named = reverse_resolve_name(&geocoder, &location)
         .await
-        .expect("coords should be handled");
+        .expect("name for coordinates");
 
-    assert!(handled);
-    let event = rx.recv().await.expect("event");
-    assert!(matches!(
-        event,
-        AppEvent::GeocodeResolved(GeocodeResolution::Selected(location))
-        if location.name == "Stockholm"
-        && (location.latitude - TEST_LAT).abs() < f64::EPSILON
-    ));
+    assert_eq!(named.name, "Stockholm");
+    assert!(named.same_coordinates(&location));
 }
 
 #[tokio::test]
-async fn try_fetch_coords_falls_back_when_reverse_geocode_fails() {
-    let cli = coords_cli();
+async fn reverse_lookup_failure_leaves_coordinates_unnamed() {
     let (_server, geocoder) = reverse_geocoder_client(500, None).await;
+    let location = Location::from_coords(TEST_LAT, TEST_LON);
 
-    let (tx, mut rx) = mpsc::channel(2);
-    let handled = AppState::try_fetch_coords_with_geocoder(&tx, &cli, &geocoder)
-        .await
-        .expect("coords should be handled");
+    assert!(reverse_resolve_name(&geocoder, &location).await.is_none());
+}
 
-    assert!(handled);
-    let event = rx.recv().await.expect("event");
-    assert!(matches!(
-        event,
-        AppEvent::GeocodeResolved(GeocodeResolution::Selected(location))
-        if location.name == "59.3293, 18.0686"
+#[test]
+fn only_bare_coordinates_need_a_name() {
+    assert!(is_coordinate_label(&Location::from_coords(
+        TEST_LAT, TEST_LON
+    )));
+    assert!(!is_coordinate_label(
+        &crate::test_support::stockholm_location()
     ));
 }
 
 #[tokio::test]
-async fn resolve_saved_location_updates_coordinate_label_when_reverse_available() {
-    let (_server, geocoder) = reverse_geocoder_client(200, Some(stockholm_reverse_payload())).await;
+async fn start_fetch_with_coordinates_does_not_wait_for_the_network() {
+    let mut state = test_state();
+    let (tx, mut rx) = mpsc::channel(4);
 
-    let location = resolve_saved_location_with_reverse_geocoder(
-        &geocoder,
-        Location::from_coords(TEST_LAT, TEST_LON),
-    )
-    .await;
-
-    assert_eq!(location.name, "Stockholm");
-}
-
-#[tokio::test]
-async fn resolve_saved_location_keeps_named_location_without_reverse_lookup() {
-    let geocoder = GeocodeClient::with_base_url("http://127.0.0.1:9").expect("test");
-    let named = crate::test_support::stockholm_location();
-
-    let location = resolve_saved_location_with_reverse_geocoder(&geocoder, named.clone()).await;
-
-    assert_eq!(location.name, named.name);
-    assert_eq!(location.country, named.country);
-}
-
-#[tokio::test]
-async fn try_fetch_coords_returns_false_without_complete_pair() {
-    let mut cli = coords_cli();
-    cli.lon = None;
-    let (tx, mut rx) = mpsc::channel(2);
-    let handled = AppState::try_fetch_coords(&tx, &cli)
+    state
+        .start_fetch(&tx, &coords_cli())
         .await
-        .expect("coords path should succeed");
-    assert!(!handled);
-    assert!(rx.try_recv().is_err());
+        .expect("coordinate lookup should start");
+
+    assert!(matches!(rx.try_recv(), Ok(AppEvent::FetchStarted)));
+    assert!(state.active_lookup.is_some());
+    state.cancel_lookup();
+}
+
+#[tokio::test]
+async fn a_new_lookup_cancels_the_previous_one() {
+    let mut state = test_state();
+    let (tx, mut rx) = mpsc::channel(4);
+    let (release, released) = tokio::sync::oneshot::channel::<()>();
+    let slow_tx = tx.clone();
+    state.spawn_lookup(async move {
+        let _ = released.await;
+        let _ = slow_tx
+            .send(AppEvent::FetchFailed("superseded".to_string()))
+            .await;
+    });
+
+    state.spawn_lookup(async move {
+        let _ = tx.send(AppEvent::FetchFailed("current".to_string())).await;
+    });
+    let _ = release.send(());
+
+    assert!(matches!(rx.recv().await, Some(AppEvent::FetchFailed(err)) if err == "current"));
+    // The first task is gone, so its sender is too and the channel closes.
+    assert!(rx.recv().await.is_none());
+}
+
+#[tokio::test]
+async fn forecast_client_is_built_once() {
+    let mut state = test_state();
+    state.forecast_url_override = Some("https://example.test/first".to_string());
+    state.forecast_client().expect("client");
+
+    state.forecast_url_override = Some("https://example.test/second".to_string());
+    let reused = format!("{:?}", state.forecast_client().expect("client"));
+
+    assert!(reused.contains("https://example.test/first"));
 }
 
 #[test]
@@ -216,20 +222,20 @@ fn demo_set_theme_changes_only_when_needed() {
 }
 
 #[tokio::test]
-async fn try_fetch_existing_location_returns_false_without_selection() {
-    let state = test_state();
-    let (tx, _rx) = mpsc::channel(2);
-    assert!(!state.try_fetch_existing_location(&tx).await);
-}
-
-#[tokio::test]
-async fn try_fetch_existing_location_returns_true_with_selection() {
+async fn start_fetch_refreshes_the_selected_location() {
     let mut state = test_state();
     state.selected_location = Some(crate::test_support::stockholm_location());
     state.forecast_url_override = Some("http://127.0.0.1:1".to_string());
     state.air_quality_url_override = Some("http://127.0.0.1:1".to_string());
-    let (tx, _rx) = mpsc::channel(2);
-    assert!(state.try_fetch_existing_location(&tx).await);
+    let (tx, mut rx) = mpsc::channel(4);
+
+    state
+        .start_fetch(&tx, &crate::test_support::state_test_cli())
+        .await
+        .expect("refresh should start");
+
+    assert!(matches!(rx.recv().await, Some(AppEvent::FetchStarted)));
+    assert!(matches!(rx.recv().await, Some(AppEvent::FetchFailed(_))));
 }
 
 #[tokio::test]
