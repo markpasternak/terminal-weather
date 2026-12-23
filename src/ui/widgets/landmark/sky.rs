@@ -17,7 +17,7 @@ mod glyphs;
 mod strip;
 
 use astronomy::{
-    celestial_progress, current_hour, format_optional_duration_hm, format_time_hm, moon_phase,
+    celestial_progress, current_hour, format_optional_duration_hm, format_time_hm, moon_glyph,
     sky_context_line, sun_window,
 };
 use canvas::{
@@ -139,7 +139,7 @@ fn derive_sky_observatory_data(
     let (sunrise_h, sunset_h) = sun_window(bundle);
     let now_h = current_hour(bundle);
     let is_day = bundle.current.is_day;
-    let moon_symbol = moon_phase(bundle);
+    let moon_symbol = moon_glyph(bundle);
     let horizon = horizon_y(height);
     let (arc_top, arc_bottom) = arc_bounds(height, horizon);
     let progress = celestial_progress(sunrise_h, sunset_h, now_h, is_day);
@@ -275,14 +275,16 @@ mod tests {
         }
     }
 
-    // ── moon_phase ───────────────────────────────────────────────────────────
+    // ── moon_glyph ───────────────────────────────────────────────────────────
 
     #[test]
-    fn moon_phase_returns_a_valid_moon_symbol() {
-        let bundle = crate::test_support::sample_bundle();
-        let symbol = moon_phase(&bundle);
-        let valid = ['●', '◔', '◑', '◕', '○', '◖', '◐', '◗'];
-        assert!(valid.contains(&symbol), "unexpected symbol: {symbol}");
+    fn moon_glyph_follows_the_date() {
+        let mut bundle = crate::test_support::sample_bundle();
+        let day = |y, m, d| chrono::NaiveDate::from_ymd_opt(y, m, d).expect("valid date");
+        bundle.daily[0].date = day(2025, 3, 14);
+        assert_eq!(moon_glyph(&bundle), '●', "full moon");
+        bundle.daily[0].date = day(2024, 4, 8);
+        assert_eq!(moon_glyph(&bundle), '○', "new moon");
     }
 
     // ── format_time_hm ───────────────────────────────────────────────────────

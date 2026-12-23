@@ -3,8 +3,10 @@
 pub mod atmos;
 pub mod compact;
 pub mod gauge;
+pub mod moon;
 pub mod shared;
 pub mod sky;
+pub mod vista;
 
 pub use atmos::scene_for_weather;
 pub use gauge::scene_for_gauge_cluster;

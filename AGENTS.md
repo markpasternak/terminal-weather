@@ -118,6 +118,7 @@ src/
     animation.rs          # motion tiers and transitions
     layout.rs             # responsive layout rules
     particles.rs          # particle engine
+    pixel/                # true-colour pixel canvas: 2x2 pixels per cell plus glyphs
     narrative.rs          # weather narrative text
     theme/                # palette/capability resolution
     widgets/              # hero, hourly, daily, alerts, help, settings, pickers, landmarks
@@ -179,6 +180,8 @@ Rendering model:
 - Time animations with `animation_clock.elapsed_seconds`, never by counting frames, because the frame rate varies
 - `ui::render` composes the main panels, status badge, footer/command bar, and modal overlays
 - Hero rendering owns its background gradient and particle paint path
+- The Atmos canvas is a pixel scene (`widgets/landmark/vista/`) on true-colour and 256-colour terminals, and falls back to the character scene (`widgets/landmark/atmos/`) on 16 colours
+- Backdrop layers in a scene use the slow clock so `VistaCache` can reuse them; only falling rain, snow and hail run every frame
 - Overlays include selector, settings, city picker, and help
 
 Persistence/config:

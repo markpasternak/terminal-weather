@@ -1,18 +1,7 @@
-use chrono::{Datelike, Timelike};
+use chrono::Timelike;
 
 use crate::domain::weather::ForecastBundle;
-
-const MOON_PHASE_THRESHOLDS: &[(f32, char)] = &[
-    (0.06, '●'),
-    (0.19, '◔'),
-    (0.31, '◑'),
-    (0.44, '◕'),
-    (0.56, '○'),
-    (0.69, '◖'),
-    (0.81, '◐'),
-    (0.94, '◗'),
-    (1.0, '●'),
-];
+use crate::ui::widgets::landmark::moon::{moon_phase, moon_symbol};
 
 pub(super) fn sky_context_line(sunrise_h: f32, sunset_h: f32, now_h: f32, is_day: bool) -> String {
     if is_day {
@@ -63,15 +52,8 @@ pub(super) fn celestial_progress(sunrise_h: f32, sunset_h: f32, now_h: f32, is_d
     }
 }
 
-pub(super) fn moon_phase(bundle: &ForecastBundle) -> char {
-    let day = bundle.daily.first().map_or(1, |d| d.date.ordinal()) as f32;
-    let phase = (day % 29.53) / 29.53;
-    for (threshold, symbol) in MOON_PHASE_THRESHOLDS {
-        if phase < *threshold {
-            return *symbol;
-        }
-    }
-    '●'
+pub(super) fn moon_glyph(bundle: &ForecastBundle) -> char {
+    moon_symbol(bundle.daily.first().map_or(0.0, |day| moon_phase(day.date)))
 }
 
 pub(super) fn format_time_hm(hour_f: f32) -> String {

@@ -25,7 +25,8 @@ use effects::{
     paint_lightning_bolts, paint_rain, paint_snowfall, paint_star_reflections,
 };
 use effects_dispatch::paint_weather_effects;
-use hud::{atmos_context_line, paint_hud_badge};
+pub use hud::atmos_context_line;
+use hud::paint_hud_badge;
 use sky_layers::{
     is_night, moon_visible, paint_cloud_layer, paint_starfield, place_celestial_body,
 };

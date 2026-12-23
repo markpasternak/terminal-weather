@@ -16,6 +16,27 @@ pub struct Particle {
     pub age: f32,
 }
 
+/// Seconds that light from a lightning bolt lingers.
+const STRIKE_SECONDS: f32 = 0.9;
+
+/// Lightning that struck a moment ago.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Strike {
+    /// Seconds since the bolt.
+    pub age: f32,
+    /// Picks where the bolt lands and how it forks.
+    pub id: u32,
+}
+
+impl Strike {
+    /// Light from the bolt: a flash, a flicker, then a short afterglow.
+    #[must_use]
+    pub fn brightness(self) -> f32 {
+        let flicker = 0.78 + (self.age * 41.0).cos() * 0.22;
+        ((-self.age * 5.2).exp() * flicker).clamp(0.0, 1.0)
+    }
+}
+
 #[derive(Debug)]
 pub struct ParticleEngine {
     motion_mode: MotionMode,
@@ -26,6 +47,8 @@ pub struct ParticleEngine {
     storm_charge: f32,
     flash_timer: f32,
     storm_cooldown: f32,
+    strike: Option<Strike>,
+    strikes: u32,
 }
 
 impl ParticleEngine {
@@ -40,6 +63,8 @@ impl ParticleEngine {
             storm_charge: 0.0,
             flash_timer: 0.0,
             storm_cooldown: 0.0,
+            strike: None,
+            strikes: 0,
         }
     }
 
@@ -50,6 +75,7 @@ impl ParticleEngine {
         self.storm_charge = 0.0;
         self.flash_timer = 0.0;
         self.storm_cooldown = 0.0;
+        self.strike = None;
     }
 
     pub fn set_options(&mut self, motion_mode: MotionMode, no_flash: bool) {
@@ -66,6 +92,12 @@ impl ParticleEngine {
         !self.no_flash && self.motion_mode.allows_flash() && self.flash_timer > 0.0
     }
 
+    /// The bolt that lights the scene right now, if any.
+    #[must_use]
+    pub fn strike(&self) -> Option<Strike> {
+        self.strike
+    }
+
     pub fn update(&mut self, profile: Option<WeatherMotionProfile>, dt: Duration, seed: u64) {
         if !self.motion_mode.allows_animation() {
             self.reset();
@@ -74,6 +106,13 @@ impl ParticleEngine {
 
         let dt = dt.as_secs_f32().clamp(0.0, 0.25);
         self.accumulator += dt;
+        self.strike = self
+            .strike
+            .map(|strike| Strike {
+                age: strike.age + dt,
+                ..strike
+            })
+            .filter(|strike| strike.age < STRIKE_SECONDS);
 
         let Some(profile) = profile else {
             self.advance_particles(dt);
@@ -159,6 +198,11 @@ impl ParticleEngine {
         }
 
         self.flash_timer = 0.08 + profile.intensity * 0.08;
+        self.strikes = self.strikes.wrapping_add(1);
+        self.strike = Some(Strike {
+            age: 0.0,
+            id: self.strikes,
+        });
         self.storm_charge = 0.0;
         self.storm_cooldown = 0.35 + storm_seed.unit(self.spawn_counter + 97) * 1.1;
     }
@@ -415,5 +459,30 @@ mod tests {
             engine.update(Some(profile), Duration::from_millis(80), 500 + tick);
         }
         assert!(!engine.flash_active());
+        assert_eq!(engine.strike(), None);
+    }
+
+    #[test]
+    fn storms_strike_and_the_light_fades() {
+        let profile = WeatherMotionProfile {
+            category: WeatherCategory::Thunder,
+            ..rain_profile()
+        };
+        let mut engine = ParticleEngine::new(MotionMode::Cinematic, false);
+        let strike = (0..100)
+            .find_map(|_| {
+                engine.update(Some(profile), Duration::from_millis(50), 7);
+                engine.strike()
+            })
+            .expect("a storm strikes within five seconds");
+        assert!(strike.brightness() > 0.9);
+        engine.update(None, Duration::from_millis(250), 7);
+        let later = engine.strike().expect("afterglow");
+        assert_eq!(later.id, strike.id);
+        assert!(later.brightness() < strike.brightness());
+        for _ in 0..4 {
+            engine.update(None, Duration::from_millis(250), 7);
+        }
+        assert_eq!(engine.strike(), None);
     }
 }
