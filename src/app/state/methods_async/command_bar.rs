@@ -100,6 +100,7 @@ impl AppState {
             CommandAction::City(query) => {
                 self.start_city_search(tx, query, cli.country_code.clone());
             }
+            CommandAction::FullScreen => self.full_screen.toggle(),
             CommandAction::Refresh | CommandAction::Quit => {}
         }
     }

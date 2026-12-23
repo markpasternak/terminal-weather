@@ -163,7 +163,7 @@ impl AppState {
         cli: &Cli,
     ) -> Result<()> {
         let code = key.code;
-        if self.try_open_command_bar(code) {
+        if self.try_open_command_bar(code) || self.handle_full_screen_key(code) {
             return Ok(());
         }
         if self.handle_main_navigation_key(code, tx).await? {
@@ -297,6 +297,7 @@ impl AppState {
             KeyCommand::SetCelsius => self.set_units(Units::Celsius),
             KeyCommand::CycleHourlyView => self.command_cycle_hourly_view(),
             KeyCommand::CycleHeroVisual => self.command_cycle_hero_visual(),
+            KeyCommand::ToggleFullScreen => self.full_screen.toggle(),
             KeyCommand::Quit | KeyCommand::Refresh => {}
         }
     }

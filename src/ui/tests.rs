@@ -86,3 +86,29 @@ fn footer_text_includes_auto_locate_hint_when_flag_set() {
         "got: {combined_text}"
     );
 }
+
+#[test]
+fn footer_shows_the_most_important_keys_that_fit() {
+    let state = crate::app::state::AppState::new(&crate::test_support::state_test_cli());
+    let theme = crate::ui::theme::resolved_theme(&state);
+    let mut shown = 0;
+    for width in 20..160 {
+        let text = footer_text_for_width(width, &state, theme);
+        let line = Line::from(text);
+        assert!(line.width() <= usize::from(width), "{width}: {line}");
+        assert!(line.to_string().ends_with("F1/? Help"), "{width}: {line}");
+        assert!(line.spans.len() >= shown, "{width}: {line}");
+        shown = line.spans.len();
+    }
+    let all = Line::from(footer_text_for_width(160, &state, theme)).to_string();
+    assert!(all.contains("Z Full screen") && all.contains("Tab Focus(Hourly)"));
+}
+
+#[test]
+fn footer_leaves_out_the_command_key_when_commands_are_off() {
+    let mut state = crate::app::state::AppState::new(&crate::test_support::state_test_cli());
+    state.settings.command_bar_enabled = false;
+    let theme = crate::ui::theme::resolved_theme(&state);
+    let text = Line::from(footer_text_for_width(160, &state, theme)).to_string();
+    assert!(!text.contains("Command"));
+}

@@ -189,6 +189,7 @@ Rendering model:
 - Backdrop layers in a scene use the slow clock so `VistaCache` can reuse them; only falling rain, snow and hail run every frame
 - The hourly panel draws one scene per hour (`hourly/sky.rs`), Hybrid adds a card per part of the day (`hourly/parts.rs`), and Table has the same sky dimmed behind it. On 16 colours all three use their character versions
 - The 7-day panel is a panorama: one scene per day over one skyline, drawn through `PanoramaCache`. `daily/week.rs` falls back to the table in small panels and on 16 colours
+- Full screen (`widgets/full_screen.rs`, state in `app/state/full_screen.rs`) draws the same hero pictures over the whole terminal. Trips through the forecast go through `ForecastBundle::ahead`, so everything that draws from `AppState::weather_on_screen` follows them
 - Dialogs (selector, settings, city picker, help) open through `widgets/dialog.rs`: frosted glass over the dimmed scene, or a filled box on 16 colours. `widgets/places.rs` draws cities as cards with a small window on their sky
 
 Persistence/config:

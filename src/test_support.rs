@@ -33,6 +33,7 @@ fn base_test_cli() -> Cli {
         forecast_url: None,
         air_quality_url: None,
         refresh_interval: 600,
+        full_screen: false,
         demo: false,
         one_shot: false,
         format: crate::cli::FormatArg::Text,

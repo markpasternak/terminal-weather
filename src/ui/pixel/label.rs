@@ -13,17 +13,43 @@ use crate::ui::theme::ColorCapability;
 
 const SHADE: Rgb = Rgb::hex(0x0008_0c18);
 
+/// Text fainter than this is left out, so that it does not wipe out the scene.
+const FAINTEST: f32 = 0.08;
+
+/// The colour of text, and how clearly it shows from 0 to 1.
+#[derive(Debug, Clone, Copy)]
+pub struct Ink {
+    pub color: Rgb,
+    pub opacity: f32,
+}
+
 /// Writes over the scene from `x` onwards, as far as `area` goes. The scene
 /// stays visible under the text, darkened as much as reading needs.
 pub fn write_over(
     buf: &mut Buffer,
     area: Rect,
-    (x, y): (u16, u16),
+    at: (u16, u16),
     text: &str,
     color: Rgb,
     capability: ColorCapability,
 ) {
-    if y < area.y || y >= area.bottom() {
+    let ink = Ink {
+        color,
+        opacity: 1.0,
+    };
+    write_faded(buf, area, at, text, ink, capability);
+}
+
+/// Like [`write_over`], for text that appears and disappears.
+pub fn write_faded(
+    buf: &mut Buffer,
+    area: Rect,
+    (x, y): (u16, u16),
+    text: &str,
+    ink: Ink,
+    capability: ColorCapability,
+) {
+    if y < area.y || y >= area.bottom() || ink.opacity < FAINTEST {
         return;
     }
     for (x, symbol) in (x..area.right()).zip(text.chars()) {
@@ -32,7 +58,8 @@ pub fn write_over(
         };
         let scene = scene_color(cell);
         // Bright skies need more shade under the text than a night does.
-        let shade = scene.mix(SHADE, 0.18 + scene.luma() / 255.0 * 0.55);
+        let shade = scene.mix(SHADE, (0.18 + scene.luma() / 255.0 * 0.55) * ink.opacity);
+        let color = shade.mix(ink.color, ink.opacity);
         cell.set_char(symbol)
             .set_fg(color.to_color(capability))
             .set_bg(shade.to_color(capability));
@@ -92,6 +119,18 @@ mod tests {
                 ColorCapability::TrueColor,
             );
         };
+        let nothing = Ink {
+            color: Rgb::WHITE,
+            opacity: 0.0,
+        };
+        write_faded(
+            &mut buf,
+            area,
+            (5, 0),
+            "gone",
+            nothing,
+            ColorCapability::TrueColor,
+        );
         write(&mut buf, (16, 0));
         write(&mut buf, (3, 2));
         let row = |y| (0..24).map(|x| buf[(x, y)].symbol()).collect::<String>();

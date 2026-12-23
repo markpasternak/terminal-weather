@@ -69,6 +69,7 @@ impl AppState {
             ));
         }
 
+        self.tick_full_screen();
         self.sync_motion_profile();
         self.particles.update(
             self.weather_motion_profile,

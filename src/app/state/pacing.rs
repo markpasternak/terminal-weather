@@ -31,7 +31,8 @@ impl AppState {
                 IDLE_FPS
             };
         }
-        if self.active_transition.is_some() || self.mode == AppMode::Loading {
+        let is_changing = self.active_transition.is_some() || self.full_screen.is_moving();
+        if is_changing || self.mode == AppMode::Loading {
             max_fps
         } else if self.has_falling_weather() {
             max_fps.min(FALLING_FPS)

@@ -35,6 +35,7 @@ const LOOK_AROUND: Section = (
         ("Home End", "now, last hour"),
         ("V", "hours: chart, cards, table"),
         ("H", "landscape, dials, sun path"),
+        ("Z", "the scene on full screen"),
     ],
 );
 
@@ -64,6 +65,7 @@ const COMMANDS: Section = (
         (":theme", "name of a theme"),
         (":view", "table, hybrid or chart"),
         (":units", "c or f"),
+        (":full", "full screen on or off"),
     ],
 );
 
