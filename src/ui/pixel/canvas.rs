@@ -362,8 +362,8 @@ impl PixelCanvas {
             let fg = bg.mix(glyph.color, glyph.opacity * shown);
             return colors((glyph.symbol, fg, bg));
         }
-        if capability == ColorCapability::Xterm256 {
-            let (symbol, fg, bg) = fit_quadrant(dither(pixels, column, row));
+        if capability != ColorCapability::TrueColor {
+            let (symbol, fg, bg) = fit_quadrant(dither(pixels, (column, row), capability));
             return (symbol, fg.to_color(capability), bg.to_color(capability));
         }
         colors(fit_quadrant(pixels))

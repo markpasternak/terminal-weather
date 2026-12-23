@@ -103,6 +103,34 @@ fn palettes_mix_the_colours_they_lack() {
     assert!(buf.content.iter().any(|cell| cell.symbol() != " "));
 }
 
+/// Every symbol and pair of colours that a slowly changing sky needs, and the
+/// mean colour of a row in its last picture.
+fn drifting_sky(capability: ColorCapability) -> (usize, Rgb) {
+    let area = Rect::new(0, 0, 60, 60);
+    let mut buf = Buffer::empty(area);
+    let mut seen = std::collections::HashSet::new();
+    for dusk in [0.0, 3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0] {
+        let mut canvas = PixelCanvas::new(60, 60);
+        canvas.shade(|at, _| Rgb::new(40.0 + at.y, 70.0 + at.x, 170.0 + at.y * 0.6 - dusk));
+        canvas.render(area, &mut buf, capability, |_, _| 1.0);
+        let cells = buf.content.iter();
+        seen.extend(cells.map(|cell| (cell.symbol().to_string(), cell.fg, cell.bg)));
+    }
+    let row = buf.content[25 * 60..26 * 60].iter();
+    let colors = row.map(crate::ui::pixel::label::scene_color);
+    let mean = colors.fold(Rgb::default(), |sum, it| sum.plus(it.scale_raw(1.0 / 60.0)));
+    (seen.len(), mean)
+}
+
+#[test]
+fn stepped_colours_are_few_and_look_like_all_colours() {
+    let (all, exact) = drifting_sky(ColorCapability::TrueColor);
+    let (few, mixed) = drifting_sky(ColorCapability::SteppedTrueColor);
+    assert!(few * 5 < all, "{few} of {all}");
+    // From a distance, a pattern looks like its mean.
+    assert!(exact.differs_by(mixed) < 6.0, "{exact:?} {mixed:?}");
+}
+
 #[test]
 fn boxes_and_samples_clamp_to_the_scene() {
     let mut canvas = PixelCanvas::new(4, 2);

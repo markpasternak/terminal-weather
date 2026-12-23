@@ -14,11 +14,13 @@ pub(super) fn detect_color_capability(mode: ColorArg) -> ColorCapability {
     let term = std::env::var("TERM").ok();
     let colorterm = std::env::var("COLORTERM").ok();
     let no_color = std::env::var("NO_COLOR").ok();
+    let term_program = std::env::var("TERM_PROGRAM").ok();
     super::capability::detect_color_capability_from(
         mode,
         term.as_deref(),
         colorterm.as_deref(),
         no_color.as_deref(),
+        term_program.as_deref(),
     )
 }
 

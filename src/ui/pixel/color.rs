@@ -74,8 +74,25 @@ impl Rgb {
     /// Converts to the closest colour that the terminal can show.
     #[must_use]
     pub fn to_color(self, capability: ColorCapability) -> Color {
+        if capability == ColorCapability::SteppedTrueColor {
+            return self.on_steps(0.5).to_color(ColorCapability::TrueColor);
+        }
         let color = Color::Rgb(channel(self.r), channel(self.g), channel(self.b));
         quantize(color, capability)
+    }
+
+    /// The closest of a few colours, with steps in brightness and in hue. What
+    /// is in between goes up from the share `threshold` of the way on, so that a
+    /// pattern of thresholds mixes the steps.
+    pub(super) fn on_steps(self, threshold: f32) -> Self {
+        let luma = self.luma();
+        let stepped = step(luma, 18.0, threshold);
+        // Hue goes the other way than brightness, which makes the pattern calm.
+        let hue = |difference: f32| step(difference, 12.0, 1.0 - threshold);
+        let red = stepped + hue(self.r - luma);
+        let blue = stepped + hue(self.b - luma);
+        let green = (stepped - 0.2126 * red - 0.0722 * blue) / 0.7152;
+        Self::new(red, green, blue)
     }
 
     pub(super) fn plus(self, other: Self) -> Self {
@@ -114,6 +131,15 @@ impl Rgb {
     fn zip(self, other: Self, f: impl Fn(f32, f32) -> f32) -> Self {
         Self::new(f(self.r, other.r), f(self.g, other.g), f(self.b, other.b))
     }
+}
+
+/// The closest of some `levels` up to 255, on either side of 0. They are close
+/// to each other near 0, because small steps show most in the dark.
+fn step(value: f32, levels: f32, threshold: f32) -> f32 {
+    const CURVE: f32 = 1.5;
+    let level = (value.abs() / 255.0).powf(1.0 / CURVE) * levels;
+    let closest = (level + 1.0 - threshold).floor() / levels;
+    (closest.powf(CURVE) * 255.0).copysign(value)
 }
 
 fn channel(value: f32) -> u8 {
@@ -156,6 +182,21 @@ mod tests {
         let color = Rgb::hex(0x0040_8020);
         assert_eq!(color.lit_by(Rgb::WHITE), color);
         assert!(color.lit_by(Rgb::hex(0x0080_8080)).luma() < color.luma());
+    }
+
+    #[test]
+    fn steps_stay_close_and_keep_greys_grey() {
+        for value in [0.0, 3.0, 40.0, 128.0, 200.0, 255.0] {
+            let grey = Rgb::new(value, value, value);
+            let stepped = grey.on_steps(0.5);
+            assert!(stepped.differs_by(grey) < 14.0, "{value}: {stepped:?}");
+            assert!((stepped.r - stepped.b).abs() < 0.01);
+        }
+        let sky = Rgb::hex(0x0050_90e0);
+        let shown = sky.to_color(ColorCapability::SteppedTrueColor);
+        let again = Rgb::from_color(shown).expect("true colour");
+        assert!(again.differs_by(sky) < 24.0, "{again:?}");
+        assert!(again.b > again.g && again.g > again.r);
     }
 
     #[test]

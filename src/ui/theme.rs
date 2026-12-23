@@ -37,6 +37,9 @@ pub use quantize::{quantize, terminal_rgb};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColorCapability {
     TrueColor,
+    /// True colour in a terminal that keeps a picture of every symbol in every
+    /// pair of colours that it ever drew. Scenes get by with few colours there.
+    SteppedTrueColor,
     Xterm256,
     Basic16,
 }
