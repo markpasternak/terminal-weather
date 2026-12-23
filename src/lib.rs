@@ -6,6 +6,7 @@ pub mod data;
 pub mod domain;
 mod one_shot;
 pub mod resilience;
+pub mod sound;
 #[cfg(test)]
 mod test_support;
 pub mod ui;

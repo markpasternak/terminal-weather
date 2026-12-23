@@ -37,16 +37,18 @@ mod tests {
     fn settings_entries_include_actions_and_editable_rows() {
         let state = state();
         let entries = state.settings_entries();
-        assert_eq!(entries.len(), 12);
+        assert_eq!(entries.len(), 14);
         assert!(entries[0].editable);
         assert_eq!(entries[0].label, "Theme");
         assert_eq!(entries[1].label, "Motion");
         assert_eq!(entries[4].label, "Hero Visual");
-        assert_eq!(entries[8].label, "Units");
-        assert_eq!(entries[10].label, "Action");
-        assert!(!entries[10].editable);
-        assert_eq!(entries[11].label, "Panel");
-        assert!(!entries[11].editable);
+        assert_eq!(entries[5].label, "Sound");
+        assert_eq!(entries[6].value, "60%");
+        assert_eq!(entries[10].label, "Units");
+        assert_eq!(entries[12].label, "Action");
+        assert!(!entries[12].editable);
+        assert_eq!(entries[13].label, "Panel");
+        assert!(!entries[13].editable);
     }
 
     #[test]

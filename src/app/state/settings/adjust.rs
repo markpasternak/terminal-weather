@@ -1,5 +1,6 @@
 use super::super::AppState;
 use super::super::SettingsEntry;
+use super::super::sound::{SOUND_OPTIONS, change_volume};
 use super::options::{
     HERO_VISUAL_OPTIONS, HOURLY_VIEW_OPTIONS, REFRESH_OPTIONS, SETTINGS_ORDER, SettingsSelection,
     THEME_LABELS, THEME_OPTIONS,
@@ -11,7 +12,7 @@ use crate::ui::theme::theme_preview;
 
 type SettingAdjuster = fn(&mut AppState, i8) -> bool;
 
-const SETTING_ADJUSTERS: [(SettingsSelection, SettingAdjuster); 9] = [
+const SETTING_ADJUSTERS: [(SettingsSelection, SettingAdjuster); 11] = [
     (SettingsSelection::Units, adjust_units_setting),
     (SettingsSelection::Theme, adjust_theme_setting),
     (SettingsSelection::Motion, adjust_motion_setting),
@@ -20,6 +21,8 @@ const SETTING_ADJUSTERS: [(SettingsSelection, SettingAdjuster); 9] = [
     (SettingsSelection::CommandBar, adjust_command_bar_setting),
     (SettingsSelection::HourlyView, adjust_hourly_view_setting),
     (SettingsSelection::HeroVisual, adjust_hero_visual_setting),
+    (SettingsSelection::Sound, adjust_sound_setting),
+    (SettingsSelection::Volume, adjust_volume_setting),
     (
         SettingsSelection::RefreshInterval,
         adjust_refresh_interval_setting,
@@ -119,6 +122,15 @@ fn adjust_hero_visual_setting(state: &mut AppState, direction: i8) -> bool {
         &HERO_VISUAL_OPTIONS,
         direction,
     )
+}
+
+fn adjust_sound_setting(state: &mut AppState, direction: i8) -> bool {
+    adjust_cycle_setting(&mut state.settings.sound, &SOUND_OPTIONS, direction)
+}
+
+fn adjust_volume_setting(state: &mut AppState, direction: i8) -> bool {
+    state.settings.sound_volume = change_volume(state.settings.sound_volume, direction);
+    true
 }
 
 fn adjust_refresh_interval_setting(state: &mut AppState, direction: i8) -> bool {
@@ -246,6 +258,14 @@ fn settings_hint_for_selection(selected: SettingsSelection) -> &'static str {
             "Hourly View controls the Hourly panel: Table, Hybrid cards+charts, or Chart",
         ),
         (
+            SettingsSelection::Sound,
+            "Rain, wind, thunder and animals of this weather, made up while they play (M switches)",
+        ),
+        (
+            SettingsSelection::Volume,
+            "How loud the weather is, from 0 to 100% (- and + change it anywhere)",
+        ),
+        (
             SettingsSelection::RefreshInterval,
             "Auto-refresh cadence updates immediately",
         ),
@@ -284,10 +304,16 @@ impl AppState {
             | SettingsSelection::Icons
             | SettingsSelection::HeroVisual
             | SettingsSelection::HourlyView
+            | SettingsSelection::Sound
             | SettingsSelection::Units => self.primary_settings_entry(selection),
             SettingsSelection::Flash
             | SettingsSelection::InlineHints
             | SettingsSelection::CommandBar => self.toggle_settings_entry(selection),
+            SettingsSelection::Volume => SettingsEntry {
+                label: "Volume",
+                value: format!("{}%", self.settings.sound_volume),
+                editable: true,
+            },
             SettingsSelection::RefreshInterval => SettingsEntry {
                 label: "Auto Refresh",
                 value: format!("{} min", self.settings.refresh_interval_secs / 60),
@@ -318,6 +344,7 @@ impl AppState {
             SettingsSelection::HourlyView => {
                 settings_entry("Hourly View", hourly_view_name(self.hourly_view_mode), true)
             }
+            SettingsSelection::Sound => settings_entry("Sound", self.settings.sound.label(), true),
             SettingsSelection::Units => settings_entry("Units", self.settings.units.name(), true),
             _ => settings_entry("Theme", theme_name(self.settings.theme), true),
         }

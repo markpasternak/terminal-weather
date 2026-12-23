@@ -3,7 +3,6 @@ use std::os::unix::fs::PermissionsExt;
 use tempfile::NamedTempFile;
 
 #[test]
-#[cfg(unix)]
 fn save_runtime_settings_sets_strict_permissions() {
     let settings = RuntimeSettings::default();
     let file = NamedTempFile::new().expect("create temp settings file");
@@ -22,7 +21,6 @@ fn save_runtime_settings_sets_strict_permissions() {
 }
 
 #[test]
-#[cfg(unix)]
 fn save_runtime_settings_creates_directory_with_strict_permissions() {
     let settings = RuntimeSettings::default();
 

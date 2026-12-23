@@ -3,7 +3,7 @@ use super::*;
 mod command_bar;
 mod command_parse;
 mod lifecycle;
-use command_parse::{KeyCommand, command_from_char};
+use command_parse::{Choice, KeyCommand, command_from_char};
 
 #[cfg(test)]
 use command_parse::{parse_hourly_view_command, parse_units_command};
@@ -293,11 +293,11 @@ impl AppState {
         match action {
             KeyCommand::OpenSettings => self.command_open_settings(),
             KeyCommand::OpenCityPicker => self.command_open_city_picker(),
-            KeyCommand::SetFahrenheit => self.set_units(Units::Fahrenheit),
-            KeyCommand::SetCelsius => self.set_units(Units::Celsius),
-            KeyCommand::CycleHourlyView => self.command_cycle_hourly_view(),
-            KeyCommand::CycleHeroVisual => self.command_cycle_hero_visual(),
+            KeyCommand::SetUnits(units) => self.set_units(units),
+            KeyCommand::Cycle(choice) => self.command_cycle(choice),
             KeyCommand::ToggleFullScreen => self.full_screen.toggle(),
+            KeyCommand::ChangeVolume(steps) => self.command_change_volume(steps),
+            // These two have to wait for something and are done by the caller.
             KeyCommand::Quit | KeyCommand::Refresh => {}
         }
     }
@@ -318,6 +318,14 @@ impl AppState {
     async fn command_refresh(&mut self, tx: &mpsc::Sender<AppEvent>, cli: &Cli) -> Result<()> {
         self.start_fetch(tx, cli).await?;
         Ok(())
+    }
+
+    fn command_cycle(&mut self, choice: Choice) {
+        match choice {
+            Choice::HourlyView => self.command_cycle_hourly_view(),
+            Choice::HeroVisual => self.command_cycle_hero_visual(),
+            Choice::Sound => self.command_cycle_sound(),
+        }
     }
 
     fn command_cycle_hourly_view(&mut self) {

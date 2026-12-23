@@ -91,6 +91,7 @@ pub fn render(frame: &mut Frame, state: &AppState, cli: &Cli) {
         render_bottom_bar(frame, last, state);
     }
     render_status_badge(frame, content_area, state);
+    widgets::notice::render(frame, area, state);
     render_modal_overlay(frame, area, state, cli);
 }
 

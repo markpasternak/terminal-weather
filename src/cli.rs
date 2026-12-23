@@ -3,7 +3,7 @@
 use clap::{Parser, ValueEnum};
 use serde::{Deserialize, Serialize};
 
-use crate::{data::http::ensure_trusted_url, ui::animation::MotionMode};
+use crate::{data::http::ensure_trusted_url, sound::SoundMode, ui::animation::MotionMode};
 
 #[derive(Debug, Clone, Copy, ValueEnum, PartialEq, Eq)]
 pub enum UnitsArg {
@@ -172,6 +172,10 @@ pub struct Cli {
     /// Start with the scene on the whole terminal (Z leaves it)
     #[arg(long, conflicts_with = "one_shot")]
     pub full_screen: bool,
+
+    /// Play the sound of the weather
+    #[arg(long, value_enum)]
+    pub sound: Option<SoundMode>,
 
     /// Run automated demo script and exit
     #[arg(long)]

@@ -140,7 +140,7 @@ fn write_on_landscape(pen: &mut Pen, bundle: &ForecastBundle, state: &AppState) 
         pen.write_centered(0, &status_line(bundle, state), TEXT);
     }
     if !state.full_screen.is_travelling() {
-        let keys = "Z back   ← → travel in time   Space play   H next view";
+        let keys = "Z back   ← → travel in time   Space play   H next view   M sound";
         pen.write_centered(pen.area.height - 1, keys, QUIET);
     }
 }

@@ -36,6 +36,7 @@ const LOOK_AROUND: Section = (
         ("V", "hours: chart, cards, table"),
         ("H", "landscape, dials, sun path"),
         ("Z", "the scene on full screen"),
+        ("M - +", "sound, volume"),
     ],
 );
 
@@ -66,6 +67,7 @@ const COMMANDS: Section = (
         (":view", "table, hybrid or chart"),
         (":units", "c or f"),
         (":full", "full screen on or off"),
+        (":sound", "off, weather or noise"),
     ],
 );
 

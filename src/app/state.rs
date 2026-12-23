@@ -28,6 +28,7 @@ use crate::{
         evaluate_freshness,
     },
     resilience::backoff::Backoff,
+    sound::Sound,
     ui::animation::{AnimationClockState, MotionMode, SceneTransitionState, WeatherMotionProfile},
     ui::layout::visible_hour_count,
     ui::particles::ParticleEngine,
@@ -42,6 +43,7 @@ mod methods_fetch;
 mod methods_ui;
 mod pacing;
 mod settings;
+mod sound;
 
 pub use full_screen::FullScreen;
 use input::command_char;
@@ -49,6 +51,7 @@ pub(crate) use input::initial_selected_location;
 pub(crate) use settings::SETTINGS_ORDER;
 pub use settings::SettingsSelection;
 use settings::{HERO_VISUAL_OPTIONS, HOURLY_VIEW_OPTIONS, cycle};
+pub use sound::Notice;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppMode {
@@ -197,6 +200,8 @@ pub struct AppState {
     pub settings_open: bool,
     pub help_open: bool,
     pub full_screen: FullScreen,
+    pub sound: Sound,
+    pub notice: Option<Notice>,
     pub settings_selected: SettingsSelection,
     pub city_picker_open: bool,
     pub city_query: String,
@@ -271,6 +276,8 @@ impl AppState {
             settings_open: false,
             help_open: false,
             full_screen: FullScreen::default(),
+            sound: Sound::default(),
+            notice: None,
             settings_selected: SettingsSelection::default(),
             city_picker_open: false,
             city_query: String::new(),

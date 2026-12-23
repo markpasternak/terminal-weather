@@ -22,13 +22,15 @@ const HINT_ROWS: u16 = 2;
 /// The settings under their headings.
 const SECTIONS: [(&str, &[SettingsSelection]); 3] = [
     (
-        "Look",
+        "Look and sound",
         &[
             SettingsSelection::Theme,
             SettingsSelection::Motion,
             SettingsSelection::Flash,
             SettingsSelection::Icons,
             SettingsSelection::HeroVisual,
+            SettingsSelection::Sound,
+            SettingsSelection::Volume,
         ],
     ),
     (
