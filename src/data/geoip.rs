@@ -1,5 +1,7 @@
-use crate::data::http::apply_loopback_proxy_policy;
-use crate::domain::weather::{Location, sanitize_text};
+use std::time::Duration;
+
+use crate::data::http::{build_http_client, is_trusted_override_url, read_capped_body};
+use crate::domain::weather::{Location, has_valid_coordinates, sanitize_text};
 use reqwest::Client;
 use serde::Deserialize;
 
@@ -24,30 +26,22 @@ const DEFAULT_GEOIP_URL: &str = "https://ipapi.co/json/";
 pub async fn detect_location() -> Option<Location> {
     let url = std::env::var(GEOIP_URL_ENV)
         .ok()
-        .filter(|url| crate::data::http::is_trusted_override_url(url))
+        .filter(|url| is_trusted_override_url(url))
         .unwrap_or_else(|| DEFAULT_GEOIP_URL.to_string());
     detect_location_with_url(&url).await
 }
 
 async fn detect_location_with_url(url: &str) -> Option<Location> {
-    let client = build_client(url).ok()?;
+    let client = build_http_client("geoip", Duration::from_secs(5), &[url]).ok()?;
     let response = fetch_response(&client, url).await?;
     response_to_location(response)
-}
-
-fn build_client(url: &str) -> Result<Client, reqwest::Error> {
-    let client_builder = Client::builder()
-        .user_agent(concat!("terminal-weather/", env!("CARGO_PKG_VERSION")))
-        .timeout(std::time::Duration::from_secs(5))
-        .redirect(reqwest::redirect::Policy::none());
-    apply_loopback_proxy_policy(client_builder, &[url]).build()
 }
 
 const GEOIP_BODY_LIMIT_BYTES: usize = 1024 * 1024;
 
 async fn fetch_response(client: &Client, url: &str) -> Option<IpApiResponse> {
-    let response = client.get(url).send().await.ok()?;
-    let body_bytes = crate::data::http::read_capped_body(response, GEOIP_BODY_LIMIT_BYTES, "geoip")
+    let response = client.get(url).send().await.ok()?.error_for_status().ok()?;
+    let body_bytes = read_capped_body(response, GEOIP_BODY_LIMIT_BYTES, "geoip")
         .await
         .ok()?;
     serde_json::from_slice(&body_bytes).ok()
@@ -75,16 +69,12 @@ fn valid_city(city: Option<String>) -> Option<String> {
 }
 
 fn valid_coordinates(latitude: f64, longitude: f64) -> Option<(f64, f64)> {
-    if (-90.0..=90.0).contains(&latitude) && (-180.0..=180.0).contains(&longitude) {
-        Some((latitude, longitude))
-    } else {
-        None
-    }
+    has_valid_coordinates(latitude, longitude).then_some((latitude, longitude))
 }
 
 fn sanitized_optional_field(value: Option<String>, max_len: usize) -> Option<String> {
     value
-        .filter(|entry| entry.len() <= max_len)
+        .filter(|entry| entry.chars().count() <= max_len)
         .map(|entry| sanitize_text(&entry))
 }
 

@@ -205,3 +205,33 @@ fn load_runtime_settings_with_invalid_json_uses_defaults() {
     assert_eq!(loaded.units, crate::domain::weather::Units::Celsius);
     assert_eq!(loaded.hourly_view, HourlyViewMode::Table);
 }
+
+#[test]
+fn load_runtime_settings_cleans_tampered_recent_locations() {
+    let place = |name: &str, latitude: f64| {
+        serde_json::json!({
+            "name": name, "latitude": latitude, "longitude": 18.0,
+            "country": "Swe\u{202e}den", "admin1": null, "timezone": null
+        })
+    };
+    let mut places = vec![
+        place("Stock\u{1b}[31mholm", 59.3),
+        place("Nowhere", 9_000.0),
+        place("\u{200b}", 10.0),
+    ];
+    places.extend((0..20).map(|idx| place(&format!("City {idx}"), 1.0)));
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("settings.json");
+    let content = serde_json::json!({ "recent_locations": places }).to_string();
+    std::fs::write(&path, content).expect("write settings");
+
+    let cli = default_cli();
+    let (settings, _) =
+        with_settings_path_override(Some(path), || load_runtime_settings(&cli, true));
+
+    let recents = &settings.recent_locations;
+    assert_eq!(recents.len(), RECENT_LOCATIONS_MAX);
+    assert_eq!(recents[0].name, "Stock[31mholm");
+    assert_eq!(recents[0].country.as_deref(), Some("Sweden"));
+    assert_eq!(recents[1].name, "City 0");
+}

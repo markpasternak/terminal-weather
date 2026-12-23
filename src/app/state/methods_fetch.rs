@@ -132,16 +132,10 @@ impl AppState {
     }
 
     fn build_forecast_client(&self) -> Result<ForecastClient> {
-        match (&self.forecast_url_override, &self.air_quality_url_override) {
-            (Some(forecast_url), Some(air_quality_url)) => {
-                ForecastClient::with_urls(forecast_url.clone(), air_quality_url.clone())
-            }
-            (Some(forecast_url), None) => ForecastClient::with_base_url(forecast_url.clone()),
-            (None, Some(air_quality_url)) => {
-                Ok(ForecastClient::new()?.with_air_quality_url(air_quality_url.clone()))
-            }
-            (None, None) => ForecastClient::new(),
-        }
+        ForecastClient::from_overrides(
+            self.forecast_url_override.as_deref(),
+            self.air_quality_url_override.as_deref(),
+        )
     }
 
     pub(crate) async fn handle_demo_action(
