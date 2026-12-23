@@ -96,6 +96,7 @@ src/
   one_shot.rs             # non-interactive --one-shot rendering (text + JSON)
   cli.rs                  # clap definitions and validation
   update.rs               # background Homebrew update-check logic
+  terminal_check.rs       # --check: what the terminal can do, and what to change
   app/
     events.rs             # AppEvent enum, input and refresh tasks
     demo.rs               # the walkthrough of --demo, with made-up weather

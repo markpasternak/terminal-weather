@@ -40,6 +40,7 @@ fn base_test_cli() -> Cli {
         format: crate::cli::FormatArg::Text,
         days: 7,
         completions: None,
+        check: false,
         config_path: false,
     }
 }

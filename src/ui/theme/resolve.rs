@@ -6,13 +6,17 @@ use crate::{
 
 use super::auto::{auto_theme_from_bundle, auto_theme_preview};
 use super::basic16::theme_for_basic16;
-use super::capability::{Terminal, detect_color_capability_from};
+use super::capability::{self, Terminal, detect_color_capability_from};
 use super::data::{AUTO_THEME_SEEDS, ThemeSpec, theme_specs};
 use super::extended::{ThemePalette, theme_for_palette};
 use super::{ColorCapability, Theme, ThemeSeed};
 
 pub(super) fn detect_color_capability(mode: ColorArg) -> ColorCapability {
     detect_color_capability_from(mode, &Terminal::read())
+}
+
+pub(super) fn asks_for_no_color(mode: ColorArg) -> bool {
+    capability::asks_for_no_color(mode, &Terminal::read())
 }
 
 pub(super) fn resolved_theme(state: &AppState) -> Theme {

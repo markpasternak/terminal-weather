@@ -40,7 +40,7 @@ impl Terminal {
 
 pub(super) fn detect_color_capability_from(mode: ColorArg, terminal: &Terminal) -> ColorCapability {
     let term = terminal.term.as_deref();
-    if should_force_basic16(mode, term, terminal.no_color.as_deref()) {
+    if asks_for_no_color(mode, terminal) {
         return ColorCapability::Basic16;
     }
     if supports_truecolor(terminal.colorterm.as_deref(), term) || terminal.is_windows_console() {
@@ -57,10 +57,11 @@ pub(super) fn detect_color_capability_from(mode: ColorArg, terminal: &Terminal) 
     }
 }
 
-fn should_force_basic16(mode: ColorArg, term: Option<&str>, no_color: Option<&str>) -> bool {
+pub(super) fn asks_for_no_color(mode: ColorArg, terminal: &Terminal) -> bool {
+    let is_set = |value: &Option<String>| value.as_ref().is_some_and(|it| !it.is_empty());
     mode == ColorArg::Never
-        || (mode == ColorArg::Auto && no_color.is_some_and(|value| !value.is_empty()))
-        || term.is_some_and(|value| value.eq_ignore_ascii_case("dumb"))
+        || (mode == ColorArg::Auto && is_set(&terminal.no_color))
+        || (terminal.term.as_ref()).is_some_and(|name| name.eq_ignore_ascii_case("dumb"))
 }
 
 fn supports_truecolor(colorterm: Option<&str>, term: Option<&str>) -> bool {

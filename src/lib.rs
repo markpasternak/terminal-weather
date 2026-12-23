@@ -7,6 +7,7 @@ pub mod domain;
 mod one_shot;
 pub mod resilience;
 pub mod sound;
+mod terminal_check;
 #[cfg(test)]
 mod test_support;
 pub mod ui;
@@ -44,6 +45,9 @@ pub async fn run(cli: Cli) -> Result<()> {
     }
     if cli.config_path {
         return print_config_path();
+    }
+    if cli.check {
+        return terminal_check::run(&cli);
     }
     if cli.one_shot {
         return one_shot::run(&cli).await;
