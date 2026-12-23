@@ -24,7 +24,7 @@ pub use types::{
     AirQualityCategory, AirQualityReading, CurrentConditions, DailyForecast, Daypart,
     DaypartSummary, ForecastBundle, GeocodeResolution, HourlyForecast, HourlyViewMode, Location,
     PRECIP_NEAR_TERM_HOURS, PRECIP_SIGNIFICANT_THRESHOLD_MM, PrecipWindowSummary, RefreshMetadata,
-    Units, categorize_european_aqi, categorize_us_aqi,
+    Units, age_label, categorize_european_aqi, categorize_us_aqi,
 };
 
 #[must_use]

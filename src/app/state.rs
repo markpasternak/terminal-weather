@@ -16,7 +16,10 @@ use tokio::{sync::mpsc, task::AbortHandle};
 use crate::{
     app::{
         events::{AppEvent, DemoAction, schedule_retry, start_demo_task, start_refresh_task},
-        settings::{RecentLocation, RuntimeSettings, hourly_view_from_cli, load_runtime_settings},
+        settings::{
+            RECENT_LOCATIONS_MAX, RecentLocation, RuntimeSettings, hourly_view_from_cli,
+            load_runtime_settings,
+        },
     },
     cli::{Cli, ColorArg, HeroVisualArg, ThemeArg},
     data::{forecast::ForecastClient, geocode::GeocodeClient},
@@ -42,6 +45,7 @@ mod methods_fetch;
 mod methods_ui;
 pub(crate) use methods_ui::PickerRow;
 mod pacing;
+mod saved_forecasts;
 mod settings;
 mod sound;
 
@@ -212,6 +216,7 @@ impl AppState {
         let mut state =
             Self::new_runtime_state(&settings, selected_location, refresh_interval_secs_runtime);
         state.apply_cli_runtime_defaults(cli, settings, settings_path, runtime_hourly_view);
+        state.load_forecasts();
         state
     }
 
@@ -229,7 +234,9 @@ impl AppState {
             pending_locations: Vec::new(),
             auto_locate_failed: false,
             weather: None,
-            forecast_cache: LruCache::new(NonZeroUsize::new(10).unwrap_or(NonZeroUsize::MIN)),
+            forecast_cache: LruCache::new(
+                NonZeroUsize::new(RECENT_LOCATIONS_MAX).unwrap_or(NonZeroUsize::MIN),
+            ),
             refresh_meta: RefreshMetadata::default(),
             units: settings.units,
             hourly_offset: 0,

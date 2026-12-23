@@ -13,7 +13,7 @@ pub(super) fn last_updated_label(state: &AppState, weather: &ForecastBundle) -> 
     let timezone = weather.location.timezone.as_deref().unwrap_or("--");
     let updated = last_update(state).map_or_else(
         || "--:-- local".to_string(),
-        |(time, minutes)| format!("{time} local ({minutes}m ago)"),
+        |(time, age)| format!("{time} local ({age} ago)"),
     );
     format!("Last updated: {updated} · City TZ {timezone}")
 }
@@ -22,16 +22,16 @@ pub(super) fn last_updated_label(state: &AppState, weather: &ForecastBundle) -> 
 pub(super) fn updated_age_label(state: &AppState) -> String {
     last_update(state).map_or_else(
         || "not updated yet".to_string(),
-        |(time, minutes)| format!("updated {time} ({minutes}m ago)"),
+        |(time, age)| format!("updated {time} ({age} ago)"),
     )
 }
 
-/// Local clock time and age in minutes of the last successful fetch.
-fn last_update(state: &AppState) -> Option<(String, i64)> {
+/// Local clock time and age of the last successful fetch.
+fn last_update(state: &AppState) -> Option<(String, String)> {
     let last_success = state.refresh_meta.last_success?;
-    let minutes = state.refresh_meta.age_minutes().unwrap_or(0).max(0);
+    let age = state.refresh_meta.age_label()?;
     let time = last_success.with_timezone(&Local).format("%H:%M");
-    Some((time.to_string(), minutes))
+    Some((time.to_string(), age))
 }
 
 pub(super) fn fetch_context_line(state: &AppState, max_len: usize) -> Option<String> {

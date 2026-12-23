@@ -281,7 +281,7 @@ fn hourly_panel_title_empty_slice_includes_focus_prefix() {
 #[test]
 fn compact_chart_context_line_is_shorter_and_removes_now_action_prefix() {
     let mut state = AppState::new(&crate::test_support::state_test_cli());
-    state.refresh_meta.mark_success();
+    state.refresh_meta.mark_success(chrono::Utc::now());
     let bundle = crate::test_support::sample_bundle();
     let narrative = crate::ui::narrative::build_narrative(&state, &bundle);
 

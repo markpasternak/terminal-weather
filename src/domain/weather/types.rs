@@ -87,7 +87,7 @@ pub struct DaypartSummary {
     pub sample_count: usize,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Location {
     pub name: String,
     pub latitude: f64,
@@ -129,7 +129,7 @@ impl Location {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CurrentConditions {
     pub temperature_2m_c: f32,
     pub relative_humidity_2m: f32,
@@ -148,7 +148,7 @@ pub struct CurrentConditions {
     pub low_today_c: Option<f32>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HourlyForecast {
     pub time: NaiveDateTime,
     pub temperature_2m_c: Option<f32>,
@@ -169,7 +169,7 @@ pub struct HourlyForecast {
     pub cloud_cover_high: Option<f32>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DailyForecast {
     pub date: NaiveDate,
     pub weather_code: Option<u8>,
@@ -188,7 +188,7 @@ pub struct DailyForecast {
     pub sunshine_duration_s: Option<f32>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ForecastBundle {
     pub location: Location,
     pub current: CurrentConditions,
@@ -245,7 +245,7 @@ impl PrecipWindowSummary {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AirQualityCategory {
     Good,
     Moderate,
@@ -271,7 +271,7 @@ impl AirQualityCategory {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AirQualityReading {
     pub us_aqi: Option<u16>,
     pub european_aqi: Option<u16>,
@@ -354,6 +354,16 @@ pub struct RefreshMetadata {
     pub consecutive_failures: u32,
 }
 
+/// Minutes in the largest unit that still says enough.
+#[must_use]
+pub fn age_label(minutes: i64) -> String {
+    match minutes.max(0) {
+        minutes @ 0..120 => format!("{minutes}m"),
+        minutes @ 120..2880 => format!("{}h", minutes / 60),
+        minutes => format!("{}d", minutes / 1440),
+    }
+}
+
 impl Default for RefreshMetadata {
     fn default() -> Self {
         Self {
@@ -367,10 +377,10 @@ impl Default for RefreshMetadata {
 }
 
 impl RefreshMetadata {
-    pub fn mark_success(&mut self) {
-        let now = Utc::now();
-        self.last_attempt = Some(now);
-        self.last_success = Some(now);
+    /// Notes a forecast that was fetched at some time.
+    pub fn mark_success(&mut self, fetched_at: DateTime<Utc>) {
+        self.last_attempt = Some(Utc::now());
+        self.last_success = Some(fetched_at);
         self.next_retry_at = None;
         self.consecutive_failures = 0;
         self.state = FreshnessState::Fresh;
@@ -394,6 +404,12 @@ impl RefreshMetadata {
     #[must_use]
     pub fn age_minutes(&self) -> Option<i64> {
         self.last_success.map(|ts| (Utc::now() - ts).num_minutes())
+    }
+
+    /// The age of the forecast in a few letters, like `12m`, `7h` or `3d`.
+    #[must_use]
+    pub fn age_label(&self) -> Option<String> {
+        self.age_minutes().map(age_label)
     }
 
     #[must_use]
