@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <title>Pictures for the site, see ../site-pictures.sh</title>
+  <style>
+    @font-face {
+      font-family: "Departure Mono";
+      src: url("../../docs/fonts/departure-mono.woff2");
+    }
+
+    body {
+      margin: 0;
+    }
+
+    /* What Slack, Messages and others show for a link: 1200 by 630. */
+    .share {
+      position: relative;
+      width: 1200px;
+      height: 630px;
+      overflow: hidden;
+      font: 44px "Departure Mono";
+      color: #eef1ff;
+      background: #121832;
+    }
+
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      height: 84px;
+      padding: 0 32px;
+    }
+
+    .bar i {
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      background: var(--light);
+    }
+
+    .bar span {
+      margin-left: 20px;
+      color: #7fe0a8;
+    }
+
+    /* One landscape from end to end, with another hour in every strip. */
+    .share img {
+      position: absolute;
+      top: 14px;
+      width: 1240px;
+      clip-path: inset(70px calc(1240px - var(--to)) 0 var(--from));
+    }
+
+    .icon {
+      display: block;
+      width: 192px;
+      height: 192px;
+    }
+  </style>
+  <div class="share">
+    <div class="bar">
+      <i style="--light: #ff5f57"></i>
+      <i style="--light: #febc2e"></i>
+      <i style="--light: #28c840"></i>
+      <span>$</span> terminal-weather
+    </div>
+    <img src="../../docs/media/sky/07.webp" style="--from: 0px; --to: 228px" alt="Sunrise">
+    <img src="../../docs/media/sky/08.webp" style="--from: 228px; --to: 456px" alt="Clear morning">
+    <img src="../../docs/media/sky/16.webp" style="--from: 456px; --to: 660px" alt="Lightning">
+    <img src="../../docs/media/sky/00.webp" style="--from: 660px; --to: 916px" alt="Full moon">
+    <img src="../../docs/media/sky/22.webp" style="--from: 916px; --to: 1200px" alt="Snow">
+  </div>
+  <img class="icon" src="../../docs/assets/icon.svg" alt="">
+</html>
