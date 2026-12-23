@@ -14,6 +14,7 @@ pub(super) enum KeyCommand {
     SetFahrenheit,
     SetCelsius,
     CycleHourlyView,
+    CycleHeroVisual,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,7 +28,7 @@ pub(super) enum CommandAction {
 }
 
 pub(super) fn command_from_char(cmd: char) -> Option<KeyCommand> {
-    const KEY_COMMANDS: [(char, KeyCommand); 7] = [
+    const KEY_COMMANDS: [(char, KeyCommand); 8] = [
         ('q', KeyCommand::Quit),
         ('s', KeyCommand::OpenSettings),
         ('l', KeyCommand::OpenCityPicker),
@@ -35,6 +36,7 @@ pub(super) fn command_from_char(cmd: char) -> Option<KeyCommand> {
         ('f', KeyCommand::SetFahrenheit),
         ('c', KeyCommand::SetCelsius),
         ('v', KeyCommand::CycleHourlyView),
+        ('h', KeyCommand::CycleHeroVisual),
     ];
 
     KEY_COMMANDS

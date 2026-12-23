@@ -137,6 +137,11 @@ fn append_customize_visuals_help(lines: &mut Vec<Line<'static>>, theme: Theme) {
         Span::raw(" to cycle hourly views quickly"),
     ]));
     lines.push(Line::from(vec![
+        Span::raw("Use "),
+        Span::styled("H", key),
+        Span::raw(" to switch between landscape, instruments and sun path"),
+    ]));
+    lines.push(Line::from(vec![
         Span::raw("Type "),
         Span::styled(":theme <name>", key),
         Span::raw(" or "),

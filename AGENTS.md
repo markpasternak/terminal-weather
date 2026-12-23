@@ -180,7 +180,8 @@ Rendering model:
 - Time animations with `animation_clock.elapsed_seconds`, never by counting frames, because the frame rate varies
 - `ui::render` composes the main panels, status badge, footer/command bar, and modal overlays
 - All panels take their colours from `resolved_theme`; the auto theme derives them from the sky at the place and keeps panels dark
-- Hero rendering owns its background gradient and particle paint path. The Atmos canvas fills the whole hero: its text columns are the `Stage` margin, where the scene is only a hint
+- Hero rendering owns its background gradient and particle paint path. `hero/scene_panel.rs` fills the whole hero with a picture: its text columns are the `Stage` margin, where the scene is only a hint
+- The three hero visuals are the landscape (`vista/`), round instruments in front of it (`hero/dials.rs`) and one day of sun and moon (`vista/dome.rs`). On 16 colours they use the character scenes in `widgets/landmark/`
 - Use `shared::panel_block` for panel and dialog frames
 - The Atmos canvas is a pixel scene (`widgets/landmark/vista/`) on true-colour and 256-colour terminals, and falls back to the character scene (`widgets/landmark/atmos/`) on 16 colours
 - Backdrop layers in a scene use the slow clock so `VistaCache` can reuse them; only falling rain, snow and hail run every frame

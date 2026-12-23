@@ -114,7 +114,19 @@ fn paint_moon(canvas: &mut PixelCanvas, vista: &Vista, moon: Moon, light: &Light
     let center = on_arc(vista, moon.progress, canvas, ground);
     let radius = (canvas.height() * 0.105).clamp(1.7, 3.6);
     let strength = (1.0 - vista.overcast() * 0.9) * (1.0 - light.daylight * 0.5);
-    let full = 1.0 - (moon.phase * 2.0 - 1.0).abs();
+    let look = (moon.phase, vista.southern);
+    paint_moon_disc(canvas, center, radius, look, strength);
+}
+
+/// The moon with its halo, in a given phase and as seen from one hemisphere.
+pub(super) fn paint_moon_disc(
+    canvas: &mut PixelCanvas,
+    center: Point,
+    radius: f32,
+    (phase, southern): (f32, bool),
+    strength: f32,
+) {
+    let full = 1.0 - (phase * 2.0 - 1.0).abs();
     canvas.shade(|at, sky| {
         let (dx, dy) = (at.x - center.x, at.y - center.y);
         let distance = dx.hypot(dy);
@@ -128,7 +140,7 @@ fn paint_moon(canvas: &mut PixelCanvas, vista: &Vista, moon: Moon, light: &Light
         }
         let (u, v) = (dx / radius, dy / radius);
         let face = MOON.scale(0.80 + fbm(u * 2.3 + 9.0, v * 2.3, 77, 2) * 0.30);
-        let lit = moon_shading(u, v, moon.phase, vista.southern);
+        let lit = moon_shading(u, v, phase, southern);
         // The dark side shows faintly, lit by light from the earth.
         sky.mix(sky.mix(face, 0.10 + lit * 0.90), disc)
     });

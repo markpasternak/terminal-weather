@@ -1,7 +1,13 @@
-use crate::cli::ThemeArg;
+use crate::cli::{HeroVisualArg, ThemeArg};
 use crate::domain::weather::HourlyViewMode;
 
 pub(crate) const REFRESH_OPTIONS: [u64; 4] = [300, 600, 900, 1800];
+pub(crate) const HERO_VISUAL_OPTIONS: [HeroVisualArg; 3] = [
+    HeroVisualArg::AtmosCanvas,
+    HeroVisualArg::GaugeCluster,
+    HeroVisualArg::SkyObservatory,
+];
+
 pub(crate) const HOURLY_VIEW_OPTIONS: [HourlyViewMode; 3] = [
     HourlyViewMode::Table,
     HourlyViewMode::Hybrid,

@@ -3,9 +3,9 @@ mod options;
 
 pub(crate) use adjust::adjust_setting_selection;
 pub(super) use adjust::cycle;
-pub(super) use options::HOURLY_VIEW_OPTIONS;
 pub(crate) use options::SETTINGS_ORDER;
 pub use options::SettingsSelection;
+pub(super) use options::{HERO_VISUAL_OPTIONS, HOURLY_VIEW_OPTIONS};
 
 #[cfg(test)]
 mod tests {
@@ -56,7 +56,7 @@ mod tests {
         assert!(state.settings_hint().contains("Auto:"));
 
         state.settings_selected = SettingsSelection::HeroVisual;
-        assert!(state.settings_hint().contains("Current panel right side"));
+        assert!(state.settings_hint().contains("Current panel:"));
 
         state.settings_selected = SettingsSelection::Icons;
         assert!(state.settings_hint().contains("Nerd Font requires"));

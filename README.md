@@ -145,7 +145,8 @@ Available themes: `auto` `aurora` `midnight-cyan` `aubergine` `hoth` `monument` 
 | `?` / `F1` | Help overlay |
 | `Ctrl+L` | Force full redraw |
 | `r` | Manual refresh |
-| `v` | Cycle hourly view (Table -> Hybrid -> Chart) |
+| `v` | Cycle hourly view (Chart -> Table -> Hybrid) |
+| `h` | Cycle hero visual (Atmos Canvas -> Gauge Cluster -> Sky Observatory) |
 | `s` | Settings panel |
 | `l` | City switcher |
 | `f` / `c` | Switch to Fahrenheit / Celsius |

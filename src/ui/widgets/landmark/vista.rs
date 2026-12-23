@@ -10,6 +10,7 @@ use ratatui::layout::Rect;
 use crate::ui::pixel::{PixelCanvas, Stage};
 
 mod clouds;
+pub mod dome;
 mod land;
 mod light;
 mod model;

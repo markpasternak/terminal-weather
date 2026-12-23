@@ -4,7 +4,7 @@ expression: "render_to_string(120, 40, 0)"
 ---
 ╭Current · L cities · S settings · ? help──────────────────────────────────────────────────────────────────────────────╮
 │ ▀▀▜▛°C  Clear sky                                       │                                                            │
-│  ▗▛     H:9°  L:3°  Feels 6°                            │  Atmos Canvas · Clear sky                        ‹V›       │
+│  ▗▛     H:9°  L:3°  Feels 6°                            │  Atmos Canvas · Clear sky                        ‹H›       │
 │  █      Stockholm, Stockholm, Sweden                    │                         ░                        7°C ☀     │
 │ Fresh · not updated yet · Europe/Stockholm              │   ░▒▒▒░                ░░░                                 │
 │ Now action: keep precipitation gear ready               │  ░▒▓▓▒░               ░░◉░░                                │
