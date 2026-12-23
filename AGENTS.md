@@ -187,6 +187,7 @@ Rendering model:
 - The three hero visuals are the landscape (`vista/`), round instruments in front of it (`hero/dials.rs`) and one day of sun and moon (`vista/dome.rs`). On 16 colours they use the character scenes in `widgets/landmark/`
 - Use `shared::panel_block` for panel and dialog frames
 - The Atmos canvas is a pixel scene (`widgets/landmark/vista/`) on true-colour and 256-colour terminals, and falls back to the character scene (`widgets/landmark/atmos/`) on 16 colours
+- Terminals made with xterm.js (VS Code) cache every symbol in every pair of colours. `SteppedTrueColor` gives them few colours, so never send blends to a terminal without `Rgb::to_color`
 - On 256 colours `pixel/canvas/palette.rs` mixes missing colours from two that exist, in a fixed pattern, so that skies show no bands
 - Backdrop layers in a scene use the slow clock so `VistaCache` can reuse them; only falling rain, snow and hail run every frame
 - The hourly panel draws one scene per hour (`hourly/sky.rs`), Hybrid adds a card per part of the day (`hourly/parts.rs`), and Table has the same sky dimmed behind it. On 16 colours all three use their character versions

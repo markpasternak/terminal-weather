@@ -309,9 +309,27 @@ fn detect_color_capability_respects_mode_and_env_overrides() {
     ];
 
     for (mode, term, colorterm, no_color, expected) in cases {
-        let capability = detect_color_capability_from(mode, term, colorterm, no_color);
+        let capability = detect_color_capability_from(mode, term, colorterm, no_color, None);
         assert_eq!(capability, expected);
     }
+}
+
+#[test]
+fn terminals_made_with_xterm_js_get_few_colours() {
+    let detect = |term, program| {
+        detect_color_capability_from(ColorArg::Auto, Some(term), None, None, Some(program))
+    };
+    let stepped = ColorCapability::SteppedTrueColor;
+    assert_eq!(detect("xterm-direct", "vscode"), stepped);
+    assert_eq!(detect("xterm-direct", "Hyper"), stepped);
+    assert_eq!(
+        detect("xterm-direct", "iTerm.app"),
+        ColorCapability::TrueColor
+    );
+    assert_eq!(
+        detect("xterm-256color", "vscode"),
+        ColorCapability::Xterm256
+    );
 }
 
 #[test]

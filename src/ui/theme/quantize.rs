@@ -27,7 +27,6 @@ const BASE_COLORS: [Rgb; 16] = [
 
 pub fn quantize(color: Color, capability: ColorCapability) -> Color {
     match (capability, color) {
-        (ColorCapability::TrueColor, c) => c,
         (ColorCapability::Xterm256, Color::Rgb(r, g, b)) => {
             Color::Indexed(nearest_xterm((r, g, b)))
         }
