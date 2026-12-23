@@ -47,11 +47,11 @@ fn find(screen: &[String], text: &str) -> Option<(usize, usize)> {
 #[test]
 fn places_show_their_region_or_else_their_position() {
     let mut saved = sample_recent("Gothenburg", 57.70, 11.97);
-    assert_eq!(recent_place(&saved).detail, "Sweden");
+    assert_eq!(recent_place(&saved, None).detail, "Sweden");
     saved.admin1 = Some("Västra Götaland".to_string());
-    assert_eq!(recent_place(&saved).detail, "Västra Götaland, Sweden");
+    assert_eq!(recent_place(&saved, None).detail, "Västra Götaland, Sweden");
     (saved.admin1, saved.country) = (None, None);
-    assert_eq!(recent_place(&saved).detail, "57.70, 11.97");
+    assert_eq!(recent_place(&saved, None).detail, "57.70, 11.97");
 }
 
 #[test]
@@ -121,4 +121,21 @@ fn problems_stand_out_in_the_status() {
 
     state.city_status = Some("Searching Oslo...".to_string());
     assert!(find(&draw(&state).0, "Searching Oslo...").is_some());
+}
+
+#[test]
+fn typing_leaves_what_fits_and_a_search() {
+    let mut state = make_state();
+    state.settings.recent_locations = vec![
+        sample_recent("Gothenburg", 57.70, 11.97),
+        sample_recent("Malmö", 55.60, 13.00),
+    ];
+    state.city_query = "malm".to_string();
+    let (screen, _) = draw(&state);
+    assert!(find(&screen, "Malmö").is_some() && find(&screen, "Gothenburg").is_none());
+    assert!(
+        find(&screen, "2 Malmö").is_none(),
+        "digits are for the full list"
+    );
+    assert!(find(&screen, "Search for “malm”").is_some());
 }

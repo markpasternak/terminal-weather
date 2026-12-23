@@ -16,10 +16,7 @@ use tokio::{sync::mpsc, task::AbortHandle};
 use crate::{
     app::{
         events::{AppEvent, DemoAction, schedule_retry, start_demo_task, start_refresh_task},
-        settings::{
-            RecentLocation, RuntimeSettings, clear_runtime_settings, hourly_view_from_cli,
-            load_runtime_settings,
-        },
+        settings::{RecentLocation, RuntimeSettings, hourly_view_from_cli, load_runtime_settings},
     },
     cli::{Cli, ColorArg, HeroVisualArg, ThemeArg},
     data::{forecast::ForecastClient, geocode::GeocodeClient},
@@ -43,6 +40,7 @@ mod input;
 mod methods_async;
 mod methods_fetch;
 mod methods_ui;
+pub(crate) use methods_ui::PickerRow;
 mod pacing;
 mod settings;
 mod sound;
@@ -187,6 +185,8 @@ pub struct AppState {
     pub city_query: String,
     pub city_history_selected: usize,
     pub city_status: Option<String>,
+    /// Recent places before each removal, for undoing it.
+    forgotten_locations: Vec<Vec<RecentLocation>>,
     pub color_mode: ColorArg,
     pub hourly_view_mode: HourlyViewMode,
     pub panel_focus: PanelFocus,
@@ -202,7 +202,7 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(cli: &Cli) -> Self {
-        let (settings, settings_path) = load_or_reset_settings(cli);
+        let (settings, settings_path) = load_settings(cli);
         let runtime_hourly_view = cli
             .hourly_view
             .map_or(settings.hourly_view, hourly_view_from_cli);
@@ -263,6 +263,7 @@ impl AppState {
             city_query: String::new(),
             city_history_selected: 0,
             city_status: None,
+            forgotten_locations: Vec::new(),
             color_mode: ColorArg::Auto,
             hourly_view_mode: settings.hourly_view,
             panel_focus: PanelFocus::Hourly,
@@ -351,14 +352,12 @@ impl AppState {
     }
 }
 
-fn load_or_reset_settings(cli: &Cli) -> (RuntimeSettings, Option<PathBuf>) {
+fn load_settings(cli: &Cli) -> (RuntimeSettings, Option<PathBuf>) {
     let enable_disk = !cfg!(test) && std::io::stdout().is_terminal();
-    let (mut settings, settings_path) = load_runtime_settings(cli, enable_disk);
+    let (settings, settings_path) = load_runtime_settings(cli, enable_disk);
     if cli.demo {
-        if let Some(path) = settings_path.as_deref() {
-            let _ = clear_runtime_settings(path);
-        }
-        settings = RuntimeSettings::default();
+        // The demo starts from the defaults and leaves the saved settings alone.
+        return (RuntimeSettings::default(), None);
     }
     (settings, settings_path)
 }

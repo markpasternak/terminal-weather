@@ -28,9 +28,11 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     let places: Vec<Place> = state
         .pending_locations
         .iter()
-        .map(|location| Place {
+        .zip(1..)
+        .map(|(location, digit)| Place {
             location: location.clone(),
             detail: detail(location),
+            digit: Some(digit),
         })
         .collect();
     places::render(frame, pane.area, &pane, (&places, None), state);

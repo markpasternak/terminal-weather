@@ -33,36 +33,6 @@ fn hourly_view_from_cli_maps_all_variants() {
 }
 
 #[test]
-fn clear_runtime_settings_is_ok_for_existing_and_missing_file() {
-    let file = NamedTempFile::new().expect("create temp settings file");
-    let path = file.path().to_path_buf();
-
-    // File exists - test creation and deletion
-    assert!(path.exists(), "Tempfile should exist");
-    clear_runtime_settings(&path).expect("clears existing file");
-    assert!(!path.exists(), "Tempfile should be deleted");
-
-    // File missing - should return Ok(()) without error
-    clear_runtime_settings(&path).expect("missing file still ok");
-}
-
-#[test]
-fn clear_runtime_settings_returns_error_on_failure() {
-    let temp_dir = tempfile::tempdir().expect("create temp dir");
-    // Attempting to delete a directory as a file should result in an error
-    let result = clear_runtime_settings(temp_dir.path());
-    assert!(
-        result.is_err(),
-        "Expected an error when clearing a directory"
-    );
-    let err_msg = result.unwrap_err().to_string();
-    assert!(
-        err_msg.contains("clearing settings file failed"),
-        "Error message did not contain expected context: {err_msg}"
-    );
-}
-
-#[test]
 fn load_runtime_settings_without_disk_returns_cli_defaults() {
     let (settings, path) = load_runtime_settings(&default_cli(), false);
     assert!(path.is_none());
@@ -234,4 +204,29 @@ fn load_runtime_settings_cleans_tampered_recent_locations() {
     assert_eq!(recents[0].name, "Stock[31mholm");
     assert_eq!(recents[0].country.as_deref(), Some("Sweden"));
     assert_eq!(recents[1].name, "City 0");
+}
+
+#[test]
+fn a_wrong_value_costs_only_itself_and_the_file_is_kept() {
+    let temp_dir = tempfile::tempdir().expect("create temp dir");
+    let path = temp_dir.path().join("settings.json");
+    let content = r#"{
+        "units": "Fahrenheit",
+        "theme": "no such theme",
+        "sound_volume": 80,
+        "recent_locations": [{ "name": "Oslo", "latitude": 59.9, "longitude": 10.7 }]
+    }"#;
+    std::fs::write(&path, content).expect("write settings");
+    let (settings, _) = with_test_config_dir(temp_dir.path(), || {
+        load_runtime_settings(&default_cli(), true)
+    });
+
+    assert_eq!(settings.units, crate::domain::weather::Units::Fahrenheit);
+    assert_eq!(
+        (settings.theme, settings.sound_volume),
+        (ThemeArg::Auto, 80)
+    );
+    assert_eq!(settings.recent_locations[0].name, "Oslo");
+    let copy = std::fs::read_to_string(temp_dir.path().join("settings.json.bak"));
+    assert_eq!(copy.expect("a copy"), content);
 }
