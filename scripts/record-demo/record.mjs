@@ -1,19 +1,25 @@
-// Records `terminal-weather --demo` in a pseudo terminal, draws it with xterm.js
-// in Chromium, and encodes the frames as a video and as an animated image.
+// Records `terminal-weather --demo` in a pseudo terminal, paints it in Chromium,
+// and encodes the frames as a video and as an animated image.
 //
-// Usage: node record-demo.mjs PROGRAM VIDEO.mp4 IMAGE.webp
-// Run it through record-demo.sh, which installs what it needs.
+// Usage: node record.mjs PROGRAM VIDEO.mp4 IMAGE.webp
+// Run it through ../record-demo.sh, which installs what it needs.
 
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { once } from "node:events";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const COLUMNS = 130;
 const ROWS = 42;
-const FONT_SIZE = 18;
 const FRAMES_PER_SECOND = 12;
-const FONTS = '"JetBrains Mono", "DejaVu Sans Mono", Menlo, monospace';
+/** The cells are twice as high as wide, so that the pixels in them are square. */
+const LOOK = {
+  width: 11,
+  height: 22,
+  fontSize: 18,
+  fontFamily: '"JetBrains Mono", "DejaVu Sans Mono", Menlo, monospace',
+};
 
 /** The app draws every frame between these marks. */
 const FRAME_ENDS = "\u001b[?2026l";
@@ -60,59 +66,26 @@ function* frames(output) {
 }
 
 async function openTerminal(browser) {
-  const page = await browser.newPage({
-    viewport: { width: 2400, height: 1600 },
-  });
-  await page.setContent(
-    '<body style="margin:0;background:#000"><div id="terminal" style="display:inline-block"></div>',
-  );
-  await page.addStyleTag({ path: packageFile("@xterm/xterm", "css/xterm.css") });
+  const page = await browser.newPage();
   await page.addScriptTag({ path: packageFile("@xterm/xterm", "lib/xterm.js") });
-  await page.addScriptTag({
-    path: packageFile("@xterm/addon-webgl", "lib/addon-webgl.js"),
-  });
-  await page.evaluate(
-    ([cols, rows, fontSize, fontFamily]) => {
-      const { Terminal, WebglAddon } = globalThis;
-      globalThis.terminal = new Terminal({
-        cols,
-        rows,
-        fontSize,
-        fontFamily,
-        allowProposedApi: true,
-      });
-      globalThis.terminal.open(document.getElementById("terminal"));
-      globalThis.terminal.loadAddon(new WebglAddon.WebglAddon(true));
-    },
-    [COLUMNS, ROWS, FONT_SIZE, FONTS],
-  );
+  const painter = fileURLToPath(new URL("painter.js", import.meta.url));
+  await page.addScriptTag({ path: painter });
+  const terminal = { cols: COLUMNS, rows: ROWS, ...LOOK };
+  await page.evaluate((options) => globalThis.openTerminal(options), terminal);
   return page;
 }
 
-/** Writes to the terminal and waits until that is on screen. */
-const show = (page, text) =>
-  page.evaluate(
-    (data) =>
-      new Promise((resolve) => {
-        const drawn = () =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve));
-        globalThis.terminal.write(data, drawn);
-      }),
-    text,
-  );
-
 function encoder() {
   const input = ["-f", "image2pipe", "-framerate", `${FRAMES_PER_SECOND}`, "-i", "-"];
-  const even = "crop=trunc(iw/2)*2:trunc(ih/2)*2";
-  const h264 = ["-c:v", "libx264", "-preset", "slow", "-crf", "23"];
+  const h264 = ["-c:v", "libx264", "-preset", "slow", "-crf", "28"];
   const forWeb = ["-pix_fmt", "yuv420p", "-movflags", "+faststart"];
-  const webp = ["-c:v", "libwebp_anim", "-quality", "55", "-compression_level", "6"];
+  const webp = ["-c:v", "libwebp_anim", "-quality", "35", "-compression_level", "6"];
   return spawn(
     "ffmpeg",
     [
       ...["-y", "-loglevel", "error", ...input],
-      ...["-vf", even, ...h264, ...forWeb, video],
-      ...["-vf", "scale=960:-2:flags=lanczos", ...webp, "-loop", "0", image],
+      ...[...h264, ...forWeb, video],
+      ...["-vf", "fps=10,scale=880:-2:flags=lanczos", ...webp, "-loop", "0", image],
     ],
     { stdio: ["pipe", "inherit", "inherit"] },
   );
@@ -121,21 +94,12 @@ function encoder() {
 const output = await record();
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || undefined,
-  args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 const page = await openTerminal(browser);
-const screen = page.locator(".xterm-screen");
 const ffmpeg = encoder();
-let shown = 0;
 for (const text of frames(output)) {
-  // The cache of drawn symbols fills up quickly, and then symbols go wrong.
-  if (shown % FRAMES_PER_SECOND === 0) {
-    await page.evaluate(() => globalThis.terminal.clearTextureAtlas());
-  }
-  shown += 1;
-  await show(page, text);
-  const picture = await screen.screenshot();
-  if (!ffmpeg.stdin.write(picture)) {
+  const picture = await page.evaluate((data) => globalThis.show(data), text);
+  if (!ffmpeg.stdin.write(Buffer.from(picture, "base64"))) {
     await once(ffmpeg.stdin, "drain");
   }
 }

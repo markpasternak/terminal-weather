@@ -140,7 +140,7 @@ scripts/
   duplication-gate.sh
   coverage.sh
   file-length-audit.sh
-  record-demo.sh          # records --demo for the README and the site
+  record-demo.sh          # records --demo for the README and the site, see record-demo/
 ```
 
 Do not mirror this tree mechanically in new docs or comments. It changes often.
