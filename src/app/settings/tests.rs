@@ -6,7 +6,7 @@ use tempfile::NamedTempFile;
 
 use super::{
     RECENT_LOCATIONS_MAX, RecentLocation, RuntimeSettings, hourly_view_from_cli,
-    load_runtime_settings, save_runtime_settings, with_settings_path_override,
+    load_runtime_settings, save_runtime_settings, settings_path_from, with_settings_path_override,
 };
 
 fn default_cli() -> crate::cli::Cli {

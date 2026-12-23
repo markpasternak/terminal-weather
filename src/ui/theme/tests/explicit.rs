@@ -1,7 +1,7 @@
 use super::super::data::{AUTO_THEME_SEEDS, theme_specs};
 use super::super::{
-    ColorCapability, contrast_ratio, detect_color_capability_from, min_contrast_ratio, quantize,
-    temp_color, theme_for,
+    ColorCapability, Terminal, contrast_ratio, detect_color_capability_from, min_contrast_ratio,
+    quantize, temp_color, theme_for,
 };
 use super::{as_rgb, warning_accent_distance};
 use crate::cli::{ColorArg, ThemeArg};
@@ -263,61 +263,62 @@ fn light_themes_keep_semantic_tokens_legible() {
 
 #[test]
 fn detect_color_capability_respects_mode_and_env_overrides() {
+    use ColorCapability::{Basic16, TrueColor};
     let cases = [
-        (
-            ColorArg::Auto,
-            Some("xterm-256color"),
-            Some("truecolor"),
-            Some(""),
-            ColorCapability::TrueColor,
-        ),
-        (
-            ColorArg::Auto,
-            Some("xterm-256color"),
-            Some("truecolor"),
-            Some("1"),
-            ColorCapability::Basic16,
-        ),
-        (
-            ColorArg::Always,
-            Some("xterm-256color"),
-            Some("24bit"),
-            Some("1"),
-            ColorCapability::TrueColor,
-        ),
-        (
-            ColorArg::Auto,
-            Some("xterm-direct"),
-            None,
-            None,
-            ColorCapability::TrueColor,
-        ),
-        (
-            ColorArg::Auto,
-            Some("xterm-kitty"),
-            None,
-            None,
-            ColorCapability::TrueColor,
-        ),
-        (
-            ColorArg::Never,
-            Some("xterm-256color"),
-            Some("truecolor"),
-            None,
-            ColorCapability::Basic16,
-        ),
+        (ColorArg::Auto, "xterm-256color", "truecolor", "", TrueColor),
+        (ColorArg::Auto, "xterm-256color", "truecolor", "1", Basic16),
+        (ColorArg::Always, "xterm-256color", "24bit", "1", TrueColor),
+        (ColorArg::Auto, "xterm-direct", "", "", TrueColor),
+        (ColorArg::Auto, "xterm-kitty", "", "", TrueColor),
+        (ColorArg::Never, "xterm-256color", "truecolor", "", Basic16),
     ];
-
     for (mode, term, colorterm, no_color, expected) in cases {
-        let capability = detect_color_capability_from(mode, term, colorterm, no_color, None);
-        assert_eq!(capability, expected);
+        let terminal = Terminal {
+            term: Some(term.to_string()),
+            colorterm: Some(colorterm.to_string()),
+            no_color: Some(no_color.to_string()),
+            ..Terminal::default()
+        };
+        let capability = detect_color_capability_from(mode, &terminal);
+        assert_eq!(capability, expected, "{mode:?} {term} {colorterm}");
     }
 }
 
 #[test]
+fn consoles_of_windows_get_true_colour() {
+    let detect = |on_windows, session: Option<&str>, term: Option<&str>| {
+        let terminal = Terminal {
+            term: term.map(str::to_string),
+            windows_session: session.map(str::to_string),
+            on_windows,
+            ..Terminal::default()
+        };
+        detect_color_capability_from(ColorArg::Auto, &terminal)
+    };
+    let id = Some("b2e4");
+    assert_eq!(detect(true, id, None), ColorCapability::TrueColor);
+    assert_eq!(detect(true, None, None), ColorCapability::TrueColor);
+    // WSL and Git Bash in Windows Terminal.
+    let xterm = Some("xterm-256color");
+    assert_eq!(detect(false, id, xterm), ColorCapability::TrueColor);
+    assert_eq!(detect(true, id, xterm), ColorCapability::TrueColor);
+    // The colours of tmux depend on how it is set up.
+    let tmux = Some("tmux-256color");
+    assert_eq!(detect(false, id, tmux), ColorCapability::Xterm256);
+    // A service on Linux has no terminal at all.
+    assert_eq!(detect(false, None, None), ColorCapability::Basic16);
+    assert_eq!(detect(true, id, Some("dumb")), ColorCapability::Basic16);
+}
+
+#[test]
 fn terminals_made_with_xterm_js_get_few_colours() {
-    let detect = |term, program| {
-        detect_color_capability_from(ColorArg::Auto, Some(term), None, None, Some(program))
+    let detect = |term: &str, program: &str| {
+        let terminal = Terminal {
+            term: Some(term.to_string()),
+            program: Some(program.to_string()),
+            ..Terminal::default()
+        };
+        detect_color_capability_from(ColorArg::Auto, &terminal)
     };
     let stepped = ColorCapability::SteppedTrueColor;
     assert_eq!(detect("xterm-direct", "vscode"), stepped);

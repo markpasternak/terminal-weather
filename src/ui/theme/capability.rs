@@ -2,18 +2,49 @@ use crate::cli::ColorArg;
 
 use super::ColorCapability;
 
-pub(super) fn detect_color_capability_from(
-    mode: ColorArg,
-    term: Option<&str>,
-    colorterm: Option<&str>,
-    no_color: Option<&str>,
-    term_program: Option<&str>,
-) -> ColorCapability {
-    if should_force_basic16(mode, term, no_color) {
+/// What the environment says about the terminal.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Terminal {
+    pub(super) term: Option<String>,
+    pub(super) colorterm: Option<String>,
+    pub(super) no_color: Option<String>,
+    pub(super) program: Option<String>,
+    /// The id that Windows Terminal gives to a tab, also in WSL.
+    pub(super) windows_session: Option<String>,
+    /// Whether the app itself runs on Windows, and not in WSL.
+    pub(super) on_windows: bool,
+}
+
+impl Terminal {
+    pub(super) fn read() -> Self {
+        let read = |name| std::env::var(name).ok();
+        Self {
+            term: read("TERM"),
+            colorterm: read("COLORTERM"),
+            no_color: read("NO_COLOR"),
+            program: read("TERM_PROGRAM"),
+            windows_session: read("WT_SESSION"),
+            on_windows: cfg!(windows),
+        }
+    }
+
+    /// The consoles of Windows draw true colour, but none of them says so.
+    fn is_windows_console(&self) -> bool {
+        match self.term.as_deref() {
+            None => self.on_windows || self.windows_session.is_some(),
+            // Another name means that tmux or the like stands in between.
+            Some(term) => term == "xterm-256color" && self.windows_session.is_some(),
+        }
+    }
+}
+
+pub(super) fn detect_color_capability_from(mode: ColorArg, terminal: &Terminal) -> ColorCapability {
+    let term = terminal.term.as_deref();
+    if should_force_basic16(mode, term, terminal.no_color.as_deref()) {
         return ColorCapability::Basic16;
     }
-    if supports_truecolor(colorterm, term) {
-        return if keeps_every_symbol(term_program) {
+    if supports_truecolor(terminal.colorterm.as_deref(), term) || terminal.is_windows_console() {
+        return if keeps_every_symbol(terminal.program.as_deref()) {
             ColorCapability::SteppedTrueColor
         } else {
             ColorCapability::TrueColor
