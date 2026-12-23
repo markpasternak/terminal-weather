@@ -58,10 +58,8 @@ impl AppState {
         tx: &mpsc::Sender<AppEvent>,
         cli: &Cli,
     ) -> Result<()> {
-        match event {
-            AppEvent::Input(input) => self.handle_input(input, tx, cli).await?,
-            AppEvent::Demo(action) => self.handle_demo_action(action, tx).await?,
-            _ => {}
+        if let AppEvent::Input(input) = event {
+            self.handle_input(input, tx, cli).await?;
         }
         Ok(())
     }

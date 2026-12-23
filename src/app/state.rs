@@ -15,13 +15,14 @@ use tokio::{sync::mpsc, task::AbortHandle};
 
 use crate::{
     app::{
-        events::{AppEvent, DemoAction, schedule_retry, start_demo_task, start_refresh_task},
+        demo,
+        events::{AppEvent, schedule_retry, start_refresh_task},
         settings::{
             RECENT_LOCATIONS_MAX, RecentLocation, RuntimeSettings, hourly_view_from_cli,
             load_runtime_settings,
         },
     },
-    cli::{Cli, ColorArg, HeroVisualArg, ThemeArg},
+    cli::{Cli, ColorArg, HeroVisualArg},
     data::{forecast::ForecastClient, geocode::GeocodeClient},
     domain::weather::{
         ForecastBundle, GeocodeResolution, HourlyViewMode, Location, RefreshMetadata, Units,
@@ -372,7 +373,7 @@ fn load_settings(cli: &Cli) -> (RuntimeSettings, Option<PathBuf>) {
 fn event_is_async(event: &AppEvent) -> bool {
     matches!(
         event,
-        AppEvent::Bootstrap | AppEvent::TickRefresh | AppEvent::Input(_) | AppEvent::Demo(_)
+        AppEvent::Bootstrap | AppEvent::TickRefresh | AppEvent::Input(_)
     )
 }
 

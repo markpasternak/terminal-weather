@@ -118,9 +118,9 @@ impl FullScreen {
         }
     }
 
-    /// Back to now, and from there to the panels.
+    /// Back to now, and from there or on the way there to the panels.
     fn go_back(&mut self) {
-        if self.is_travelling() {
+        if self.playing || self.target > 0.0 {
             self.playing = false;
             self.target = 0.0;
         } else {
@@ -268,6 +268,17 @@ mod tests {
         full_screen.travel(99.0);
         wait(&mut full_screen, 9.0);
         assert!((full_screen.hours_ahead() - 48.0).abs() < 0.02);
+    }
+
+    #[test]
+    fn going_back_twice_closes_it_at_once() {
+        let mut full_screen = open();
+        full_screen.travel(20.0);
+        wait(&mut full_screen, 5.0);
+        full_screen.go_back();
+        assert!(full_screen.is_open() && full_screen.is_travelling());
+        full_screen.go_back();
+        assert!(!full_screen.is_open());
     }
 
     #[test]

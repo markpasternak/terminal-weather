@@ -97,7 +97,8 @@ src/
   cli.rs                  # clap definitions and validation
   update.rs               # background Homebrew update-check logic
   app/
-    events.rs             # AppEvent enum, input/refresh/demo tasks
+    events.rs             # AppEvent enum, input and refresh tasks
+    demo.rs               # the walkthrough of --demo, with made-up weather
     settings.rs           # persisted settings and config path resolution
     state.rs              # AppState/AppMode and shared state
     state/                # async, fetch, input, and UI state handlers
@@ -139,6 +140,7 @@ scripts/
   duplication-gate.sh
   coverage.sh
   file-length-audit.sh
+  record-demo.sh          # records --demo for the README and the site
 ```
 
 Do not mirror this tree mechanically in new docs or comments. It changes often.
@@ -164,7 +166,7 @@ Core event model:
 - `FetchSucceeded`
 - `FetchFailed`
 - `UpdateCheckFinished`
-- `Demo`
+- `Caption`
 - `Quit`
 
 Important boundaries:

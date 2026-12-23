@@ -1,47 +1,36 @@
 #!/usr/bin/env bash
+# Records the walkthrough of `--demo` for the README and the documentation site.
+# It takes a few minutes. CHROMIUM may name a browser that is already installed.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CAST_FILE="$ROOT_DIR/demo.cast"
-GIF_FILE="$ROOT_DIR/demo_intermediate.gif"
-WEBP_FILE="$ROOT_DIR/demo.webp"
-OUTPUT_PATH="$ROOT_DIR/assets/screenshots/demo.webp"
+TOOLS_DIR="$ROOT_DIR/target/record-demo"
+SCREENSHOTS_DIR="$ROOT_DIR/assets/screenshots"
+PACKAGES=(node-pty@1 playwright@1 @xterm/xterm@6 @xterm/addon-webgl@0.19)
 
-require_cmd() {
-  if ! command -v "$1" >/dev/null 2>&1; then
-    echo "Missing required command: $1" >&2
+for tool in cargo node npm ffmpeg; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "Missing required command: $tool" >&2
     exit 1
   fi
-}
+done
 
-require_cmd cargo
-require_cmd asciinema
-require_cmd agg
-require_cmd ffmpeg
-
+echo "==> Building..."
 cd "$ROOT_DIR"
-
-echo "==> Building release binary..."
 cargo build --release
 
-echo "==> Recording demo..."
-clear
-asciinema record "$CAST_FILE" --overwrite -c "clear && ./target/release/terminal-weather --demo"
+echo "==> Installing the recorder in $TOOLS_DIR..."
+mkdir -p "$TOOLS_DIR"
+cd "$TOOLS_DIR"
+npm install --silent --no-save --no-audit --no-fund "${PACKAGES[@]}"
+if [[ -z "${CHROMIUM:-}" ]]; then
+  npx playwright install chromium
+fi
 
-echo "==> Converting to intermediate GIF..."
-agg "$CAST_FILE" "$GIF_FILE" --idle-time-limit 2
+echo "==> Recording and encoding..."
+node "$ROOT_DIR/scripts/record-demo.mjs" \
+  "$ROOT_DIR/target/release/terminal-weather" \
+  "$SCREENSHOTS_DIR/demo.mp4" \
+  "$SCREENSHOTS_DIR/demo.webp"
 
-echo "==> Encoding to WebP..."
-ffmpeg -y -i "$GIF_FILE" \
-  -vf "fps=15,scale=838:-1:flags=lanczos" \
-  -loop 0 -quality 80 \
-  "$WEBP_FILE"
-
-echo "==> Moving to $OUTPUT_PATH..."
-mv "$WEBP_FILE" "$OUTPUT_PATH"
-
-echo "==> Cleaning up..."
-rm -f "$CAST_FILE" "$GIF_FILE"
-
-FINAL_SIZE=$(du -h "$OUTPUT_PATH" | cut -f1)
-echo "==> Done! $OUTPUT_PATH ($FINAL_SIZE)"
+du -h "$SCREENSHOTS_DIR"/demo.*

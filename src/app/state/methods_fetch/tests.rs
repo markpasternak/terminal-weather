@@ -1,5 +1,4 @@
 use super::*;
-use crate::cli::{HeroVisualArg, ThemeArg};
 use serde_json::Value;
 use tokio::sync::mpsc;
 use wiremock::{
@@ -178,50 +177,6 @@ fn build_forecast_client_honors_override_combinations() {
 }
 
 #[tokio::test]
-async fn handle_demo_action_quit_emits_quit_event() {
-    let mut state = test_state();
-    let (tx, mut rx) = mpsc::channel(2);
-    state
-        .handle_demo_action(DemoAction::Quit, &tx)
-        .await
-        .expect("quit should be handled");
-    assert!(matches!(rx.recv().await, Some(AppEvent::Quit)));
-}
-
-#[test]
-fn demo_open_city_picker_sets_expected_ui_state() {
-    let mut state = test_state();
-    state.settings_open = true;
-    state.demo_open_city_picker("Tokyo");
-    assert!(!state.settings_open);
-    assert!(state.city_picker_open);
-    assert_eq!(state.city_query, "Tokyo");
-    assert_eq!(state.city_history_selected, 0);
-}
-
-#[test]
-fn demo_set_hero_visual_changes_only_when_needed() {
-    let mut state = test_state();
-    state.settings.hero_visual = HeroVisualArg::AtmosCanvas;
-    state.demo_set_hero_visual(HeroVisualArg::GaugeCluster);
-    assert_eq!(state.settings.hero_visual, HeroVisualArg::GaugeCluster);
-    let prev = state.settings.hero_visual;
-    state.demo_set_hero_visual(HeroVisualArg::GaugeCluster);
-    assert_eq!(state.settings.hero_visual, prev);
-}
-
-#[test]
-fn demo_set_theme_changes_only_when_needed() {
-    let mut state = test_state();
-    state.settings.theme = ThemeArg::Auto;
-    state.demo_set_theme(ThemeArg::Nord);
-    assert_eq!(state.settings.theme, ThemeArg::Nord);
-    let prev = state.settings.theme;
-    state.demo_set_theme(ThemeArg::Nord);
-    assert_eq!(state.settings.theme, prev);
-}
-
-#[tokio::test]
 async fn start_fetch_refreshes_the_selected_location() {
     let mut state = test_state();
     state.selected_location = Some(crate::test_support::stockholm_location());
@@ -283,35 +238,6 @@ async fn start_fetch_city_lookup_keeps_existing_loading_message() {
 
     assert!(matches!(rx.recv().await, Some(AppEvent::FetchStarted)));
     assert_eq!(state.loading_message, "Initializing...");
-}
-
-#[tokio::test]
-async fn apply_demo_action_handles_all_non_quit_variants() {
-    let mut state = test_state();
-    let (tx, _rx) = mpsc::channel(4);
-    let location = crate::test_support::stockholm_location();
-
-    state.apply_demo_action(DemoAction::OpenSettings, &tx);
-    assert!(state.settings_open);
-    assert_eq!(state.settings_selected, SettingsSelection::HeroVisual);
-
-    state.apply_demo_action(DemoAction::SetHeroVisual(HeroVisualArg::GaugeCluster), &tx);
-    assert_eq!(state.settings.hero_visual, HeroVisualArg::GaugeCluster);
-
-    state.apply_demo_action(DemoAction::SetTheme(ThemeArg::Nord), &tx);
-    assert_eq!(state.settings.theme, ThemeArg::Nord);
-
-    state.apply_demo_action(DemoAction::OpenCityPicker("Tokyo".to_string()), &tx);
-    assert!(state.city_picker_open);
-    assert_eq!(state.city_query, "Tokyo");
-
-    state.apply_demo_action(DemoAction::SwitchCity(location), &tx);
-    assert!(!state.city_picker_open);
-    assert!(state.city_status.is_some());
-
-    state.settings_open = true;
-    state.apply_demo_action(DemoAction::CloseSettings, &tx);
-    assert!(!state.settings_open);
 }
 
 #[tokio::test]
