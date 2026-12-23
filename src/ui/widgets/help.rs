@@ -62,12 +62,12 @@ const APP: Section = (
 const COMMANDS: Section = (
     "Commands",
     &[
+        (":", "shows all commands"),
+        ("Tab", "completes a command"),
+        ("↑ ↓", "earlier commands"),
         (":city", "name of a city"),
-        (":theme", "name of a theme"),
-        (":view", "table, hybrid or chart"),
-        (":units", "c or f"),
-        (":full", "full screen on or off"),
-        (":sound", "off, weather or noise"),
+        (":theme", "Tab shows them all"),
+        (":volume", "0 to 100"),
     ],
 );
 
@@ -202,7 +202,7 @@ mod tests {
     #[test]
     fn a_narrow_terminal_gets_one_column() {
         let screen = draw(56, 40);
-        assert!(screen.contains("find a city") && screen.contains("name of a theme"));
+        assert!(screen.contains("find a city") && screen.contains("shows all commands"));
         assert!(!draw(20, 10).is_empty());
     }
 }

@@ -28,7 +28,7 @@ pub(super) fn grade(canvas: &mut PixelCanvas, state: &AppState) {
 /// How colourful scenes are. An old forecast loses its colours, so that nobody
 /// takes it for the weather right now.
 pub(super) fn saturation(state: &AppState) -> f32 {
-    if state.settings.theme == ThemeArg::Mono {
+    if state.theme_on_screen() == ThemeArg::Mono {
         return 0.0;
     }
     match state.refresh_meta.state {

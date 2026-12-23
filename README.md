@@ -171,7 +171,7 @@ Available themes: `auto` `aurora` `midnight-cyan` `aubergine` `hoth` `monument` 
 
 Recent-location navigation wraps around, and searches keep the picker open so you can refine input without reopening it.
 
-**Command bar:** `:refresh`, `:quit`, `:full`, `:units c|f`, `:view table|hybrid|chart`, `:theme <name>`, `:city <name>`
+**Command bar:** `:city <name>`, `:theme <name>`, `:hero atmos-canvas|gauge-cluster|sky-observatory`, `:view table|hybrid|chart`, `:full`, `:sound off|weather|noise`, `:volume 0-100`, `:units c|f`, `:refresh`, `:quit`. The bar lists what fits while you type. `Tab` and `Shift+Tab` go through it, with a live preview of themes, and `↑`/`↓` bring back earlier commands. The first letters are enough if they are unique, so `:q` quits.
 
 If a fetch fails, the error state now shows direct keyboard actions so recovery does not require guesswork.
 

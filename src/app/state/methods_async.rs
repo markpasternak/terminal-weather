@@ -1,12 +1,9 @@
 use super::*;
 
 mod command_bar;
-mod command_parse;
+mod keys;
 mod lifecycle;
-use command_parse::{Choice, KeyCommand, command_from_char};
-
-#[cfg(test)]
-use command_parse::{parse_hourly_view_command, parse_units_command};
+use keys::{Choice, KeyCommand, command_from_char};
 
 impl AppState {
     pub async fn handle_event(

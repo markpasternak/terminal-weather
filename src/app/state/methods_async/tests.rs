@@ -213,23 +213,6 @@ async fn command_bar_executes_view_command() {
 }
 
 #[test]
-fn parse_helpers_accept_known_values() {
-    assert_eq!(parse_units_command("c"), Some(Units::Celsius));
-    assert_eq!(parse_units_command("fahrenheit"), Some(Units::Fahrenheit));
-    assert_eq!(parse_units_command("kelvin"), None);
-
-    assert_eq!(
-        parse_hourly_view_command("table"),
-        Some(HourlyViewMode::Table)
-    );
-    assert_eq!(
-        parse_hourly_view_command("hybrid"),
-        Some(HourlyViewMode::Hybrid)
-    );
-    assert_eq!(parse_hourly_view_command("bad"), None);
-}
-
-#[test]
 fn try_select_pending_location_requires_selecting_mode() {
     let mut state = state();
     let location = Location::from_coords(59.3, 18.0);

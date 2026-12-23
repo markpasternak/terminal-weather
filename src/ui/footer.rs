@@ -40,14 +40,6 @@ const ACTIONS: [Action; 12] = [
 const FOCUS_KEY: &str = "Tab";
 const COMMAND_KEY: &str = ":";
 
-pub(super) fn render_bottom_bar(frame: &mut Frame, area: Rect, state: &AppState) {
-    if state.command_bar.open {
-        render_command_bar(frame, area, state);
-    } else {
-        render_footer(frame, area, state);
-    }
-}
-
 /// The keys that fit, and what there is to tell. Messages come first.
 pub(crate) fn footer_text_for_width(
     width: u16,
@@ -137,7 +129,7 @@ pub(crate) fn update_hint_for_width(width: u16, status: &UpdateStatus) -> Option
     }
 }
 
-fn render_footer(frame: &mut Frame, area: Rect, state: &AppState) {
+pub(super) fn render_footer(frame: &mut Frame, area: Rect, state: &AppState) {
     if area.width == 0 || area.height == 0 {
         return;
     }
@@ -147,26 +139,4 @@ fn render_footer(frame: &mut Frame, area: Rect, state: &AppState) {
     let footer = Paragraph::new(Line::from(text_spans)).style(Style::default().bg(theme.surface));
 
     frame.render_widget(footer, area);
-}
-
-fn render_command_bar(frame: &mut Frame, area: Rect, state: &AppState) {
-    let theme = super::theme::resolved_theme(state);
-    let error_suffix = state
-        .command_bar
-        .parse_error
-        .as_deref()
-        .map_or_else(String::new, |err| format!("  ! {err}"));
-    let buffer = state.command_bar.buffer.as_str();
-    let line = format!("{buffer}{error_suffix}");
-    let content = if line.is_empty() {
-        ":".to_string()
-    } else {
-        line
-    };
-    let widget =
-        Paragraph::new(content.clone()).style(Style::default().fg(theme.accent).bg(theme.surface));
-    frame.render_widget(widget, area);
-
-    let cursor_x = area.x + Line::from(buffer).width() as u16;
-    frame.set_cursor_position((cursor_x, area.y));
 }

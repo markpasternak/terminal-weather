@@ -1,7 +1,15 @@
 use super::{
-    command_parse::{CommandAction, parse_command_action},
+    super::commands::{CommandAction, Setting, parse_command_action},
     *,
 };
+
+type Edit = fn(&mut CommandBarState);
+
+/// The shortcuts with Ctrl that shells have for deleting.
+const SHORTCUTS: [(char, Edit); 2] = [
+    ('w', CommandBarState::delete_word),
+    ('u', CommandBarState::delete_all),
+];
 
 impl AppState {
     pub(super) async fn handle_command_bar_key(
@@ -10,22 +18,41 @@ impl AppState {
         tx: &mpsc::Sender<AppEvent>,
         cli: &Cli,
     ) -> Result<()> {
-        match key.code {
-            KeyCode::Esc => {
-                self.command_bar.close();
-            }
-            KeyCode::Backspace if self.command_bar.buffer.len() > 1 => {
-                self.command_bar.buffer.pop();
-            }
-            KeyCode::Enter => {
-                self.execute_command_bar(tx, cli).await;
-            }
-            KeyCode::Char(ch) => {
-                self.push_command_bar_char(ch, key.modifiers);
-            }
-            _ => {}
+        if key.code == KeyCode::Enter {
+            self.execute_command_bar(tx, cli).await;
+        } else if key.modifiers.contains(KeyModifiers::CONTROL) {
+            self.edit_command_bar_by_shortcut(key.code);
+        } else {
+            self.edit_command_bar(key);
         }
         Ok(())
+    }
+
+    fn edit_command_bar(&mut self, key: KeyEvent) {
+        match key.code {
+            KeyCode::Tab => self.go_through_suggestions(true),
+            KeyCode::BackTab => self.go_through_suggestions(false),
+            KeyCode::Up => self.command_bar.go_through_earlier(true),
+            KeyCode::Down => self.command_bar.go_through_earlier(false),
+            _ => self.type_into_command_bar(key),
+        }
+    }
+
+    fn type_into_command_bar(&mut self, key: KeyEvent) {
+        match key.code {
+            KeyCode::Esc => self.command_bar.close(),
+            KeyCode::Backspace => self.command_bar.delete(),
+            KeyCode::Char(ch) if command_char(key).is_some() => self.command_bar.push(ch),
+            _ => {}
+        }
+    }
+
+    fn edit_command_bar_by_shortcut(&mut self, code: KeyCode) {
+        for (key, edit) in SHORTCUTS {
+            if code == KeyCode::Char(key) {
+                edit(&mut self.command_bar);
+            }
+        }
     }
 
     pub(crate) async fn execute_command_bar(&mut self, tx: &mpsc::Sender<AppEvent>, cli: &Cli) {
@@ -39,6 +66,7 @@ impl AppState {
             self.command_bar.close();
             return;
         }
+        self.command_bar.remember();
         match self.run_command(&raw, tx, cli).await {
             Ok(()) => self.command_bar.close(),
             Err(err) => self.command_bar.parse_error = Some(err),
@@ -94,17 +122,26 @@ impl AppState {
         cli: &Cli,
     ) {
         match action {
-            CommandAction::Units(units) => self.set_units(units),
-            CommandAction::View(mode) => self.command_action_set_view(mode),
-            CommandAction::Theme(theme) => self.command_action_set_theme(theme),
             CommandAction::City(query) => {
                 self.start_city_search(tx, query, cli.country_code.clone());
             }
             CommandAction::FullScreen => self.full_screen.toggle(),
-            CommandAction::Sound(mode) => self.set_sound(mode),
-            CommandAction::Volume(volume) => self.set_volume(volume),
+            CommandAction::Set(setting) => self.command_action_set(setting),
             CommandAction::Refresh | CommandAction::Quit => {}
         }
+    }
+
+    fn command_action_set(&mut self, setting: Setting) {
+        match setting {
+            Setting::Units(units) => self.set_units(units),
+            Setting::Sound(mode) => self.set_sound(mode),
+            Setting::Volume(volume) => self.set_volume(volume),
+            Setting::View(mode) => self.settings.hourly_view = mode,
+            Setting::Hero(visual) => self.settings.hero_visual = visual,
+            Setting::Theme(theme) => self.settings.theme = theme,
+        }
+        self.apply_runtime_settings();
+        self.persist_settings();
     }
 
     async fn command_action_refresh(
@@ -124,28 +161,5 @@ impl AppState {
         tx.send(AppEvent::Quit)
             .await
             .map_err(|err| format!("quit failed: {err}"))
-    }
-
-    fn command_action_set_view(&mut self, mode: crate::app::state::HourlyViewMode) {
-        self.settings.hourly_view = mode;
-        self.apply_runtime_settings();
-        self.persist_settings();
-    }
-
-    fn command_action_set_theme(&mut self, theme: crate::cli::ThemeArg) {
-        self.settings.theme = theme;
-        self.apply_runtime_settings();
-        self.persist_settings();
-    }
-
-    fn push_command_bar_char(&mut self, ch: char, modifiers: KeyModifiers) {
-        if modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER) {
-            return;
-        }
-        if self.command_bar.buffer.chars().count() >= 100 {
-            return;
-        }
-        self.command_bar.buffer.push(ch);
-        self.command_bar.parse_error = None;
     }
 }

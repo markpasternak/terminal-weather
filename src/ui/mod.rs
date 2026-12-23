@@ -31,7 +31,7 @@ use crate::{
         theme::resolved_theme,
     },
 };
-use footer::render_bottom_bar;
+use footer::render_footer;
 #[cfg(test)]
 pub(crate) use footer::{footer_text_for_width, update_hint_for_width};
 
@@ -71,11 +71,17 @@ pub fn render(frame: &mut Frame, state: &AppState, cli: &Cli) {
         }
         return;
     }
-    if widgets::waiting::render(frame, area, state) {
-        render_modal_overlay(frame, area, state, cli);
-        return;
+    if !widgets::waiting::render(frame, area, state) {
+        render_weather(frame, area, state, cli);
     }
+    if state.command_bar.open && !has_modal_overlay(state) {
+        let last_row = Rect::new(area.x, area.bottom() - 1, area.width, 1);
+        widgets::command_bar::render(frame, last_row, state);
+    }
+    render_modal_overlay(frame, area, state, cli);
+}
 
+fn render_weather(frame: &mut Frame, area: Rect, state: &AppState, cli: &Cli) {
     let content_area = content_area_with_footer(frame, area, state);
     let alerts = state
         .weather
@@ -85,14 +91,9 @@ pub fn render(frame: &mut Frame, state: &AppState, cli: &Cli) {
     if !widgets::full_screen::hides_panels(state) {
         render_main_panels(frame, content_area, state, cli, &alerts);
     }
-    if widgets::full_screen::render(frame, area, state) && state.command_bar.open {
-        let last = Rect::new(area.x, area.bottom() - 1, area.width, 1);
-        frame.render_widget(ratatui::widgets::Clear, last);
-        render_bottom_bar(frame, last, state);
-    }
+    widgets::full_screen::render(frame, area, state);
     render_status_badge(frame, content_area, state);
     widgets::notice::render(frame, area, state);
-    render_modal_overlay(frame, area, state, cli);
 }
 
 fn render_small_terminal_hint(
@@ -186,7 +187,7 @@ fn content_area_with_footer(frame: &mut Frame, area: Rect, state: &AppState) -> 
         let empty = Style::default().bg(resolved_theme(state).surface);
         frame.buffer_mut().set_style(sections[1], empty);
     } else {
-        render_bottom_bar(frame, sections[1], state);
+        render_footer(frame, sections[1], state);
     }
     sections[0]
 }
