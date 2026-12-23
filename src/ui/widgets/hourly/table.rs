@@ -34,7 +34,7 @@ pub(super) fn render_table_mode(
             width: table_area.width - label_width,
             ..table_area
         };
-        let hours = (offset, slice.len());
+        let hours = offset..offset + slice.len();
         sky::render_behind(frame, behind, state, bundle, hours, (theme, colors));
         lay_over(frame, table_area, table, colors);
     } else {

@@ -1,6 +1,8 @@
 //! The coming hours as one sky: dawn, day, dusk and stars, each with its own
 //! weather, under the temperature line.
 
+use std::ops::Range;
+
 use chrono::Timelike;
 use ratatui::{
     Frame,
@@ -209,23 +211,28 @@ pub(super) fn render(
     }
 }
 
-/// Draws the sky behind a table that starts at `area.x` with hour `first`.
+/// Draws the sky of some hours behind a table that starts at `area.x`.
 pub(super) fn render_behind(
     frame: &mut Frame,
     area: Rect,
     state: &AppState,
     bundle: &ForecastBundle,
-    (first, count): (usize, usize),
+    hours: Range<usize>,
     (theme, capability): (Theme, ColorCapability),
 ) {
     let look = Look {
         theme,
         capability,
         fetched_at: bundle.fetched_at,
-        first,
+        first: hours.start,
         revealed: reveal(state) * BEHIND_TABLE,
     };
-    let sky = panorama::hours(bundle, first, count, motion_context(state, "hours"));
+    let sky = panorama::hours(
+        bundle,
+        hours.start,
+        hours.len(),
+        motion_context(state, "hours"),
+    );
     let buf = frame.buffer_mut();
     state.hours_cache.draw(sky, look, area, buf, |canvas| {
         grade(canvas, state);
