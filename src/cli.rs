@@ -205,6 +205,10 @@ pub struct Cli {
     #[arg(long, default_value_t = 7, value_parser = clap::value_parser!(u8).range(1..=7))]
     pub days: u8,
 
+    /// Show what your terminal can do and what to change for full colour, and exit
+    #[arg(long)]
+    pub check: bool,
+
     /// Generate shell completions and exit
     #[arg(long, value_enum, value_name = "SHELL")]
     pub completions: Option<clap_complete::Shell>,

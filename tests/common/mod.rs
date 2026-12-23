@@ -50,6 +50,7 @@ pub fn stockholm_cli() -> Cli {
         format: terminal_weather::cli::FormatArg::Text,
         days: 7,
         completions: None,
+        check: false,
         config_path: false,
     }
 }

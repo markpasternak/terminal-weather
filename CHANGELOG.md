@@ -22,6 +22,7 @@ The app becomes a window on the weather. Every panel is now a scene that shows w
 - **Instant start:** the last forecast is on screen at once, also without a network, while the app fetches a new one.
 - **Walkthrough:** `--demo` shows the whole app in a minute, with made-up weather and without a network.
 - **Scripts:** `--one-shot` has colours, alerts, the next 24 hours and the days ahead, and finds your place if you name none. `--format json` has the same in a stable format, and `--days`, `--completions` and `--config-path` are new.
+- **Terminal check:** `--check` shows how many colours your terminal has, and what to change for all of them.
 - **Documentation:** a [guide](docs/guide.md) with every key, command and option, and a site around it.
 
 ### Changed

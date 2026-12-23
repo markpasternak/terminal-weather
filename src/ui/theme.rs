@@ -83,6 +83,11 @@ pub fn detect_color_capability(mode: ColorArg) -> ColorCapability {
     resolve::detect_color_capability(mode)
 }
 
+/// Whether the user turned colours off, so that 16 say nothing about the terminal.
+pub fn asks_for_no_color(mode: ColorArg) -> bool {
+    resolve::asks_for_no_color(mode)
+}
+
 pub fn resolved_theme(state: &AppState) -> Theme {
     resolve::resolved_theme(state)
 }
