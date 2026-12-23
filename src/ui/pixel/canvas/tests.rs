@@ -1,3 +1,4 @@
+use super::palette::for_palette;
 use super::*;
 
 const RED: Rgb = Rgb::hex(0x00ff_0000);
@@ -84,6 +85,22 @@ fn palettes_get_clean_greys_and_strong_hues() {
     let woods = Rgb::new(37.0, 70.0, 56.0);
     let shown = for_palette(woods);
     assert!(shown.g - shown.r > woods.g - woods.r);
+}
+
+#[test]
+fn palettes_mix_the_colours_they_lack() {
+    // Between two shades of blue in the palette of 256.
+    let sky = Rgb::new(88.0, 122.0, 205.0);
+    let mut canvas = PixelCanvas::new(8, 4);
+    canvas.shade(|_, _| sky);
+    let area = Rect::new(0, 0, 8, 4);
+    let mut buf = Buffer::empty(area);
+    canvas.render(area, &mut buf, ColorCapability::Xterm256, |_, _| 1.0);
+    let shades = buf.content.iter().flat_map(|cell| [cell.fg, cell.bg]);
+    let shades = shades.collect::<std::collections::HashSet<_>>();
+    assert!((2..=6).contains(&shades.len()), "{shades:?}");
+    assert!(shades.iter().all(|it| matches!(it, Color::Indexed(_))));
+    assert!(buf.content.iter().any(|cell| cell.symbol() != " "));
 }
 
 #[test]

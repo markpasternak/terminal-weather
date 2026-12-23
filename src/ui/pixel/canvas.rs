@@ -7,8 +7,12 @@
 
 use ratatui::{buffer::Buffer, layout::Rect, style::Color};
 
-use super::{Rgb, noise::smoothstep};
+use super::Rgb;
 use crate::ui::theme::ColorCapability;
+
+mod palette;
+
+use palette::{dither, to_cell_color};
 
 /// Quadrant blocks by the pixels they fill: bit 0 is top left, bit 1 top right
 /// and bit 2 bottom left. The bottom right pixel is always background, because
@@ -326,27 +330,43 @@ impl PixelCanvas {
                 let Some(cell) = buf.cell_mut(position) else {
                     continue;
                 };
+                let behind = Rgb::from_color(cell.bg);
                 let shown = reveal(column, row);
-                let pixels = self.cell_pixels(column, row);
-                let behind = Rgb::from_color(cell.bg).filter(|_| shown < 1.0);
-                let pixels = behind.map_or(pixels, |behind| {
-                    pixels.map(|pixel| behind.mix(pixel, shown))
-                });
-                let glyph = self.glyphs[row * self.columns + column]
-                    .filter(|glyph| glyph.opacity * shown >= MIN_GLYPH_OPACITY);
-                let (symbol, fg, bg) = match glyph {
-                    Some(glyph) => {
-                        let bg = average(pixels);
-                        let fg = bg.mix(glyph.color, glyph.opacity * shown);
-                        (glyph.symbol, fg, bg)
-                    }
-                    None => fit_quadrant(pixels),
-                };
-                cell.set_char(symbol)
-                    .set_fg(to_cell_color(fg, capability))
-                    .set_bg(to_cell_color(bg, capability));
+                let (symbol, fg, bg) = self.cell_look((column, row), shown, behind, capability);
+                cell.set_char(symbol).set_fg(fg).set_bg(bg);
             }
         }
+    }
+
+    /// Symbol and both colours of a cell, with the scene `shown` from 0 to 1 over
+    /// what was `behind` it.
+    fn cell_look(
+        &self,
+        (column, row): (usize, usize),
+        shown: f32,
+        behind: Option<Rgb>,
+        capability: ColorCapability,
+    ) -> (char, Color, Color) {
+        let mut pixels = self.cell_pixels(column, row);
+        if let Some(behind) = behind.filter(|_| shown < 1.0) {
+            pixels = pixels.map(|pixel| behind.mix(pixel, shown));
+        }
+        let colors = |(symbol, fg, bg)| {
+            let show = |color| to_cell_color(color, capability);
+            (symbol, show(fg), show(bg))
+        };
+        let glyph = self.glyphs[row * self.columns + column]
+            .filter(|glyph| glyph.opacity * shown >= MIN_GLYPH_OPACITY);
+        if let Some(glyph) = glyph {
+            let bg = average(pixels);
+            let fg = bg.mix(glyph.color, glyph.opacity * shown);
+            return colors((glyph.symbol, fg, bg));
+        }
+        if capability == ColorCapability::Xterm256 {
+            let (symbol, fg, bg) = fit_quadrant(dither(pixels, column, row));
+            return (symbol, fg.to_color(capability), bg.to_color(capability));
+        }
+        colors(fit_quadrant(pixels))
     }
 
     fn blend(&mut self, x: usize, y: usize, color: Rgb, opacity: f32) {
@@ -420,27 +440,6 @@ fn average(pixels: [Rgb; 4]) -> Rgb {
         .iter()
         .fold(Rgb::default(), |sum, pixel| sum.plus(*pixel))
         .scale_raw(0.25)
-}
-
-/// Rounds true colour to steps the eye cannot tell apart. Cells that barely
-/// change then stay equal between frames and are not sent to the terminal again.
-fn to_cell_color(color: Rgb, capability: ColorCapability) -> Color {
-    const STEP: f32 = 3.0;
-    if capability != ColorCapability::TrueColor {
-        return for_palette(color).to_color(capability);
-    }
-    let round = |value: f32| (value / STEP).round() * STEP;
-    Rgb::new(round(color.r), round(color.g), round(color.b)).to_color(capability)
-}
-
-/// Small palettes have no muted or dark colours to speak of. Clear hues get
-/// stronger and brighter so they survive, and near greys turn into clean greys
-/// instead of a patchwork of pastels.
-fn for_palette(color: Rgb) -> Rgb {
-    let chroma = color.r.max(color.g).max(color.b) - color.r.min(color.g).min(color.b);
-    let lift = |value: f32| (value / 255.0).powf(0.84) * 255.0;
-    Rgb::new(lift(color.r), lift(color.g), lift(color.b))
-        .saturate(smoothstep(13.0, 34.0, chroma) * 1.75)
 }
 
 #[cfg(test)]
