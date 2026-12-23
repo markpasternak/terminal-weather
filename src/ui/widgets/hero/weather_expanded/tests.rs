@@ -1,13 +1,12 @@
 use super::super::test_support::{
     assert_fetch_context_suppressed_when_fresh,
-    assert_fetch_context_truncates_long_multiline_errors, assert_last_updated_placeholder,
-    sample_bundle, test_cli,
+    assert_fetch_context_truncates_long_multiline_errors, sample_bundle, test_cli,
 };
 use super::{
-    expanded_fetch_context, last_updated_label, trends::next_precip_summary,
-    trends::pressure_span_summary,
+    build_expanded_top_data, expanded_fetch_context, expanded_status_line,
+    trends::next_precip_summary, trends::pressure_span_summary,
 };
-use crate::{app::state::AppState, domain::weather::HourlyForecast};
+use crate::{app::state::AppState, domain::weather::HourlyForecast, ui::theme::resolved_theme};
 use chrono::{Duration, NaiveDate, NaiveDateTime, Utc};
 
 #[test]
@@ -38,19 +37,28 @@ fn pressure_span_summary_handles_empty_and_non_empty() {
     );
 }
 
-#[test]
-fn last_updated_label_without_success_uses_placeholder() {
-    assert_last_updated_placeholder(last_updated_label, "Last updated --:-- local");
+fn status_line(updated_minutes_ago: Option<i64>, width: usize) -> String {
+    let mut state = AppState::new(&test_cli());
+    state.refresh_meta.last_success =
+        updated_minutes_ago.map(|minutes| Utc::now() - Duration::minutes(minutes));
+    let theme = resolved_theme(&state);
+    let data = build_expanded_top_data(&state, &sample_bundle(), theme, 3);
+    expanded_status_line(&data, theme, width).to_string()
 }
 
 #[test]
-fn last_updated_label_includes_age_and_timezone() {
-    let mut state = AppState::new(&test_cli());
-    state.refresh_meta.last_success = Some(Utc::now() - Duration::minutes(4));
-    let weather = sample_bundle();
-    let label = last_updated_label(&state, &weather);
-    assert!(label.contains("local ("));
-    assert!(label.contains("City TZ Europe/Stockholm"));
+fn status_line_without_success_says_so() {
+    assert!(status_line(None, 80).contains("not updated yet"));
+}
+
+#[test]
+fn status_line_shows_the_time_zone_only_when_it_fits() {
+    let wide = status_line(Some(4), 80);
+    assert!(wide.contains("(4m ago)"), "{wide}");
+    assert!(wide.ends_with("· Europe/Stockholm"), "{wide}");
+
+    let narrow = status_line(Some(4), 40);
+    assert!(narrow.ends_with("(4m ago)"), "{narrow}");
 }
 
 #[test]

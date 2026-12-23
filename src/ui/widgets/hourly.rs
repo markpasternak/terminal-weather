@@ -337,10 +337,14 @@ fn render_hybrid_mode(
         Layout::vertical([Constraint::Length(3), Constraint::Min(2)]).split(area)
     };
 
-    let _ = render_temp_precip_timeline(frame, chunks[0], slice, theme, state.units);
-
+    // Cards first: when they cannot be drawn the caller falls back to the table,
+    // which must not end up on top of a timeline.
     let day_count = if area.width >= 100 { 2 } else { 1 };
-    render_daypart_cards(frame, chunks[1], bundle, state, theme, day_count)
+    if !render_daypart_cards(frame, chunks[1], bundle, state, theme, day_count) {
+        return false;
+    }
+    let _ = render_temp_precip_timeline(frame, chunks[0], slice, theme, state.units);
+    true
 }
 
 fn render_chart_mode(

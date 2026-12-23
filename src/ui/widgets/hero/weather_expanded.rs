@@ -26,6 +26,7 @@ use crate::{
     },
 };
 
+mod metrics_grid;
 mod trends;
 
 use super::{
@@ -35,6 +36,7 @@ use super::{
         pressure_trend_marker,
     },
 };
+use metrics_grid::build_metric_grid;
 use trends::{build_expanded_trend_lines, collect_trend_series};
 
 #[derive(Debug)]
@@ -48,6 +50,7 @@ struct ExpandedTopData {
     freshness: &'static str,
     freshness_color: Color,
     updated: String,
+    timezone: Option<String>,
     fetch_context: Option<String>,
     action_text: String,
     next_change_text: Option<String>,
@@ -108,16 +111,22 @@ pub fn render_weather_info_expanded(
 
     frame.render_widget(
         Paragraph::new(apply_top_reveal(
-            build_expanded_top_lines(&top_data, theme),
+            build_expanded_top_lines(&top_data, theme, usize::from(top_area.width)),
             state.transition_progress(),
         )),
         top_area,
     );
 
-    let metric_cols = metric_sections(metrics_area, scale);
-    let (left_metrics, right_metrics) = build_expanded_metric_lines(&metrics_data, theme);
-    frame.render_widget(Paragraph::new(left_metrics), metric_cols[0]);
-    frame.render_widget(Paragraph::new(right_metrics), metric_cols[1]);
+    frame.render_widget(
+        Paragraph::new(build_metric_grid(
+            &metrics_data,
+            theme,
+            metrics_area.width,
+            metrics_area.height,
+            scale,
+        )),
+        metrics_area,
+    );
 
     frame.render_widget(
         Paragraph::new(build_expanded_trend_lines(
@@ -150,30 +159,17 @@ fn apply_top_reveal(
 }
 
 fn expanded_sections(area: Rect) -> std::rc::Rc<[Rect]> {
-    if area.height >= 20 {
-        Layout::vertical([
-            Constraint::Length(6),
-            Constraint::Length(5),
-            Constraint::Min(4),
-        ])
-        .split(area)
-    } else {
-        Layout::vertical([
-            Constraint::Length(4),
-            Constraint::Length(4),
-            Constraint::Min(3),
-        ])
-        .split(area)
-    }
-}
-
-fn metric_sections(metrics_area: Rect, scale: HeroScale) -> std::rc::Rc<[Rect]> {
-    Layout::horizontal(if matches!(scale, HeroScale::Deluxe) {
-        [Constraint::Percentage(46), Constraint::Percentage(54)]
-    } else {
-        [Constraint::Percentage(50), Constraint::Percentage(50)]
-    })
-    .split(metrics_area)
+    let (top, metrics, trends) = match area.height {
+        20.. => (6, 5, 4),
+        16..=19 => (5, 4, 4),
+        _ => (4, 4, 3),
+    };
+    Layout::vertical([
+        Constraint::Length(top),
+        Constraint::Length(metrics),
+        Constraint::Min(trends),
+    ])
+    .split(area)
 }
 
 fn build_expanded_top_data(
@@ -197,7 +193,8 @@ fn build_expanded_top_data(
         high_low: weather.high_low(state.units),
         freshness,
         freshness_color,
-        updated: last_updated_label(state, weather),
+        updated: hero_shared::updated_age_label(state),
+        timezone: weather.location.timezone.clone(),
         fetch_context: expanded_fetch_context(state),
         action_text: narrative.now_action,
         next_change_text: Some(narrative.next_change),
@@ -216,10 +213,6 @@ fn freshness_status(state: &AppState, theme: Theme) -> (&'static str, Color) {
         crate::resilience::freshness::FreshnessState::Stale => ("⚠ Stale", theme.warning),
         crate::resilience::freshness::FreshnessState::Offline => ("⚠ Offline", theme.danger),
     }
-}
-
-fn last_updated_label(state: &AppState, weather: &ForecastBundle) -> String {
-    hero_shared::last_updated_label(state, weather, false)
 }
 
 fn build_expanded_metrics_data(state: &AppState, weather: &ForecastBundle) -> ExpandedMetricsData {
@@ -272,21 +265,25 @@ fn expanded_sun_time(
         .unwrap_or_else(|| "--:--".to_string())
 }
 
-fn build_expanded_top_lines(data: &ExpandedTopData, theme: Theme) -> Vec<Line<'static>> {
+/// Lines in order of importance: short areas cut them from the bottom.
+fn build_expanded_top_lines(
+    data: &ExpandedTopData,
+    theme: Theme,
+    width: usize,
+) -> Vec<Line<'static>> {
     let mut top_lines = vec![
         expanded_temp_condition_line(data, theme),
         expanded_location_line(data, theme),
-        expanded_status_line(data, theme),
-        themed_text_line(&data.updated, theme.muted_text),
-        themed_bold_text_line(&data.action_text, theme.accent),
+        expanded_status_line(data, theme, width),
     ];
+    if let Some(fetch_context) = &data.fetch_context {
+        top_lines.push(themed_text_line(fetch_context, theme.warning));
+    }
+    top_lines.push(themed_bold_text_line(&data.action_text, theme.accent));
     if let Some(next_change) = &data.next_change_text {
         top_lines.push(themed_text_line(next_change, theme.info));
     }
     top_lines.push(themed_text_line(&data.confidence_text, theme.muted_text));
-    if let Some(fetch_context) = &data.fetch_context {
-        top_lines.push(themed_text_line(fetch_context, theme.warning));
-    }
     top_lines
 }
 
@@ -318,15 +315,25 @@ fn expanded_location_line(data: &ExpandedTopData, theme: Theme) -> Line<'static>
     themed_text_line(&data.location, theme.muted_text)
 }
 
-fn expanded_status_line(data: &ExpandedTopData, theme: Theme) -> Line<'static> {
+fn expanded_status_line(data: &ExpandedTopData, theme: Theme, width: usize) -> Line<'static> {
+    let updated = format!(" · {}", data.updated);
+    let used = data.freshness.chars().count() + updated.chars().count();
+    // The time zone is a detail: show it whole or not at all.
+    let timezone = data
+        .timezone
+        .as_ref()
+        .map(|timezone| format!(" · {timezone}"))
+        .filter(|timezone| used + timezone.chars().count() <= width)
+        .unwrap_or_default();
     Line::from(vec![
-        Span::styled("Status ", Style::default().fg(theme.muted_text)),
         Span::styled(
             data.freshness,
             Style::default()
                 .fg(data.freshness_color)
                 .add_modifier(Modifier::BOLD),
         ),
+        Span::styled(updated, Style::default().fg(theme.muted_text)),
+        Span::styled(timezone, Style::default().fg(theme.muted_text)),
     ])
 }
 
@@ -339,102 +346,6 @@ fn themed_bold_text_line(text: &str, color: Color) -> Line<'static> {
         text.to_string(),
         Style::default().fg(color).add_modifier(Modifier::BOLD),
     ))
-}
-
-fn build_expanded_metric_lines(
-    data: &ExpandedMetricsData,
-    theme: Theme,
-) -> (Vec<Line<'static>>, Vec<Line<'static>>) {
-    (
-        expanded_left_metric_lines(data, theme),
-        expanded_right_metric_lines(data, theme),
-    )
-}
-
-fn expanded_left_metric_lines(data: &ExpandedMetricsData, theme: Theme) -> Vec<Line<'static>> {
-    vec![
-        Line::from(vec![
-            Span::styled("Feels ", Style::default().fg(theme.muted_text)),
-            Span::styled(format!("{}°", data.feels), Style::default().fg(theme.text)),
-            Span::raw("  "),
-            Span::styled("Dew ", Style::default().fg(theme.muted_text)),
-            Span::styled(format!("{}°", data.dew), Style::default().fg(theme.info)),
-        ]),
-        Line::from(vec![
-            Span::styled("Wind ", Style::default().fg(theme.muted_text)),
-            Span::styled(
-                format!("{}/{} m/s {}", data.wind, data.gust, data.wind_dir),
-                Style::default().fg(theme.success),
-            ),
-            Span::raw("  "),
-            Span::styled("Visibility ", Style::default().fg(theme.muted_text)),
-            Span::styled(data.visibility.clone(), Style::default().fg(theme.accent)),
-        ]),
-    ]
-}
-
-fn expanded_right_metric_lines(data: &ExpandedMetricsData, theme: Theme) -> Vec<Line<'static>> {
-    vec![
-        expanded_pressure_line(data, theme),
-        expanded_cloud_line(data, theme),
-        expanded_sun_aqi_line(data, theme),
-    ]
-}
-
-fn expanded_pressure_line(data: &ExpandedMetricsData, theme: Theme) -> Line<'static> {
-    Line::from(vec![
-        Span::styled("Pressure ", Style::default().fg(theme.muted_text)),
-        Span::styled(
-            format!("{}hPa{}", data.pressure, data.pressure_trend),
-            Style::default().fg(theme.warning),
-        ),
-        Span::raw("  "),
-        Span::styled("Humidity ", Style::default().fg(theme.muted_text)),
-        Span::styled(
-            format!("{}%", data.humidity),
-            Style::default().fg(theme.info),
-        ),
-    ])
-}
-
-fn expanded_cloud_line(data: &ExpandedMetricsData, theme: Theme) -> Line<'static> {
-    Line::from(vec![
-        Span::styled("Cloud ", Style::default().fg(theme.muted_text)),
-        Span::styled(
-            format!("{}%", data.cloud_total),
-            Style::default().fg(theme.landmark_neutral),
-        ),
-        Span::raw(" "),
-        Span::styled(
-            data.cloud_split.clone(),
-            Style::default().fg(theme.muted_text),
-        ),
-        Span::raw("  "),
-        Span::styled("UV ", Style::default().fg(theme.muted_text)),
-        Span::styled(data.uv_today.clone(), Style::default().fg(theme.warning)),
-        Span::raw("  "),
-        Span::styled("P ", Style::default().fg(theme.muted_text)),
-        Span::styled(
-            data.precip_probability.clone(),
-            Style::default().fg(theme.info),
-        ),
-    ])
-}
-
-fn expanded_sun_aqi_line(data: &ExpandedMetricsData, theme: Theme) -> Line<'static> {
-    Line::from(vec![
-        Span::styled("Sunrise ", Style::default().fg(theme.muted_text)),
-        Span::styled(data.sunrise.clone(), Style::default().fg(theme.warning)),
-        Span::raw("  "),
-        Span::styled("Sunset ", Style::default().fg(theme.muted_text)),
-        Span::styled(data.sunset.clone(), Style::default().fg(theme.warning)),
-        Span::raw("  "),
-        Span::styled("AQI ", Style::default().fg(theme.muted_text)),
-        Span::styled(
-            data.aqi.clone(),
-            Style::default().fg(expanded_aqi_color(data, theme)),
-        ),
-    ])
 }
 
 fn expanded_precip_probability(hourly: &[HourlyForecast]) -> String {

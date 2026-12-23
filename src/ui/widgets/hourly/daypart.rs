@@ -1,6 +1,9 @@
 use super::table::sanitize_precip_mm;
 use super::*;
 
+/// Date chip, daypart names and one row of weather.
+const MIN_SECTION_HEIGHT: u16 = 3;
+
 pub(super) fn render_date_chip(frame: &mut Frame, area: Rect, label: &str, theme: Theme) {
     if area.width == 0 || area.height == 0 {
         return;
@@ -27,7 +30,8 @@ pub(super) fn render_daypart_cards(
         return false;
     }
     let summaries = summarize_dayparts(&bundle.hourly, bundle.current.weather_code, day_count);
-    let dates = daypart_dates(&summaries);
+    let mut dates = daypart_dates(&summaries);
+    dates.truncate(usize::from(area.height / MIN_SECTION_HEIGHT));
     if dates.is_empty() {
         return false;
     }
@@ -35,16 +39,14 @@ pub(super) fn render_daypart_cards(
     let sections =
         Layout::vertical(vec![Constraint::Ratio(1, dates.len() as u32); dates.len()]).split(area);
     for (section, date) in sections.iter().zip(dates) {
-        if !render_daypart_section(frame, *section, date, &summaries, state, theme) {
-            return false;
-        }
+        render_daypart_section(frame, *section, date, &summaries, state, theme);
     }
 
     true
 }
 
 fn can_render_daypart_cards(area: Rect) -> bool {
-    area.height >= 3 && area.width >= 24
+    area.height >= MIN_SECTION_HEIGHT && area.width >= 24
 }
 
 fn daypart_dates(summaries: &[DaypartSummary]) -> Vec<chrono::NaiveDate> {
@@ -61,13 +63,10 @@ fn render_daypart_section(
     summaries: &[DaypartSummary],
     state: &AppState,
     theme: Theme,
-) -> bool {
-    if section.height < 3 {
-        return false;
-    }
+) {
     let parts = collect_parts_for_date(summaries, date);
     if parts.len() != Daypart::all().len() {
-        return true;
+        return;
     }
 
     let day_rows = Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).split(section);
@@ -83,7 +82,6 @@ fn render_daypart_section(
     let rows = build_daypart_rows(&parts, state, theme, show_secondary, show_wind, show_vis);
     let table = Table::new(rows, vec![Constraint::Ratio(1, 4); 4]).column_spacing(1);
     frame.render_widget(table, card_area);
-    true
 }
 
 pub(super) fn daypart_visibility(height: u16) -> (bool, bool, bool) {

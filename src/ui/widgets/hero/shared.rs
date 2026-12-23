@@ -1,4 +1,4 @@
-use chrono::{DateTime, Local, Utc};
+use chrono::Local;
 use ratatui::style::Color;
 use std::fmt::Write as _;
 
@@ -9,27 +9,29 @@ use crate::{
     ui::theme::Theme,
 };
 
-pub(super) fn last_updated_label(
-    state: &AppState,
-    weather: &ForecastBundle,
-    use_colon: bool,
-) -> String {
+pub(super) fn last_updated_label(state: &AppState, weather: &ForecastBundle) -> String {
     let timezone = weather.location.timezone.as_deref().unwrap_or("--");
-    let separator = if use_colon { ":" } else { "" };
+    let updated = last_update(state).map_or_else(
+        || "--:-- local".to_string(),
+        |(time, minutes)| format!("{time} local ({minutes}m ago)"),
+    );
+    format!("Last updated: {updated} · City TZ {timezone}")
+}
 
-    state.refresh_meta.last_success.map_or_else(
-        || format!("Last updated{separator} --:-- local · City TZ {timezone}"),
-        |ts: DateTime<Utc>| {
-            let local = ts.with_timezone(&Local);
-            let mins = state.refresh_meta.age_minutes().unwrap_or(0);
-            format!(
-                "Last updated{separator} {} local ({}m ago) · City TZ {}",
-                local.format("%H:%M"),
-                mins.max(0),
-                timezone
-            )
-        },
+/// Short form for the status line, such as `updated 14:05 (3m ago)`.
+pub(super) fn updated_age_label(state: &AppState) -> String {
+    last_update(state).map_or_else(
+        || "not updated yet".to_string(),
+        |(time, minutes)| format!("updated {time} ({minutes}m ago)"),
     )
+}
+
+/// Local clock time and age in minutes of the last successful fetch.
+fn last_update(state: &AppState) -> Option<(String, i64)> {
+    let last_success = state.refresh_meta.last_success?;
+    let minutes = state.refresh_meta.age_minutes().unwrap_or(0).max(0);
+    let time = last_success.with_timezone(&Local).format("%H:%M");
+    Some((time.to_string(), minutes))
 }
 
 pub(super) fn fetch_context_line(state: &AppState, max_len: usize) -> Option<String> {

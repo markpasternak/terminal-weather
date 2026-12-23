@@ -322,7 +322,7 @@ fn freshness_flag(state: &AppState, theme: Theme) -> Option<(&'static str, Color
 }
 
 fn last_updated_label(state: &AppState, weather: &ForecastBundle) -> String {
-    hero_shared::last_updated_label(state, weather, true)
+    hero_shared::last_updated_label(state, weather)
 }
 
 fn build_error_lines(state: &AppState, theme: Theme) -> Vec<Line<'static>> {

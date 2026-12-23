@@ -163,7 +163,7 @@ fn render_daypart_cards_returns_false_when_no_dates() {
 }
 
 #[test]
-fn render_daypart_cards_returns_false_when_sections_too_short() {
+fn render_daypart_cards_shows_only_the_days_that_fit() {
     let state = test_state();
     let theme = test_theme();
     let mut bundle = crate::test_support::sample_bundle();
@@ -181,11 +181,14 @@ fn render_daypart_cards_returns_false_when_sections_too_short() {
         })
         .expect("draw");
 
-    assert!(!rendered);
+    assert!(rendered);
+    let screen = buffer_text(&terminal);
+    assert!(screen.contains("22 Feb"), "{screen}");
+    assert!(!screen.contains("23 Feb"), "{screen}");
 }
 
 #[test]
-fn render_daypart_section_returns_true_when_some_parts_missing() {
+fn render_daypart_section_draws_nothing_when_some_parts_are_missing() {
     let state = test_state();
     let theme = test_theme();
     let target_date = date(2026, 2, 22);
@@ -194,11 +197,10 @@ fn render_daypart_section_returns_true_when_some_parts_missing() {
         summary_for(Daypart::Evening, target_date),
     ];
     let mut terminal = Terminal::new(TestBackend::new(60, 20)).expect("terminal");
-    let mut rendered = false;
 
     terminal
         .draw(|frame| {
-            rendered = render_daypart_section(
+            render_daypart_section(
                 frame,
                 Rect::new(0, 0, 40, 6),
                 target_date,
@@ -209,7 +211,16 @@ fn render_daypart_section_returns_true_when_some_parts_missing() {
         })
         .expect("draw");
 
-    assert!(rendered);
+    assert!(buffer_text(&terminal).trim().is_empty());
+}
+
+fn buffer_text(terminal: &Terminal<TestBackend>) -> String {
+    let buffer = terminal.backend().buffer();
+    buffer
+        .content
+        .iter()
+        .map(ratatui::buffer::Cell::symbol)
+        .collect()
 }
 
 fn test_state() -> AppState {
