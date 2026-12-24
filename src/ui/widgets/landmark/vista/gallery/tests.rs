@@ -73,7 +73,8 @@ fn the_weather_chooses_the_painting() {
         (3, false, &night, Mood::CloudyNight),
         (61, true, &noon, Mood::RainyDay),
         (53, false, &night, Mood::RainyNight),
-        (73, false, &night, Mood::Snow),
+        (73, true, &noon, Mood::SnowyDay),
+        (73, false, &night, Mood::SnowyNight),
         (45, true, &noon, Mood::Fog),
         (95, true, &noon, Mood::Thunder),
     ] {
@@ -137,7 +138,7 @@ fn paintings_get_dark_at_night_unless_they_are() {
 #[test]
 fn the_text_stands_on_a_mirror_image() {
     use crate::ui::pixel::canvas::Point;
-    let canvas = hang(Mood::Snow).paint(&vista(5.0, 0.0), STAGE);
+    let canvas = hang(Mood::SnowyDay).paint(&vista(5.0, 0.0), STAGE);
     let column = |x: f32| (0..32_u8).map(move |y| (x, f32::from(y)));
     let luma = |(x, y)| canvas.sample(Point { x, y }).luma();
     let differ = |a, b| {

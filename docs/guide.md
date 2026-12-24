@@ -76,7 +76,7 @@ From the second start on, the last forecast is on screen at once, also without a
 
 Press <kbd>H</kbd> once and the landscape becomes a painting of weather like yours: Hokusai's Red Fuji on a clear day, Hiroshige's travellers in the snow, a storm by George Inness. The clouds drift, the water moves, and rain and snow fall in front of it. The picture darkens as the night comes, unless it was painted dark.
 
-There are 16 of them, and the app says whose each one is. All are in the public domain, and [the list](https://github.com/markpasternak/terminal-weather/blob/main/assets/gallery/README.md) links to the museums that shared them. They need 256 colours or more. With 16 colours, or in a small window, you see the landscape instead.
+There are 100 of them, from Monet and Van Gogh to Hokusai, Turner and the Norwegian Peder Balke. Every day brings another one, and the app says whose it is. All are in the public domain, and [the list](https://github.com/markpasternak/terminal-weather/blob/main/assets/gallery/README.md) links to the museums that shared them. They need 256 colours or more. With 16 colours, or in a small window, you see the landscape instead.
 
 ## Places
 

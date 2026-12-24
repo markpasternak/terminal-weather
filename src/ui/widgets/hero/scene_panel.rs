@@ -337,11 +337,11 @@ mod tests {
         state.settings.hero_visual = HeroVisualArg::Gallery;
         let painting = draw(&state, 30);
         assert!(line(&painting, 0).trim_end().ends_with("H next view"));
-        assert!(line(&painting, PANEL.height - 1).contains(", 1"));
+        assert!(line(&painting, PANEL.height - 1).contains(", "));
 
         // Too little room for a painting: the landscape, without a name.
         let landscape = draw(&state, 60);
-        assert!(!line(&landscape, PANEL.height - 1).contains(", 1"));
+        assert!(!line(&landscape, PANEL.height - 1).contains(", "));
     }
 
     #[test]
