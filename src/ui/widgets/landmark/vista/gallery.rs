@@ -132,12 +132,10 @@ fn fade(canvas: &mut PixelCanvas, earlier: Option<&(PixelCanvas, f32)>, vista: &
 }
 
 fn mood(bundle: &ForecastBundle, vista: &Vista) -> Mood {
-    let is_day = bundle.current.is_day;
+    let by_light = |day, night| if bundle.current.is_day { day } else { night };
     match weather_code_to_category(bundle.current.weather_code) {
-        WeatherCategory::Rain if is_day => Mood::RainyDay,
-        WeatherCategory::Rain => Mood::RainyNight,
-        WeatherCategory::Snow if is_day => Mood::SnowyDay,
-        WeatherCategory::Snow => Mood::SnowyNight,
+        WeatherCategory::Rain => by_light(Mood::RainyDay, Mood::RainyNight),
+        WeatherCategory::Snow => by_light(Mood::SnowyDay, Mood::SnowyNight),
         WeatherCategory::Fog => Mood::Fog,
         WeatherCategory::Thunder => Mood::Thunder,
         sky => dry_mood(bundle, sky == WeatherCategory::Clear, vista),
