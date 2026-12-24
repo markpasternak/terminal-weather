@@ -26,7 +26,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        # GitHub is short of Macs. Tests there wait for up to 15 minutes, so they
+        # run after a merge and not on every push to a pull request.
+        os: ${{ fromJSON(github.event_name == 'push' && '["macos-latest", "windows-latest"]' || '["windows-latest"]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
