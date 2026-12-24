@@ -21,7 +21,7 @@ targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-apple-da
 hosting = "github"
 
 # GitHub has too few Macs with Apple Silicon: jobs wait for them for up to 15
-# minutes and are then cancelled, which stops the release. Macs with Intel start
-# at once and build for both.
+# minutes and are then cancelled, which stops the release. Macs with Intel are
+# easier to get and build for both.
 [dist.github-custom-runners]
 aarch64-apple-darwin = "macos-15-intel"
