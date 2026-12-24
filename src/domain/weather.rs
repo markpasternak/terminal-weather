@@ -17,8 +17,8 @@ pub use conversions::{
     parse_datetime, round_temp, round_wind_speed, sanitize_text,
 };
 pub use insights::{
-    ActionCue, ChangeEvent, ChangeKind, InsightConfidence, NowcastInsight, ReliabilitySummary,
-    derive_nowcast_insight, next_notable_change,
+    ActionCue, ChangeEvent, ChangeKind, ComingDay, InsightConfidence, NowcastInsight,
+    ReliabilitySummary, WetSpell, coming_day, derive_nowcast_insight, next_notable_change,
 };
 pub use types::{
     AirQualityCategory, AirQualityReading, CurrentConditions, DailyForecast, Daypart,

@@ -153,7 +153,8 @@ fn derive_nowcast_insight_uses_rain_action_for_nonfreezing_thunder() {
 #[test]
 fn next_notable_change_prefers_precip_start_over_later_changes() {
     let base = base_time();
-    let hourly = vec![
+    let mut bundle = minimal_bundle(Some(8.0), Some(1.0));
+    bundle.hourly = vec![
         sample_hour(base, 5.0, 3, 5.0, 0.0, 10.0, 9_000.0),
         sample_hour(
             base + chrono::Duration::hours(1),
@@ -175,7 +176,7 @@ fn next_notable_change_prefers_precip_start_over_later_changes() {
         ),
     ];
 
-    let change = next_notable_change(&hourly, Units::Celsius).expect("notable change");
+    let change = next_notable_change(&bundle, Units::Celsius).expect("notable change");
     assert_eq!(change.kind, ChangeKind::PrecipStart);
     assert_eq!(change.hours_from_now, 1);
 }

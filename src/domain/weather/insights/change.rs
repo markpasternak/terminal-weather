@@ -2,8 +2,8 @@
 
 use super::{
     super::{
-        HourlyForecast, Units, convert_temp, round_temp, round_wind_speed,
-        weather_code_to_category, weather_label_for_time,
+        ForecastBundle, HourlyForecast, Units, WeatherCategory, convert_temp, round_temp,
+        round_wind_speed, weather_code_to_category, weather_label_for_time,
     },
     ChangeEvent, ChangeKind, wind_reference,
 };
@@ -17,12 +17,15 @@ const TEMP_SHIFT_C: f32 = 4.0;
 type Change = Option<(ChangeKind, String)>;
 
 #[must_use]
-pub fn next_notable_change(hourly: &[HourlyForecast], units: Units) -> Option<ChangeEvent> {
+pub fn next_notable_change(bundle: &ForecastBundle, units: Units) -> Option<ChangeEvent> {
+    let hourly = &bundle.hourly;
     let base = hourly.first()?;
+    // The first hour is a forecast too, and may differ from what is outside now.
+    let now = weather_code_to_category(bundle.current.weather_code);
     let mut steps = hourly.iter().zip(hourly.iter().skip(1)).take(HOURS - 1);
     steps.find_map(|(previous, hour)| {
         let (kind, message) = precipitation_start(previous, hour)
-            .or_else(|| condition_shift(previous, hour))
+            .or_else(|| condition_shift(now, hour))
             .or_else(|| wind_increase(base, hour))
             .or_else(|| temperature_shift(base, hour, units))?;
         let hours = (hour.time - base.time).num_hours();
@@ -40,9 +43,9 @@ fn precipitation_start(previous: &HourlyForecast, hour: &HourlyForecast) -> Chan
         .then(|| (ChangeKind::PrecipStart, "Precipitation starts".to_string()))
 }
 
-fn condition_shift(previous: &HourlyForecast, hour: &HourlyForecast) -> Change {
-    let (from, to) = (previous.weather_code?, hour.weather_code?);
-    if weather_code_to_category(from) == weather_code_to_category(to) {
+fn condition_shift(now: WeatherCategory, hour: &HourlyForecast) -> Change {
+    let to = hour.weather_code?;
+    if weather_code_to_category(to) == now {
         return None;
     }
     let label = weather_label_for_time(to, hour.is_day.unwrap_or(true));
