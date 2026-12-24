@@ -138,6 +138,7 @@ impl AppState {
             Setting::Volume(volume) => self.set_volume(volume),
             Setting::View(mode) => self.settings.hourly_view = mode,
             Setting::Hero(visual) => self.settings.hero_visual = visual,
+            Setting::Details(details) => self.settings.details = details,
             Setting::Theme(theme) => self.settings.theme = theme,
         }
         self.apply_runtime_settings();

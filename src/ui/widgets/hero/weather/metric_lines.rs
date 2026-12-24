@@ -10,14 +10,13 @@ use crate::ui::theme::Theme;
 pub(super) fn metric_lines(
     data: &WeatherMetrics,
     theme: Theme,
-    gap: &'static str,
     compact: bool,
 ) -> Vec<Line<'static>> {
     let row = |metrics: &[&Metric]| {
         let mut spans = Vec::with_capacity(metrics.len() * 3);
         for metric in metrics {
             if !spans.is_empty() {
-                spans.push(Span::raw(gap));
+                spans.push(Span::raw("  "));
             }
             spans.extend(metric.spans(theme, Modifier::empty()));
         }
@@ -69,7 +68,7 @@ mod tests {
         let state = AppState::new(&state_test_cli());
         let theme = resolved_theme(&state);
         let data = WeatherMetrics::new(&sample_bundle(), state.units, theme);
-        let lines = metric_lines(&data, theme, "  ", compact);
+        let lines = metric_lines(&data, theme, compact);
         lines.iter().map(ToString::to_string).collect()
     }
 

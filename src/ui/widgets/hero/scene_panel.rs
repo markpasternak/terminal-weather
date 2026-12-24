@@ -7,19 +7,15 @@ use super::dials::{self, Label};
 use crate::{
     app::state::AppState,
     cli::HeroVisualArg,
-    domain::weather::{ForecastBundle, weather_code_to_category},
+    domain::weather::ForecastBundle,
     ui::{
         motion_context,
         pixel::{PixelCanvas, Rgb, Stage, label::write_over, noise::smoothstep},
         theme::{ColorCapability, Theme},
         widgets::{
-            landmark::{
-                atmos::atmos_context_line,
-                scene_name,
-                vista::{
-                    self, Vista,
-                    dome::{Dome, Mark},
-                },
+            landmark::vista::{
+                self, Vista,
+                dome::{Dome, Mark},
             },
             scene::{grade, reveal},
         },
@@ -112,10 +108,7 @@ pub(in crate::ui::widgets) fn picture(
                 )
             },
         ),
-        _ => (
-            landscape(bundle, state, scene),
-            landscape_labels(bundle, state, scene),
-        ),
+        _ => (landscape(bundle, state, scene), next_view_label(scene)),
     }
 }
 
@@ -136,20 +129,12 @@ fn scrim(column: usize, text_columns: u16) -> f32 {
     BEHIND_TEXT + (1.0 - BEHIND_TEXT) * clear
 }
 
-fn landscape_labels(bundle: &ForecastBundle, state: &AppState, scene: Stage) -> Vec<Label> {
+/// The weather itself stands in the text next to the scene.
+fn next_view_label(scene: Stage) -> Vec<Label> {
     if scene.rows < CAPTION_ROWS {
         return Vec::new();
     }
-    let category = weather_code_to_category(bundle.current.weather_code);
-    let title = format!(
-        "{} · H next view",
-        scene_name(category, bundle.current.is_day)
-    );
-    let summary = atmos_context_line(bundle, state.units, category);
-    vec![
-        caption(scene, 0, &title, CAPTION),
-        caption(scene, scene.rows - 1, &summary, CAPTION),
-    ]
+    vec![caption(scene, 0, "H next view", QUIET)]
 }
 
 /// Times of sunrise, noon and sunset where they happen, and the hours below.

@@ -4,6 +4,7 @@
 use clap::ValueEnum;
 
 use crate::{
+    app::settings::Details,
     cli::{HeroVisualArg, ThemeArg},
     domain::weather::{HourlyViewMode, Units},
     sound::SoundMode,
@@ -24,6 +25,7 @@ pub(super) enum Setting {
     Units(Units),
     View(HourlyViewMode),
     Hero(HeroVisualArg),
+    Details(Details),
     Theme(ThemeArg),
     Sound(SoundMode),
     Volume(u8),
@@ -41,7 +43,7 @@ struct Verb {
     read: fn(&str) -> Option<CommandAction>,
 }
 
-const VERBS: [Verb; 10] = [
+const VERBS: [Verb; 11] = [
     Verb {
         name: "city",
         help: "the weather somewhere else",
@@ -62,6 +64,13 @@ const VERBS: [Verb; 10] = [
         usage: "atmos-canvas|gauge-cluster|sky-observatory",
         values: |_| names::<HeroVisualArg>(),
         read: |name| set(choice(name).map(Setting::Hero)),
+    },
+    Verb {
+        name: "details",
+        help: "how much the current panel says",
+        usage: "few|all",
+        values: |_| names::<Details>(),
+        read: |name| set(choice(name).map(Setting::Details)),
     },
     Verb {
         name: "view",

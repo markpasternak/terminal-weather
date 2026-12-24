@@ -7,7 +7,7 @@ use ratatui::{
 
 use crate::ui::widgets::numerals::large_number;
 use crate::{
-    app::state::AppState,
+    app::{settings::Details, state::AppState},
     domain::weather::{
         ForecastBundle, Location, Units, convert_temp, round_temp, weather_code_to_category,
         weather_label_for_time,
@@ -43,8 +43,8 @@ pub(super) fn header_lines(
     let room = width.saturating_sub(taken);
     let details = [
         condition_span(weather, theme),
-        range_span(state, weather, theme),
-        place_span(weather, theme, room),
+        range_span(state, weather, theme, room),
+        place_span(state, weather, theme, room),
     ];
     let color = temp_color(&theme, weather.current.temperature_2m_c);
     rows.into_iter()
@@ -75,8 +75,8 @@ fn compact_lines(
             Span::styled(format!("{temp}  "), bold(color)),
             condition_span(weather, theme),
         ]),
-        Line::from(range_span(state, weather, theme)),
-        Line::from(place_span(weather, theme, width)),
+        Line::from(range_span(state, weather, theme, width)),
+        Line::from(place_span(state, weather, theme, width)),
     ]
 }
 
@@ -104,23 +104,47 @@ fn condition_span(weather: &ForecastBundle, theme: Theme) -> Span<'static> {
     )
 }
 
-fn range_span(state: &AppState, weather: &ForecastBundle, theme: Theme) -> Span<'static> {
+fn range_span(
+    state: &AppState,
+    weather: &ForecastBundle,
+    theme: Theme,
+    room: usize,
+) -> Span<'static> {
     let feels = round_temp(convert_temp(
         weather.current.apparent_temperature_c,
         state.units,
     ));
     let text = weather.high_low(state.units).map_or_else(
         || format!("Feels {feels}°"),
-        |(high, low)| format!("H:{high}°  L:{low}°  Feels {feels}°"),
+        |(high, low)| {
+            let today = if high == low {
+                format!("{high}°")
+            } else {
+                format!("{low}° to {high}°")
+            };
+            [
+                format!("Feels {feels}°, {today} today"),
+                format!("Feels {feels}°, {today}"),
+            ]
+            .into_iter()
+            .find(|text| text.chars().count() <= room)
+            .unwrap_or(today)
+        },
     );
     Span::styled(text, Style::default().fg(theme.text))
 }
 
-fn place_span(weather: &ForecastBundle, theme: Theme, room: usize) -> Span<'static> {
-    Span::styled(
-        place_name(&weather.location, room),
-        Style::default().fg(theme.muted_text),
-    )
+fn place_span(
+    state: &AppState,
+    weather: &ForecastBundle,
+    theme: Theme,
+    room: usize,
+) -> Span<'static> {
+    let name = match state.settings.details {
+        Details::Few => weather.location.name.clone(),
+        Details::All => place_name(&weather.location, room),
+    };
+    Span::styled(name, Style::default().fg(theme.muted_text))
 }
 
 /// The most complete name of a place that fits.
@@ -156,7 +180,7 @@ mod tests {
     #[test]
     fn details_start_in_the_same_column() {
         let lines = lines(60);
-        let starts: Vec<_> = ["H:", "Stockholm"]
+        let starts: Vec<_> = ["Feels", "Stockholm"]
             .iter()
             .zip(&lines[1..])
             .map(|(text, line)| line.find(text).map(|at| line[..at].chars().count()))

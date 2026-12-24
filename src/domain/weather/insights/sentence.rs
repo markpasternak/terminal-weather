@@ -29,7 +29,9 @@ pub struct ComingDay {
 pub struct WetSpell {
     pub from: NaiveDateTime,
     pub to: NaiveDateTime,
-    name: &'static str,
+    kind: Kind,
+    /// The water of its wettest hour in millimetres.
+    peak: f32,
     has_breaks: bool,
     starts_now: bool,
     /// It goes on for longer than the forecast looks ahead.
@@ -46,6 +48,13 @@ enum Kind {
     Snow,
     FreezingRain,
     Thunder,
+}
+
+impl WetSpell {
+    #[must_use]
+    pub fn is_snow(&self) -> bool {
+        matches!(self.kind, Kind::Snow | Kind::SnowShowers)
+    }
 }
 
 /// `None` if the forecast has too few hours to say anything.
@@ -92,24 +101,31 @@ fn wet_spells(hours: &[HourlyForecast], current: &CurrentConditions) -> Vec<WetS
 
 fn wet_spell(hours: &[HourlyForecast], group: &[usize], current: &CurrentConditions) -> WetSpell {
     let (first, last) = (group[0], group[group.len() - 1]);
+    let (kind, peak) = kind_of(hours, group, current);
     WetSpell {
         from: hours[first].time,
         to: hours[last].time + Duration::hours(1),
-        name: name_of(hours, group, current),
+        kind,
+        peak,
         has_breaks: last - first + 1 > group.len(),
         starts_now: first == 0,
         is_open: last + 1 == hours.len(),
     }
 }
 
-/// Named after its wettest hour, or after thunder or ice if there is any.
-fn name_of(hours: &[HourlyForecast], group: &[usize], current: &CurrentConditions) -> &'static str {
+/// What a spell is called after, and how strong it gets: its wettest hour, or
+/// thunder or ice if there is any.
+fn kind_of(hours: &[HourlyForecast], group: &[usize], current: &CurrentConditions) -> (Kind, f32) {
     let kind = |index: usize| {
         let hour = &hours[index];
         let now = (index == 0).then_some(current.weather_code);
         let code = [hour.weather_code, now].into_iter().flatten();
         let freezes = hour.temperature_2m_c.is_some_and(|celsius| celsius <= 0.0);
-        let unnamed = if freezes { Kind::Snow } else { Kind::Drizzle };
+        let unnamed = match water(hour) {
+            _ if freezes => Kind::Snow,
+            1.0.. => Kind::Rain,
+            _ => Kind::Drizzle,
+        };
         code.filter_map(kind_of_code).max().unwrap_or(unnamed)
     };
     let amount = |index: &&usize| water(&hours[**index]);
@@ -124,7 +140,7 @@ fn name_of(hours: &[HourlyForecast], group: &[usize], current: &CurrentCondition
         .max();
     let peak = wettest.map_or(0.0, |index| water(&hours[*index]));
     let usual = wettest.map_or(Kind::Drizzle, |index| kind(*index));
-    serious.unwrap_or(usual).name(peak)
+    (serious.unwrap_or(usual), peak)
 }
 
 fn kind_of_code(code: u8) -> Option<Kind> {
@@ -163,7 +179,7 @@ impl Kind {
 
 fn wet_sentence(spell: &WetSpell, next: Option<&WetSpell>, hours: usize) -> String {
     let times = if spell.has_breaks { " at times" } else { "" };
-    let what = format!("{}{times}", spell.name);
+    let what = format!("{}{times}", spell.kind.name(spell.peak));
     let (from, to) = (clock(spell.from), clock(spell.to));
     match (spell.starts_now, spell.is_open, next) {
         (true, true, _) => format!("{what} for the next {hours} hours."),

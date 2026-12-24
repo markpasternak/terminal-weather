@@ -29,6 +29,7 @@ const SECTIONS: [(&str, &[SettingsSelection]); 3] = [
             SettingsSelection::Flash,
             SettingsSelection::Icons,
             SettingsSelection::HeroVisual,
+            SettingsSelection::Details,
             SettingsSelection::Sound,
             SettingsSelection::Volume,
         ],

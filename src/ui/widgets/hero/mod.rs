@@ -1,4 +1,5 @@
 pub mod background;
+mod calm;
 mod dials;
 mod header;
 pub mod landmark_panel;
@@ -7,12 +8,13 @@ pub(super) mod scene_panel;
 mod shared;
 #[cfg(test)]
 mod test_support;
+mod text;
+mod tidy;
 pub mod weather;
-pub mod weather_expanded;
 
 use crate::ui::widgets::shared::panel_block;
 use crate::{
-    app::state::AppState,
+    app::{settings::Details, state::AppState},
     domain::weather::{ForecastBundle, WeatherCategory},
     ui::{
         animation::{CloudDensity, UiMotionContext, VisibilityBand},
@@ -26,12 +28,18 @@ use background::GradientBackground;
 use landmark_panel::render_landmark;
 use ratatui::{
     Frame,
-    layout::{Constraint, Direction, Layout, Rect},
+    layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders},
 };
 use weather::render_weather_info;
+
+/// Columns that leave room for a blank one on both sides.
+const INSET_NEEDS: u16 = 44;
+
+/// Columns that the text takes when it is short.
+const CALM_COLUMNS: u16 = 46;
 
 fn inset_rect(r: Rect, dw: u16, dh: u16) -> Rect {
     let w = r.width.saturating_sub(dw * 2);
@@ -49,7 +57,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, bundle: &Forecast
     let inner = panel_block().inner(area);
     let capability = detect_color_capability(state.color_mode);
     let has_scene = scene_panel::fits(inner, state, capability);
-    let columns = split_hero_columns(inner, has_scene);
+    let columns = split_hero_columns(inner, has_scene, state.settings.details);
     render_hero_background(frame, area, state, theme, !has_scene);
     if has_scene {
         scene_panel::render(frame, inner, columns[0].width, state, (theme, capability));
@@ -239,35 +247,37 @@ fn cloud_mix(density: CloudDensity) -> f32 {
 
 /// The text on the left and the picture on the right. A scene still works in few
 /// rows, while the character visuals need more.
-fn split_hero_columns(inner: Rect, has_scene: bool) -> Vec<Rect> {
+fn split_hero_columns(inner: Rect, has_scene: bool, details: Details) -> Vec<Rect> {
     let rows = if has_scene { 6 } else { 8 };
     if inner.width < 58 || inner.height < rows {
         return vec![inner];
     }
 
-    let (left_pct, right_pct) = if inner.width >= 170 {
-        (38, 62)
+    let left_pct = if inner.width >= 170 {
+        38
     } else if inner.width >= 140 {
-        (40, 60)
+        40
     } else if inner.width >= 120 {
-        (42, 58)
+        42
     } else if inner.width >= 96 {
-        (48, 52)
+        48
     } else {
-        (58, 42)
+        58
     };
-    Layout::default()
-        .direction(Direction::Horizontal)
-        .constraints([
-            Constraint::Percentage(left_pct),
-            Constraint::Percentage(right_pct),
-        ])
-        .split(inner)
-        .to_vec()
+    let [left, _] =
+        Layout::horizontal([Constraint::Percentage(left_pct), Constraint::Fill(1)]).areas(inner);
+    // A few words need less room, which the picture gets.
+    let width = match details {
+        Details::Few => left.width.min(CALM_COLUMNS),
+        Details::All => left.width,
+    };
+    let [text, picture] =
+        Layout::horizontal([Constraint::Length(width), Constraint::Fill(1)]).areas(inner);
+    vec![text, picture]
 }
 
 fn left_weather_area(column: Rect) -> Rect {
-    if column.width >= 56 {
+    if column.width >= INSET_NEEDS {
         inset_rect(column, 1, 0)
     } else {
         column

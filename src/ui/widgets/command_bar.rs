@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// Suggestions on screen at the same time.
-const ROWS: usize = 10;
+const ROWS: usize = 11;
 
 /// Columns between a suggestion and its help.
 const GAP: usize = 3;
@@ -149,7 +149,7 @@ mod tests {
     #[tokio::test]
     async fn commands_stand_above_the_bar_with_their_help() {
         let rows = screen(":", 0, (90, 16)).await;
-        assert!(rows[5].starts_with(" city"), "{rows:?}");
+        assert!(rows[4].starts_with(" city"), "{rows:?}");
         assert!(rows[14].contains("quit") && rows[14].contains("leave"));
         assert!(rows[15].starts_with(':') && rows[15].contains("Tab choose"));
     }

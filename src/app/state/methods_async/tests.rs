@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::settings::Details;
 use chrono::Duration;
 use tempfile::tempdir;
 use tokio::sync::mpsc;
@@ -44,6 +45,10 @@ fn command_from_char_maps_known_commands() {
     assert_eq!(
         command_from_char('h'),
         Some(KeyCommand::Cycle(Choice::HeroVisual))
+    );
+    assert_eq!(
+        command_from_char('d'),
+        Some(KeyCommand::Cycle(Choice::Details))
     );
     assert_eq!(command_from_char('z'), Some(KeyCommand::ToggleFullScreen));
     assert_eq!(
@@ -178,6 +183,19 @@ async fn h_cycles_the_hero_visual_and_wraps() {
     }
     assert_eq!(seen[2], first);
     assert!(seen[0] != first && seen[1] != first && seen[0] != seen[1]);
+}
+
+#[tokio::test]
+async fn d_shows_all_details_and_hides_them_again() {
+    let mut state = state();
+    let (tx, _rx) = mpsc::channel(2);
+    let cli = crate::test_support::state_test_cli();
+    for expected in [Details::All, Details::Few] {
+        let key = KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE);
+        let pressed = state.handle_char_command(key, &tx, &cli).await;
+        pressed.expect("d command");
+        assert_eq!(state.settings.details, expected);
+    }
 }
 
 #[test]

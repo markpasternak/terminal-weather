@@ -3,14 +3,14 @@ source: tests/render_snapshots.rs
 expression: "render_state_to_string(80, 24, &state, &cli)"
 ---
 ╭Current · L cities · S settings · ? help─────────────────────────── ⚠ offline ╮
-│▀▀▜▛°C  Slight rain                          │Atmos Canvas · Rain     ‹H›     │
-│ ▗▛     H:9°  L:3°  Feels 6°                 │    .--.                        │
-│ █      Stockholm, Stockholm, Sweden         │ .-(____)-.                     │
-│Now action: keep precipitation gear ready    │   / / / /                      │
-│Next change in 8h: Temperature rises to 9°C  │             RAIN               │
-│Next 6h: P 3.9mm · Pmax 35% · Gust 6 m/s · ΔT│                                │
-│○ Confidence low · Data offline · age 40m    │                                │
-│Wind 3/6 m/s SW  Visibility 11.2km           │Now action: keep precipitation g│
+│ ▀▀▜▛°C  Slight rain                         │Atmos Canvas · Rain     ‹H›     │
+│  ▗▛     Feels 6°, 3° to 9° today            │    .--.                        │
+│  █      Stockholm                           │ .-(____)-.                     │
+│                                             │   / / / /                      │
+│ ⚠ Offline · updated 40m ago                 │             RAIN               │
+│ Last fetch failed: forecast request failed  │                                │
+│ Rain for the next 12 hours.                 │                                │
+│ Rain 35%  Wind 3 m/s SW  Sunset 17:40       │Now action: keep precipitation g│
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭▶ Hourly · Table · Thu 12 Feb─────────────────────────────────────────────────╮
 │Time  Now   11:00 12:00 13:00 14:00 15:00 16:00 17:00 18:00 19:00 20:00 21:00 │
@@ -25,4 +25,4 @@ expression: "render_state_to_string(80, 24, &state, &cli)"
 │Sun  ☂   2°    ·╺━━━━━━━━━━━━━━━━╸····· 11°                                   │
 │Mon  ☂   2°    ··━━━━━━━━━━━━━━━━━━╸··· 12°                                   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-R Refresh  V View  Z Full screen  L Cities  S Settings  Q Quit  F1/? Help
+R Refresh  D Details  Z Full screen  L Cities  S Settings  Q Quit  F1/? Help
