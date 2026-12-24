@@ -1,11 +1,12 @@
 name: Tag a release
 
 # A merge that changes the version in Cargo.toml publishes that version: this tags
-# it and starts the release. If the tag exists already, nothing happens.
+# it and starts the release. If the tag exists already, nothing happens. How to
+# release is in RELEASING.md.
 on:
   push:
     branches: ["main"]
-    paths: ["Cargo.toml"]
+    paths: ["Cargo.toml", "CHANGELOG.md"]
 
 permissions:
   contents: read
