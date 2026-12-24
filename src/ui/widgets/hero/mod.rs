@@ -253,19 +253,8 @@ fn split_hero_columns(inner: Rect, has_scene: bool, details: Details) -> Vec<Rec
         return vec![inner];
     }
 
-    let left_pct = if inner.width >= 170 {
-        38
-    } else if inner.width >= 140 {
-        40
-    } else if inner.width >= 120 {
-        42
-    } else if inner.width >= 96 {
-        48
-    } else {
-        58
-    };
-    let [left, _] =
-        Layout::horizontal([Constraint::Percentage(left_pct), Constraint::Fill(1)]).areas(inner);
+    let share = Constraint::Percentage(text_share(inner.width));
+    let [left, _] = Layout::horizontal([share, Constraint::Fill(1)]).areas(inner);
     // A few words need less room, which the picture gets.
     let width = match details {
         Details::Few => left.width.min(CALM_COLUMNS),
@@ -274,6 +263,17 @@ fn split_hero_columns(inner: Rect, has_scene: bool, details: Details) -> Vec<Rec
     let [text, picture] =
         Layout::horizontal([Constraint::Length(width), Constraint::Fill(1)]).areas(inner);
     vec![text, picture]
+}
+
+/// Percentage of the hero that its text may have. Wide panels need less.
+fn text_share(width: u16) -> u16 {
+    match width {
+        170.. => 38,
+        140.. => 40,
+        120.. => 42,
+        96.. => 48,
+        _ => 58,
+    }
 }
 
 fn left_weather_area(column: Rect) -> Rect {

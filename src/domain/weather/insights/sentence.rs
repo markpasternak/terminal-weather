@@ -159,21 +159,16 @@ fn kind_of_code(code: u8) -> Option<Kind> {
 impl Kind {
     /// `peak` is the water of the wettest hour in millimetres.
     fn name(self, peak: f32) -> &'static str {
-        match self {
-            Self::Drizzle if peak < 0.5 => "Light drizzle",
-            Self::Drizzle => "Drizzle",
-            Self::Rain if peak < 0.5 => "Light rain",
-            Self::Rain if peak < 4.0 => "Rain",
-            Self::Rain => "Heavy rain",
-            Self::Showers if peak < 4.0 => "Showers",
-            Self::Showers => "Heavy showers",
-            Self::Snow if peak < 0.5 => "Light snow",
-            Self::Snow if peak < 2.0 => "Snow",
-            Self::Snow => "Heavy snow",
-            Self::SnowShowers => "Snow showers",
-            Self::FreezingRain => "Freezing rain",
-            Self::Thunder => "Thunderstorms",
-        }
+        let (names, heavy_from) = match self {
+            Self::Drizzle => (["Light drizzle", "Drizzle", "Drizzle"], 4.0),
+            Self::Rain => (["Light rain", "Rain", "Heavy rain"], 4.0),
+            Self::Showers => (["Showers", "Showers", "Heavy showers"], 4.0),
+            Self::Snow => (["Light snow", "Snow", "Heavy snow"], 2.0),
+            Self::SnowShowers => (["Snow showers"; 3], 2.0),
+            Self::FreezingRain => (["Freezing rain"; 3], 4.0),
+            Self::Thunder => (["Thunderstorms"; 3], 4.0),
+        };
+        names[usize::from(peak >= 0.5) + usize::from(peak >= heavy_from)]
     }
 }
 
@@ -206,16 +201,11 @@ fn dry_sentence(hours: &[HourlyForecast], current: &CurrentConditions) -> String
         let to = sky(&pair[0]);
         (to != now && to == sky(&pair[1])).then(|| (clock(pair[0].time), to))
     });
-    let is_foggy = now == WeatherCategory::Fog;
     let Some((from, to)) = change else {
-        return match looks(now) {
-            _ if is_foggy => format!("Fog for the next {} hours.", hours.len()),
-            Some(looks) => format!("Dry and {looks} for the next {} hours.", hours.len()),
-            None => format!("Dry for the next {} hours.", hours.len()),
-        };
+        return steady_sentence(now, hours.len());
     };
-    match (is_foggy, to) {
-        (true, _) => {
+    match (now, to) {
+        (WeatherCategory::Fog, _) => {
             let looks = looks(to).map_or_else(String::new, |looks| format!(" and {looks}"));
             format!("Fog until {from}, then dry{looks}.")
         }
@@ -223,6 +213,15 @@ fn dry_sentence(hours: &[HourlyForecast], current: &CurrentConditions) -> String
         (_, WeatherCategory::Fog) => format!("Dry, with fog from {from}."),
         _ => format!("Dry, with clouds from {from}."),
     }
+}
+
+/// Dry weather that stays as it is.
+fn steady_sentence(sky: WeatherCategory, hours: usize) -> String {
+    if sky == WeatherCategory::Fog {
+        return format!("Fog for the next {hours} hours.");
+    }
+    let looks = looks(sky).map_or_else(String::new, |looks| format!(" and {looks}"));
+    format!("Dry{looks} for the next {hours} hours.")
 }
 
 fn looks(sky: WeatherCategory) -> Option<&'static str> {
