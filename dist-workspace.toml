@@ -19,7 +19,6 @@ tap = "markpasternak/homebrew-tap"
 targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
 # Where to host releases
 hosting = "github"
-pr-run-mode = "upload"
 
 # GitHub has too few Macs with Apple Silicon: jobs wait for them for up to 15
 # minutes and are then cancelled, which stops the release. Macs with Intel start
