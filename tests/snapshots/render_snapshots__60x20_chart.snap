@@ -4,11 +4,11 @@ expression: "render_with_hourly_mode_to_string(60, 20, 61, HourlyViewMode::Chart
 ---
 ╭Current · L cities · S settings · ? help──────────────────╮
 │ ▀▀▜▛°C  Slight rain                                      │
-│  ▗▛     H:9°  L:3°  Feels 6°                             │
-│  █      Stockholm, Stockholm, Sweden                     │
-│ Now action: keep precipitation gear ready                │
-│ Next change in 8h: Temperature rises to 9°C              │
-│ Next 6h: P 3.9mm · Pmax 35% · Gust 6 m/s · ΔT +3°C       │
+│  ▗▛     Feels 6°, 3° to 9° today                         │
+│  █      Stockholm                                        │
+│                                                          │
+│ Rain for the next 12 hours.                              │
+│ Rain 35%  Wind 3 m/s SW  Sunset 17:40                    │
 ╰──────────────────────────────────────────────────────────╯
 ╭▶ Hourly · Table · Thu 12 Feb─────────────────────────────╮
 │Time  Now    11:00 12:00  13:00 14:00  15:00 16:00  17:00 │

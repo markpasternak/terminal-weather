@@ -3,22 +3,22 @@ source: tests/render_snapshots.rs
 expression: "render_to_string(120, 40, 0)"
 ---
 ╭Current · L cities · S settings · ? help──────────────────────────────────────────────────────────────────────────────╮
-│ ▀▀▜▛°C  Clear sky                                       │                                                            │
-│  ▗▛     H:9°  L:3°  Feels 6°                            │  Atmos Canvas · Clear sky                        ‹H›       │
-│  █      Stockholm, Stockholm, Sweden                    │                         ░                        7°C ☀     │
-│ Fresh · not updated yet · Europe/Stockholm              │   ░▒▒▒░                ░░░                                 │
-│ Now action: keep precipitation gear ready               │  ░▒▓▓▒░               ░░◉░░                                │
-│ Next change in 8h: Temperature rises to 9°C             │                        ░░░                                 │
-│ Rain 35%         Wind ↗ 3/6 m/s SW     UV 2.0           │                         ░                                  │
-│ Humidity 73%     Pressure 1008hPa↗     Dew point 2°     │                                                      ░▒    │
-│ Cloud 42%        Visibility 11.2km     AQI N/A          │                                                   ▁▁▁▁▁    │
-│ ☀ 06:10 ━━━━━●────────── 17:40  7h 40m of daylight left │  ░  ░  ░  ░  ░ ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▃▃▃▃▃    │
-│ Temp    ▁▁▁▂▂▂▂▂▃▃▃▃▄▄▄▄▄▅▅▅▅▅▆▆▆▆▇▇▇▇▇██  5–11°        │  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▅▅▅▅▅    │
-│ Precip  ▂▂▂▂▂▃▃▃▃▃▃▄▄▄▄▄▄▅▅▅▅▅▅▅▆▆▆▆▆▆███  0.4–1.5mm    │  ▃▃▃▃▃▃▃▃▃▃▃▃▃▃████████████████████████████████████████    │
-│ Gust    ▁▁▁▂▂▂▂▂▃▃▃▃▄▄▄▄▄▅▅▅▅▅▆▆▆▆▇▇▇▇▇██  6–7m/s       │  ██████████████████████████████████████████████████████    │
-│ Cloud   ▁▁▁▂▂▂▂▂▃▃▃▃▄▄▄▄▄▅▅▅▅▅▆▆▆▆▇▇▇▇▇██  40–62%       │  ██████████████████████████████████████████████████████    │
-│ Press   ▁▁▁▂▂▂▂▂▃▃▃▃▄▄▄▄▄▅▅▅▅▅▆▆▆▆▇▇▇▇▇██  1008–1012hPa │  Precip clearing by 22:00 · 11mm expected                  │
-│ Vis     ███▇▇▇▇▇▆▆▆▆▅▅▅▅▅▄▄▄▄▄▃▃▃▃▂▂▂▂▂▁▁  9–10km       │                                                            │
+│                                              │                                                                       │
+│ ▀▀▜▛°C  Clear sky                            │  Atmos Canvas · Clear sky                                   ‹H›       │
+│  ▗▛     Feels 6°, 3° to 9° today             │                              ░                              7°C ☀     │
+│  █      Stockholm                            │    ░▒▒▒░                    ░░░                                       │
+│                                              │   ░▒▓▓▒░                   ░░◉░░                                      │
+│ Rain for the next 12 hours.                  │                             ░░░                                       │
+│                                              │                              ░                                        │
+│ Rain 35%  Wind 3 m/s SW  Sunset 17:40        │                                                                 ░▒    │
+│                                              │                                                              ▁▁▁▁▁    │
+│ ▂▂▂▂▂▃▃▃▃▃▃▄  11 mm                          │  ░  ░  ░  ░  ░  ░ ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▃▃▃▃▃    │
+│ Now                                          │  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▅▅▅▅▅    │
+│                                              │  ▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃████████████████████████████████████████████████    │
+│                                              │  █████████████████████████████████████████████████████████████████    │
+│                                              │  █████████████████████████████████████████████████████████████████    │
+│                                              │  Precip clearing by 22:00 · 11mm expected                             │
+│                                              │                                                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭▶ Hourly · Table · Thu 12 Feb─────────────────────────────────────────────────────────────────────────────────────────╮
 │Time    Now      11:00     12:00    13:00    14:00    15:00     16:00    17:00    18:00    19:00     20:00    21:00   │
@@ -41,4 +41,4 @@ expression: "render_to_string(120, 40, 0)"
 │Plan Precip-heavy week: prioritize dry windows                                                                        │
 │Totals P 30.1mm  Rain 24.5mm  Snow 0.0cm                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-R Refresh  V View  Z Full screen  L Cities  S Settings  M Sound  ←/→ Scroll  F/C Units  : Command  Q Quit  F1/? Help
+R Refresh  V View  D Details  Z Full screen  L Cities  S Settings  M Sound  ←/→ Scroll  : Command  Q Quit  F1/? Help

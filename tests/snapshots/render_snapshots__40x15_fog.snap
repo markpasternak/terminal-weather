@@ -4,9 +4,9 @@ expression: "render_to_string(40, 15, 45)"
 ---
 ╭Current · L cities · S settings · ? he╮
 │▀▀▜▛°C  Fog                           │
-│ ▗▛     H:9°  L:3°  Feels 6°          │
-│ █      Stockholm, Stockholm, Sweden  │
-│Now action: keep precipitation gear re│
+│ ▗▛     Feels 6°, 3° to 9° today      │
+│ █      Stockholm                     │
+│Rain for the next 12 hours.           │
 ╰──────────────────────────────────────╯
 ╭▶ Hourly · Table · Thu 12 Feb─────────╮
 │Time  Now  11:00 12:0013:0014:00 15:00│

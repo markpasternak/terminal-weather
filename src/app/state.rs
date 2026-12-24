@@ -57,7 +57,7 @@ use input::command_char;
 pub(crate) use input::initial_selected_location;
 pub(crate) use settings::SETTINGS_ORDER;
 pub use settings::SettingsSelection;
-use settings::{HERO_VISUAL_OPTIONS, HOURLY_VIEW_OPTIONS, cycle};
+use settings::{DETAILS_OPTIONS, HERO_VISUAL_OPTIONS, HOURLY_VIEW_OPTIONS, cycle};
 pub use sound::Notice;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

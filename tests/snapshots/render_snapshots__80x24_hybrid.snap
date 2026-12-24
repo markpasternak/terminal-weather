@@ -4,10 +4,10 @@ expression: "render_with_hourly_mode_to_string(80, 24, 61, HourlyViewMode::Hybri
 ---
 ╭Current · L cities · S settings · ? help──────────────────────────────────────╮
 │ ▀▀▜▛°C  Slight rain                                                          │
-│  ▗▛     H:9°  L:3°  Feels 6°                                                 │
-│  █      Stockholm, Stockholm, Sweden                                         │
-│ Now action: keep precipitation gear ready                                    │
-│ Next change in 8h: Temperature rises to 9°C                                  │
+│  ▗▛     Feels 6°, 3° to 9° today                                             │
+│  █      Stockholm                                                            │
+│ Rain for the next 12 hours.                                                  │
+│ Rain 35%  Wind 3 m/s SW  Sunset 17:40                                        │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭▶ Hourly · Hybrid · Thu 12 Feb────────────────────────────────────────────────╮
 │Temp  ▁▁▁▁▁▁▂▂▂▂▂▂▂▂▂▂▂▃▃▃▃▃▃▄▄▄▄▄▄▄▄▄▄▄▅▅▅▅▅▅▅▅▅▅▅▅▆▆▆▆▆▇▇▇▇▇▇▇▇▇▇▇█  5..11C │
@@ -25,4 +25,4 @@ expression: "render_with_hourly_mode_to_string(80, 24, 61, HourlyViewMode::Hybri
 │Sat  ☂   2°    ·━━━━━━━━━━━━━━━╸······· 10°                                   │
 │Sun  ☂   2°    ·╺━━━━━━━━━━━━━━━━╸····· 11°                                   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-R Refresh  V View  Z Full screen  L Cities  S Settings  Q Quit  F1/? Help
+R Refresh  D Details  Z Full screen  L Cities  S Settings  Q Quit  F1/? Help

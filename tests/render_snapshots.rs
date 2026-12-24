@@ -11,8 +11,11 @@ use common::{
 };
 use ratatui::{Terminal, backend::TestBackend};
 use terminal_weather::{
-    app::state::AppState, cli::Cli, domain::weather::HourlyViewMode,
-    resilience::freshness::FreshnessState, ui,
+    app::{settings::Details, state::AppState},
+    cli::Cli,
+    domain::weather::HourlyViewMode,
+    resilience::freshness::FreshnessState,
+    ui,
 };
 
 fn cli() -> terminal_weather::cli::Cli {
@@ -107,6 +110,17 @@ fn snapshot_80x24_rain_with_aqi() {
     insta::assert_snapshot!(
         "80x24_rain_with_aqi",
         render_state_to_string(80, 24, &state, &cli)
+    );
+}
+
+#[test]
+fn snapshot_120x40_all_details() {
+    let cli = cli();
+    let mut state = ready_state_with_weather(&cli, fixture_bundle_with_aqi(61));
+    state.settings.details = Details::All;
+    insta::assert_snapshot!(
+        "120x40_all_details",
+        render_state_to_string(120, 40, &state, &cli)
     );
 }
 

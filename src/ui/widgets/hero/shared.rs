@@ -95,7 +95,8 @@ pub(super) fn next_precip_probability(hourly: &[HourlyForecast]) -> String {
     hourly
         .iter()
         .take(12)
-        .find_map(|hour| hour.precipitation_probability)
+        .filter_map(|hour| hour.precipitation_probability)
+        .max_by(f32::total_cmp)
         .map_or_else(
             || "--".to_string(),
             |value| format!("{}%", value.round() as i32),

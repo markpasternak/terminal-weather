@@ -20,10 +20,11 @@ pub(super) enum KeyCommand {
 pub(super) enum Choice {
     HourlyView,
     HeroVisual,
+    Details,
     Sound,
 }
 
-const KEY_COMMANDS: [(char, KeyCommand); 13] = [
+const KEY_COMMANDS: [(char, KeyCommand); 14] = [
     ('q', KeyCommand::Quit),
     ('s', KeyCommand::OpenSettings),
     ('l', KeyCommand::OpenCityPicker),
@@ -32,6 +33,7 @@ const KEY_COMMANDS: [(char, KeyCommand); 13] = [
     ('c', KeyCommand::SetUnits(Units::Celsius)),
     ('v', KeyCommand::Cycle(Choice::HourlyView)),
     ('h', KeyCommand::Cycle(Choice::HeroVisual)),
+    ('d', KeyCommand::Cycle(Choice::Details)),
     ('z', KeyCommand::ToggleFullScreen),
     ('m', KeyCommand::Cycle(Choice::Sound)),
     ('+', KeyCommand::ChangeVolume(1)),

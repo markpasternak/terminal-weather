@@ -319,6 +319,7 @@ impl AppState {
         match choice {
             Choice::HourlyView => self.command_cycle_hourly_view(),
             Choice::HeroVisual => self.command_cycle_hero_visual(),
+            Choice::Details => self.command_cycle_details(),
             Choice::Sound => self.command_cycle_sound(),
         }
     }
@@ -331,6 +332,12 @@ impl AppState {
 
     fn command_cycle_hero_visual(&mut self) {
         self.settings.hero_visual = cycle(&HERO_VISUAL_OPTIONS, self.settings.hero_visual, 1);
+        self.apply_runtime_settings();
+        self.persist_settings();
+    }
+
+    fn command_cycle_details(&mut self) {
+        self.settings.details = cycle(&DETAILS_OPTIONS, self.settings.details, 1);
         self.apply_runtime_settings();
         self.persist_settings();
     }

@@ -4,22 +4,22 @@ expression: "render_help_to_string(100, 30, 61)"
 ---
 ╭Current · L cities · S settings · ? help──────────────────────────────────────────────────────────╮
 │ ▀▀▜▛°C  Slight rain                                                                              │
-│  ▗▛     H:9°  L:3°  Feels 6°                                                                     │
-│  █      Stockholm, Stockholm, Sweden                                                             │
-│ Now act╭ Help ──────────────────────────────────────────────────────────────────────────╮        │
-│ Next ch│ Look around                               App                                  │        │
-│ Next 6h│  Tab         next panel, Shift+Tab back    S        settings                   │        │
-│ ● Confi│  ←   →       move through the hours        F   C    Fahrenheit, Celsius        │        │
+│  ▗▛     Feels 6°, 3° to 9° today                                                                 │
+│  █      Stockholm                                                                                │
+│        ╭ Help ──────────────────────────────────────────────────────────────────────────╮        │
+│ Rain fo│ Look around                               App                                  │        │
+│        │  Tab         next panel, Shift+Tab back    S        settings                   │        │
+│ Rain 35│  ←   →       move through the hours        F   C    Fahrenheit, Celsius        │        │
 ╰────────│  Home   End  now, last hour                R        refresh now, or retry      │────────╯
 ╭▶ Hourly│  V           hours: chart, cards, table    Ctrl+L   redraw the screen          │────────╮
 │keep pre│  H           landscape, dials, sun path    Q   Esc  quit, also Ctrl+C          │        │
-│Temp    │  Z           the scene on full screen                                          │     11C│
-│        │  M   -   +   sound, volume                Commands                             │        │
-│        │                                            :        shows all commands         │        │
-│        │ Places                                     Tab      completes a command        │        │
-│      ██│  L           find a city, 1-9 recent       ↑   ↓    earlier commands           │      5C│
-│Rain  ▂▂│  1-5         pick one of several places    :city    name of a city             │ 1.5mm/h│
-│Time    │                                            :theme   Tab shows them all         │        │
+│Temp    │  D           few or all details                                                │     11C│
+│        │  Z           the scene on full screen     Commands                             │        │
+│        │  M   -   +   sound, volume                 :        shows all commands         │        │
+│        │                                            Tab      completes a command        │        │
+│      ██│ Places                                     ↑   ↓    earlier commands           │      5C│
+│Rain  ▂▂│  L           find a city, 1-9 recent       :city    name of a city             │ 1.5mm/h│
+│Time    │  1-5         pick one of several places    :theme   Tab shows them all         │        │
 │Wind 4 m│                                            :volume  0 to 100                   │        │
 ╰────────│                                                                                │────────╯
 ╭7-Day Fo│ Good to know                                                                   │────────╮

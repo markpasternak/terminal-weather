@@ -2,8 +2,8 @@ use super::super::AppState;
 use super::super::SettingsEntry;
 use super::super::sound::{SOUND_OPTIONS, change_volume};
 use super::options::{
-    HERO_VISUAL_OPTIONS, HOURLY_VIEW_OPTIONS, REFRESH_OPTIONS, SETTINGS_ORDER, SettingsSelection,
-    THEME_LABELS, THEME_OPTIONS,
+    DETAILS_OPTIONS, HERO_VISUAL_OPTIONS, HOURLY_VIEW_OPTIONS, REFRESH_OPTIONS, SETTINGS_ORDER,
+    SettingsSelection, THEME_LABELS, THEME_OPTIONS,
 };
 use crate::cli::{HeroVisualArg, IconMode, ThemeArg};
 use crate::domain::weather::{HourlyViewMode, Units};
@@ -12,7 +12,7 @@ use crate::ui::theme::theme_preview;
 
 type SettingAdjuster = fn(&mut AppState, i8) -> bool;
 
-const SETTING_ADJUSTERS: [(SettingsSelection, SettingAdjuster); 11] = [
+const SETTING_ADJUSTERS: [(SettingsSelection, SettingAdjuster); 12] = [
     (SettingsSelection::Units, adjust_units_setting),
     (SettingsSelection::Theme, adjust_theme_setting),
     (SettingsSelection::Motion, adjust_motion_setting),
@@ -21,6 +21,7 @@ const SETTING_ADJUSTERS: [(SettingsSelection, SettingAdjuster); 11] = [
     (SettingsSelection::CommandBar, adjust_command_bar_setting),
     (SettingsSelection::HourlyView, adjust_hourly_view_setting),
     (SettingsSelection::HeroVisual, adjust_hero_visual_setting),
+    (SettingsSelection::Details, adjust_details_setting),
     (SettingsSelection::Sound, adjust_sound_setting),
     (SettingsSelection::Volume, adjust_volume_setting),
     (
@@ -122,6 +123,10 @@ fn adjust_hero_visual_setting(state: &mut AppState, direction: i8) -> bool {
         &HERO_VISUAL_OPTIONS,
         direction,
     )
+}
+
+fn adjust_details_setting(state: &mut AppState, direction: i8) -> bool {
+    adjust_cycle_setting(&mut state.settings.details, &DETAILS_OPTIONS, direction)
 }
 
 fn adjust_sound_setting(state: &mut AppState, direction: i8) -> bool {
@@ -258,6 +263,10 @@ fn settings_hint_for_selection(selected: SettingsSelection) -> &'static str {
             "Hourly View controls the Hourly panel: Table, Hybrid cards+charts, or Chart",
         ),
         (
+            SettingsSelection::Details,
+            "Current panel: the weather in a few words, or every value with its next 24 hours (D switches)",
+        ),
+        (
             SettingsSelection::Sound,
             "Rain, wind, thunder and animals of this weather, made up while they play (M switches)",
         ),
@@ -303,6 +312,7 @@ impl AppState {
             | SettingsSelection::Motion
             | SettingsSelection::Icons
             | SettingsSelection::HeroVisual
+            | SettingsSelection::Details
             | SettingsSelection::HourlyView
             | SettingsSelection::Sound
             | SettingsSelection::Units => self.primary_settings_entry(selection),
@@ -341,6 +351,9 @@ impl AppState {
                 hero_visual_name(self.settings.hero_visual),
                 true,
             ),
+            SettingsSelection::Details => {
+                settings_entry("Details", self.settings.details.label(), true)
+            }
             SettingsSelection::HourlyView => {
                 settings_entry("Hourly View", hourly_view_name(self.hourly_view_mode), true)
             }

@@ -16,7 +16,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::state::AppState,
+    app::{settings::Details, state::AppState},
     domain::weather::ForecastBundle,
     ui::{narrative::build_narrative, theme::Theme},
 };
@@ -25,45 +25,10 @@ mod metric_lines;
 
 use metric_lines::metric_lines;
 
-use super::{
-    header::header_lines, metrics::WeatherMetrics, shared as hero_shared,
-    weather_expanded::render_weather_info_expanded,
-};
+use super::{calm, header::header_lines, metrics::WeatherMetrics, shared as hero_shared, tidy};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HeroScale {
-    Compact,
-    Standard,
-    Deluxe,
-}
-
-impl HeroScale {
-    pub fn for_area(area: Rect) -> Self {
-        if area.width >= 84 && area.height >= 14 {
-            Self::Deluxe
-        } else if area.width >= 56 && area.height >= 9 {
-            Self::Standard
-        } else {
-            Self::Compact
-        }
-    }
-
-    pub fn metric_gap(self) -> &'static str {
-        if matches!(self, Self::Deluxe) {
-            "    "
-        } else {
-            "  "
-        }
-    }
-
-    pub fn chart_max_width(self) -> u16 {
-        if matches!(self, Self::Deluxe) {
-            120
-        } else {
-            72
-        }
-    }
-}
+/// The smallest area with the longer list of values, as columns and rows.
+const ROOMY: (u16, u16) = (56, 9);
 
 pub fn render_weather_info(
     frame: &mut Frame,
@@ -72,17 +37,14 @@ pub fn render_weather_info(
     weather: &ForecastBundle,
     theme: Theme,
 ) {
-    if area.height >= 13 && area.width >= 48 {
-        render_weather_info_expanded(frame, area, state, theme, weather);
-        return;
-    }
-    let scale = HeroScale::for_area(area);
-    let lines = hero_shared::reveal_lines(
-        build_weather_lines(state, weather, theme, usize::from(area.width), scale),
-        state.transition_progress(),
-        0.22,
-        2.5,
-    );
+    let has_room = |(columns, rows)| area.width >= columns && area.height >= rows;
+    let size = (usize::from(area.width), usize::from(area.height));
+    let lines = match state.settings.details {
+        Details::Few => calm::lines(state, weather, theme, size),
+        Details::All if has_room(tidy::NEEDS) => tidy::lines(state, weather, theme, size),
+        Details::All => build_weather_lines(state, weather, theme, size.0, has_room(ROOMY)),
+    };
+    let lines = hero_shared::reveal_lines(lines, state.transition_progress(), 0.22, 2.5);
     frame.render_widget(Paragraph::new(lines), area);
 }
 
@@ -91,13 +53,12 @@ fn build_weather_lines(
     weather: &ForecastBundle,
     theme: Theme,
     width: usize,
-    scale: HeroScale,
+    is_roomy: bool,
 ) -> Vec<Line<'static>> {
     let mut lines = header_lines(state, weather, theme, width);
     append_insight_lines(&mut lines, state, weather, theme);
     let metrics = WeatherMetrics::new(weather, state.units, theme);
-    let compact = scale == HeroScale::Compact;
-    lines.extend(metric_lines(&metrics, theme, scale.metric_gap(), compact));
+    lines.extend(metric_lines(&metrics, theme, !is_roomy));
     if let Some((flag, color)) = freshness_flag(state, theme) {
         lines.push(Line::from(Span::styled(
             flag,

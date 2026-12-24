@@ -5,7 +5,7 @@ pub(crate) use adjust::adjust_setting_selection;
 pub(super) use adjust::cycle;
 pub(crate) use options::SETTINGS_ORDER;
 pub use options::SettingsSelection;
-pub(super) use options::{HERO_VISUAL_OPTIONS, HOURLY_VIEW_OPTIONS};
+pub(super) use options::{DETAILS_OPTIONS, HERO_VISUAL_OPTIONS, HOURLY_VIEW_OPTIONS};
 
 #[cfg(test)]
 mod tests {
@@ -37,18 +37,18 @@ mod tests {
     fn settings_entries_include_actions_and_editable_rows() {
         let state = state();
         let entries = state.settings_entries();
-        assert_eq!(entries.len(), 14);
+        assert_eq!(entries.len(), 15);
         assert!(entries[0].editable);
         assert_eq!(entries[0].label, "Theme");
         assert_eq!(entries[1].label, "Motion");
         assert_eq!(entries[4].label, "Hero Visual");
-        assert_eq!(entries[5].label, "Sound");
-        assert_eq!(entries[6].value, "60%");
-        assert_eq!(entries[10].label, "Units");
-        assert_eq!(entries[12].label, "Action");
-        assert!(!entries[12].editable);
-        assert_eq!(entries[13].label, "Panel");
+        assert_eq!(entries[5].label, "Details");
+        assert_eq!(entries[7].value, "60%");
+        assert_eq!(entries[11].label, "Units");
+        assert_eq!(entries[13].label, "Action");
         assert!(!entries[13].editable);
+        assert_eq!(entries[14].label, "Panel");
+        assert!(!entries[14].editable);
     }
 
     #[test]

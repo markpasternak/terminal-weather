@@ -1,3 +1,4 @@
+use crate::app::settings::Details;
 use crate::cli::{HeroVisualArg, ThemeArg};
 use crate::domain::weather::HourlyViewMode;
 
@@ -7,6 +8,8 @@ pub(crate) const HERO_VISUAL_OPTIONS: [HeroVisualArg; 3] = [
     HeroVisualArg::GaugeCluster,
     HeroVisualArg::SkyObservatory,
 ];
+
+pub(crate) const DETAILS_OPTIONS: [Details; 2] = [Details::Few, Details::All];
 
 pub(crate) const HOURLY_VIEW_OPTIONS: [HourlyViewMode; 3] = [
     HourlyViewMode::Table,
@@ -60,6 +63,7 @@ pub enum SettingsSelection {
     Flash,
     Icons,
     HeroVisual,
+    Details,
     Sound,
     Volume,
     InlineHints,
@@ -71,12 +75,13 @@ pub enum SettingsSelection {
     Close,
 }
 
-pub(crate) const SETTINGS_ORDER: [SettingsSelection; 14] = [
+pub(crate) const SETTINGS_ORDER: [SettingsSelection; 15] = [
     SettingsSelection::Theme,
     SettingsSelection::Motion,
     SettingsSelection::Flash,
     SettingsSelection::Icons,
     SettingsSelection::HeroVisual,
+    SettingsSelection::Details,
     SettingsSelection::Sound,
     SettingsSelection::Volume,
     SettingsSelection::InlineHints,

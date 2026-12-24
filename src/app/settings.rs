@@ -6,6 +6,7 @@ use std::{
 };
 
 use anyhow::Context;
+use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -24,6 +25,27 @@ const DEFAULT_VOLUME: u8 = 60;
 const DEFAULT_REFRESH_SECS: u64 = 600;
 const SETTINGS_BODY_LIMIT_BYTES: u64 = 64 * 1024;
 
+/// How much the text next to the scene says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ValueEnum)]
+#[serde(rename_all = "snake_case")]
+pub enum Details {
+    /// The weather now, what comes next, and three values.
+    #[default]
+    Few,
+    /// Every value, with its course over the next day.
+    All,
+}
+
+impl Details {
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Few => "Few",
+            Self::All => "All",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RuntimeSettings {
@@ -39,6 +61,7 @@ pub struct RuntimeSettings {
     pub command_bar_enabled: bool,
     #[serde(default, alias = "silhouette_source", alias = "silhouetteSource")]
     pub hero_visual: HeroVisualArg,
+    pub details: Details,
     pub refresh_interval_secs: u64,
     pub sound: SoundMode,
     /// From 0 to 100.
@@ -73,6 +96,7 @@ impl RuntimeSettings {
             inline_hints: true,
             command_bar_enabled: true,
             hero_visual: cli.hero_visual.unwrap_or(HeroVisualArg::AtmosCanvas),
+            details: Details::Few,
             refresh_interval_secs: cli.refresh_interval.unwrap_or(DEFAULT_REFRESH_SECS),
             sound: cli.sound.unwrap_or_default(),
             sound_volume: DEFAULT_VOLUME,
@@ -95,6 +119,7 @@ impl Default for RuntimeSettings {
             inline_hints: true,
             command_bar_enabled: true,
             hero_visual: HeroVisualArg::AtmosCanvas,
+            details: Details::Few,
             refresh_interval_secs: DEFAULT_REFRESH_SECS,
             sound: SoundMode::Off,
             sound_volume: DEFAULT_VOLUME,

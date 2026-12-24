@@ -36,6 +36,15 @@ impl Metric {
         }
     }
 
+    /// The same number, where colours would only distract.
+    pub(super) fn in_color(self, color: Color) -> Self {
+        Self { color, ..self }
+    }
+
+    pub(super) fn value(&self) -> &str {
+        &self.value
+    }
+
     pub(super) fn width(&self) -> usize {
         self.label.chars().count() + 1 + self.value.chars().count()
     }
@@ -57,7 +66,6 @@ pub(super) struct WeatherMetrics {
     pub(super) dew: String,
     pub(super) wind: String,
     pub(super) wind_dir: &'static str,
-    pub(super) wind_arrow: char,
     pub(super) visibility: Metric,
     pub(super) pressure: String,
     pub(super) pressure_trend: &'static str,
@@ -87,7 +95,6 @@ impl WeatherMetrics {
                 round_wind_speed(now.wind_gusts_10m)
             ),
             wind_dir: compass(now.wind_direction_10m),
-            wind_arrow: wind_arrow(now.wind_direction_10m),
             visibility: Metric::new(
                 "Visibility",
                 format_visibility(now.visibility_m),
@@ -112,20 +119,6 @@ impl WeatherMetrics {
 pub fn compass(deg: f32) -> &'static str {
     const DIRS: [&str; 8] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
     DIRS[(deg.rem_euclid(360.0) / 45.0).round() as usize % DIRS.len()]
-}
-
-/// Points where the wind blows to. `deg` is where it comes from.
-pub fn wind_arrow(deg: f32) -> char {
-    match compass(deg) {
-        "N" => '↓',
-        "NE" => '↙',
-        "E" => '←',
-        "SE" => '↖',
-        "S" => '↑',
-        "SW" => '↗',
-        "W" => '→',
-        _ => '↘',
-    }
 }
 
 pub fn format_visibility(meters: f32) -> String {
@@ -315,13 +308,6 @@ mod tests {
         assert_eq!(compass(0.0), "N");
         assert_eq!(compass(44.0), "NE");
         assert_eq!(compass(225.0), "SW");
-    }
-
-    #[test]
-    fn wind_arrow_points_downwind() {
-        assert_eq!(wind_arrow(270.0), '→');
-        assert_eq!(wind_arrow(0.0), '↓');
-        assert_eq!(wind_arrow(-45.0), '↘');
     }
 
     #[test]
