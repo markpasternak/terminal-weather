@@ -275,6 +275,7 @@ When a UI change is intentional, update snapshots with `INSTA_UPDATE=always carg
 - Work on `main`
 - Keep commits atomic
 - Use commit subjects like `feat: ...`, `fix: ...`, `refactor: ...`, `chore: ...`, `docs: ...`, `test: ...`
+- A merge that changes the version in `Cargo.toml` publishes it, up to Homebrew. Change the version only to release, and follow [RELEASING.md](RELEASING.md)
 - Never force-push unless explicitly told
 - Never commit secrets, `.env`, `target/`, `.claude/`, or `.agent/`
 - Run the full quality gate before committing

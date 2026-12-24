@@ -1,0 +1,48 @@
+name: Tag a release
+
+# A merge that changes the version in Cargo.toml publishes that version: this tags
+# it and starts the release. If the tag exists already, nothing happens. How to
+# release is in RELEASING.md.
+on:
+  push:
+    branches: ["main"]
+    paths: ["Cargo.toml", "CHANGELOG.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Tag and start the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Tag a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          tag="v$version"
+          if gh api --silent "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" 2>/dev/null; then
+            echo "$tag exists, so there is nothing to release."
+            exit 0
+          fi
+          if ! grep -qF "## [$version]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $version, so it is not released."
+            exit 1
+          fi
+          gh api --silent "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"
+          # GitHub starts no workflow for a tag that a workflow made, so ask for it.
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"

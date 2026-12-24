@@ -111,7 +111,7 @@ cargo install --locked cargo-dupes --version 0.2.1
 cargo install --locked cargo-llvm-cov --version 0.8.5
 ```
 
-[AGENTS.md](AGENTS.md) describes how the code is built up. What changed in each version is in the [changelog](CHANGELOG.md).
+[AGENTS.md](AGENTS.md) describes how the code is built up. What changed in each version is in the [changelog](CHANGELOG.md). How a new one goes out is in [RELEASING.md](RELEASING.md).
 
 ## Data and license
 

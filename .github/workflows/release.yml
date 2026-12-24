@@ -49,6 +49,9 @@ on:
   push:
     tags:
       - '**[0-9]+.[0-9]+.[0-9]+*'
+  # tag-release.yml starts it on a tag. By hand, choose a tag too: a branch has no
+  # version, and the first job stops there.
+  workflow_dispatch:
 
 env:
   NODE_VERSION: "24.15.0"
