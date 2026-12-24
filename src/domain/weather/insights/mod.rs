@@ -3,11 +3,13 @@
 mod action;
 mod change;
 mod outlook;
+mod sentence;
 #[cfg(test)]
 mod tests;
 mod types;
 
 pub use change::next_notable_change;
+pub use sentence::{ComingDay, WetSpell, coming_day};
 pub use types::{
     ActionCue, ChangeEvent, ChangeKind, InsightConfidence, NowcastInsight, ReliabilitySummary,
 };
@@ -24,7 +26,7 @@ pub fn derive_nowcast_insight(
     NowcastInsight {
         action,
         action_text: action::action_text(action, bundle, units),
-        next_change: next_notable_change(&bundle.hourly, units),
+        next_change: next_notable_change(bundle, units),
         reliability: ReliabilitySummary {
             state: refresh_meta.state,
             age_minutes: refresh_meta.age_minutes(),

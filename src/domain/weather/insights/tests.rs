@@ -126,7 +126,7 @@ fn carry_umbrella_when_rain_imminent() {
 #[test]
 fn next_notable_change_detects_precip_start() {
     let bundle = rainy_bundle();
-    let change = next_notable_change(&bundle.hourly, Units::Celsius);
+    let change = next_notable_change(&bundle, Units::Celsius);
     assert!(change.is_some(), "expected a change event for rain onset");
     let change = change.unwrap();
     assert_eq!(change.kind, ChangeKind::PrecipStart);
@@ -134,9 +134,25 @@ fn next_notable_change_detects_precip_start() {
 }
 
 #[test]
+fn next_notable_change_never_shifts_to_the_weather_of_now() {
+    let mut bundle = clear_bundle();
+    bundle.current.weather_code = 3;
+    for (index, hour) in bundle.hourly.iter_mut().enumerate() {
+        hour.weather_code = Some(if index == 0 { 51 } else { 3 });
+    }
+    assert!(next_notable_change(&bundle, Units::Celsius).is_none());
+    bundle.hourly[2].weather_code = Some(45);
+    let change = next_notable_change(&bundle, Units::Celsius).expect("fog comes");
+    assert_eq!(
+        (change.kind, change.hours_from_now),
+        (ChangeKind::ConditionShift, 2)
+    );
+}
+
+#[test]
 fn next_notable_change_returns_none_for_stable_clear() {
     let bundle = clear_bundle();
-    assert!(next_notable_change(&bundle.hourly, Units::Celsius).is_none());
+    assert!(next_notable_change(&bundle, Units::Celsius).is_none());
 }
 
 #[test]
