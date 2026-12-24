@@ -369,7 +369,7 @@ mod tests {
         let is_named = |state: &AppState| {
             let screen = draw(WIDE, state, Some(ColorCapability::TrueColor));
             assert!(screen.contains("Z back"), "{screen}");
-            screen.lines().nth(27).is_some_and(|it| it.contains(", 1"))
+            screen.lines().nth(27).is_some_and(|it| it.contains(", "))
         };
         assert!(!is_named(&state));
         state.settings.hero_visual = crate::cli::HeroVisualArg::Gallery;

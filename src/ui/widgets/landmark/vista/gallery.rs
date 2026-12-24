@@ -21,6 +21,7 @@ use crate::{
     },
 };
 
+mod collection;
 mod paintings;
 
 use paintings::{Mood, Painting, Picture, choose};
@@ -135,7 +136,8 @@ fn mood(bundle: &ForecastBundle, vista: &Vista) -> Mood {
     match weather_code_to_category(bundle.current.weather_code) {
         WeatherCategory::Rain if is_day => Mood::RainyDay,
         WeatherCategory::Rain => Mood::RainyNight,
-        WeatherCategory::Snow => Mood::Snow,
+        WeatherCategory::Snow if is_day => Mood::SnowyDay,
+        WeatherCategory::Snow => Mood::SnowyNight,
         WeatherCategory::Fog => Mood::Fog,
         WeatherCategory::Thunder => Mood::Thunder,
         sky => dry_mood(bundle, sky == WeatherCategory::Clear, vista),

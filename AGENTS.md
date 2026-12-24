@@ -198,7 +198,7 @@ Rendering model:
 - While there is no forecast, `widgets/waiting.rs` fills the terminal: a sunrise while loading, a foggy evening after an error. It also draws terminals below 20x10, and centers plain text on 16 colours. The panels themselves always get a `ForecastBundle`
 - `widgets/scene.rs` takes colour out of every scene when the forecast is stale or offline
 - The four hero visuals are the landscape (`vista/`), paintings (`vista/gallery.rs`), round instruments in front of the landscape (`hero/dials.rs`) and one day of sun and moon (`vista/dome.rs`). On 16 colours they use the character scenes in `widgets/landmark/`, and paintings become the landscape
-- Paintings are listed in `vista/gallery/paintings.rs` with their weather and skyline. Ship only works that are CC0 or in the public domain, and add each to `assets/gallery/README.md`. Whatever cannot be shown as a painting falls back to the landscape
+- Paintings are listed in `vista/gallery/collection.rs` with their weather and skyline. Ship only works that a museum shares as CC0 and whose painter died more than 70 years ago, and add each to `assets/gallery/README.md`. Whatever cannot be shown as a painting falls back to the landscape
 - The text of the hero is `hero/calm.rs` by default and `hero/tidy.rs` with `Details::All` (key D). Warnings belong to the alert strip below the hero, not in the text
 - Use `shared::panel_block` for panel and dialog frames
 - The Atmos canvas is a pixel scene (`widgets/landmark/vista/`) on true-colour and 256-colour terminals, and falls back to the character scene (`widgets/landmark/atmos/`) on 16 colours
