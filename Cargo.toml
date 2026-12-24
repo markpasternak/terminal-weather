@@ -25,6 +25,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio = { version = "1.44", features = ["macros", "rt-multi-thread", "time", "sync", "signal"] }
+zune-jpeg = { version = "0.5.19", default-features = false, features = ["std"] }
 
 # Linux plays through the programs that come with its sound systems, so that the
 # build needs no ALSA headers.

@@ -34,7 +34,7 @@ const LOOK_AROUND: Section = (
         ("← →", "move through the hours"),
         ("Home End", "now, last hour"),
         ("V", "hours: chart, cards, table"),
-        ("H", "landscape, dials, sun path"),
+        ("H", "landscape, painting, dials"),
         ("D", "few or all details"),
         ("Z", "the scene on full screen"),
         ("M - +", "sound, volume"),

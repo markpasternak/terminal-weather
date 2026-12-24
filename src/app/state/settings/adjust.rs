@@ -217,6 +217,7 @@ fn motion_mode_name(mode: MotionMode) -> &'static str {
 fn hero_visual_name(mode: HeroVisualArg) -> &'static str {
     match mode {
         HeroVisualArg::AtmosCanvas => "Atmos Canvas",
+        HeroVisualArg::Gallery => "Gallery",
         HeroVisualArg::GaugeCluster => "Gauge Cluster",
         HeroVisualArg::SkyObservatory => "Sky Observatory",
     }
@@ -226,6 +227,9 @@ fn hero_visual_hint(mode: HeroVisualArg) -> &'static str {
     match mode {
         HeroVisualArg::AtmosCanvas => {
             "Current panel: a landscape in the light and the weather of this moment (H switches)"
+        }
+        HeroVisualArg::Gallery => {
+            "Current panel: old paintings of weather like this, in 256 colours or more (H switches)"
         }
         HeroVisualArg::GaugeCluster => {
             "Current panel: round instruments for temperature, wind, rain, pressure, UV and air (H switches)"

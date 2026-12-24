@@ -168,21 +168,31 @@ async fn handle_char_command_cycles_hourly_view() {
     assert_eq!(state.hourly_view_mode, HourlyViewMode::Table);
 }
 
+#[test]
+fn hero_visuals_come_in_a_circle_and_paintings_need_scenes() {
+    use HeroVisualArg::{AtmosCanvas, Gallery, GaugeCluster, SkyObservatory};
+    let four_from_landscape = |draws_scenes| {
+        std::iter::successors(Some(AtmosCanvas), |visual| {
+            Some(next_hero_visual(*visual, draws_scenes))
+        })
+        .skip(1)
+        .take(4)
+        .collect::<Vec<_>>()
+    };
+    let all = [Gallery, GaugeCluster, SkyObservatory, AtmosCanvas];
+    assert_eq!(four_from_landscape(true), all);
+    assert_eq!(four_from_landscape(false)[..3], all[1..]);
+}
+
 #[tokio::test]
-async fn h_cycles_the_hero_visual_and_wraps() {
+async fn h_shows_the_next_hero_visual() {
     let mut state = state();
+    state.color_mode = ColorArg::Never;
     let (tx, _rx) = mpsc::channel(2);
     let cli = crate::test_support::state_test_cli();
-    let first = state.settings.hero_visual;
-    let mut seen = Vec::new();
-    for _ in 0..3 {
-        let key = KeyEvent::new(KeyCode::Char('h'), KeyModifiers::NONE);
-        let pressed = state.handle_char_command(key, &tx, &cli).await;
-        pressed.expect("h command");
-        seen.push(state.settings.hero_visual);
-    }
-    assert_eq!(seen[2], first);
-    assert!(seen[0] != first && seen[1] != first && seen[0] != seen[1]);
+    let key = KeyEvent::new(KeyCode::Char('h'), KeyModifiers::NONE);
+    let pressed = state.handle_char_command(key, &tx, &cli).await;
+    assert!(pressed.is_ok() && state.settings.hero_visual == HeroVisualArg::GaugeCluster);
 }
 
 #[tokio::test]

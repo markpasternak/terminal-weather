@@ -1,5 +1,5 @@
-//! The picture that fills the hero panel: a landscape, instruments in front of
-//! it, or one day of sun and moon.
+//! The picture that fills the hero panel: a landscape, a painting, instruments in
+//! front of the landscape, or one day of sun and moon.
 
 use ratatui::{Frame, buffer::Buffer, layout::Rect};
 
@@ -16,6 +16,7 @@ use crate::{
             landmark::vista::{
                 self, Vista,
                 dome::{Dome, Mark},
+                gallery,
             },
             scene::{grade, reveal},
         },
@@ -108,6 +109,19 @@ pub(in crate::ui::widgets) fn picture(
                 )
             },
         ),
+        HeroVisualArg::Gallery if gallery::fits(scene) => {
+            let motion = motion_context(state, "landmark");
+            let vista = Vista::from_bundle(bundle, motion, state.particles.strike());
+            let painting = state.gallery_cache.paint(bundle, &vista, scene);
+            painting.map_or_else(
+                || (landscape(bundle, state, scene), next_view_label(scene)),
+                |(canvas, credit)| {
+                    let mut labels = next_view_label(scene);
+                    labels.push(caption(scene, scene.rows - 1, credit, QUIET));
+                    (canvas, labels)
+                },
+            )
+        }
         _ => (landscape(bundle, state, scene), next_view_label(scene)),
     }
 }
@@ -315,6 +329,19 @@ mod tests {
         for expected in ["12:00 ·", "↑ 0", "↓ 1", "Moon", "18"] {
             assert!(picture.contains(expected), "{expected} in\n{picture}");
         }
+    }
+
+    #[test]
+    fn paintings_name_their_painter() {
+        let mut state = state();
+        state.settings.hero_visual = HeroVisualArg::Gallery;
+        let painting = draw(&state, 30);
+        assert!(line(&painting, 0).trim_end().ends_with("H next view"));
+        assert!(line(&painting, PANEL.height - 1).contains(", 1"));
+
+        // Too little room for a painting: the landscape, without a name.
+        let landscape = draw(&state, 60);
+        assert!(!line(&landscape, PANEL.height - 1).contains(", 1"));
     }
 
     #[test]

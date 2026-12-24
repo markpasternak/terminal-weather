@@ -84,6 +84,7 @@ pub enum HeroVisualArg {
     #[serde(alias = "Auto", alias = "auto")]
     #[default]
     AtmosCanvas,
+    Gallery,
     #[serde(alias = "Local", alias = "local")]
     GaugeCluster,
     #[serde(alias = "Web", alias = "web")]

@@ -10,7 +10,7 @@ use chrono::{Datelike, Duration, NaiveDateTime, Timelike};
 use ratatui::{Frame, buffer::Buffer, layout::Rect};
 
 use super::{
-    hero::{landmark_panel::render_landmark, scene_panel},
+    hero::{dials::Label, landmark_panel::render_landmark, scene_panel},
     numerals,
     scene::{grade, reveal, scene_colors},
 };
@@ -100,7 +100,10 @@ fn draw_scene(
     let (mut canvas, labels) = scene_panel::picture(bundle, state, size, &theme);
     grade(&mut canvas, state);
 
-    let is_landscape = state.settings.hero_visual == HeroVisualArg::AtmosCanvas;
+    let is_landscape = matches!(
+        state.settings.hero_visual,
+        HeroVisualArg::AtmosCanvas | HeroVisualArg::Gallery
+    );
     let opacity = state.full_screen.text_opacity();
     if is_landscape && is_roomy(area) {
         paint_numerals(&mut canvas, bundle, state, (&theme, opacity));
@@ -119,6 +122,7 @@ fn draw_scene(
     };
     if is_landscape {
         write_on_landscape(&mut pen, bundle, state);
+        write_credit(&mut pen, &labels, state);
     } else {
         // Instruments and the path of the sun have labels in the first rows.
         pen.write_centered(area.height - 3, &status_line(bundle, state), TEXT);
@@ -141,6 +145,15 @@ fn write_on_landscape(pen: &mut Pen, bundle: &ForecastBundle, state: &AppState) 
     if !state.full_screen.is_travelling() {
         let keys = "Z back   ← → travel in time   Space play   H next view   M sound";
         pen.write_centered(pen.area.height - 1, keys, QUIET);
+    }
+}
+
+/// Whose painting it is, in the corner that nothing else needs.
+fn write_credit(pen: &mut Pen, labels: &[Label], state: &AppState) {
+    let last = pen.area.height - 1;
+    let credit = labels.iter().find(|label| label.y == last);
+    if let (Some(credit), false) = (credit, state.full_screen.is_travelling()) {
+        pen.write_right(INSET, last - 2, credit.text.trim(), QUIET);
     }
 }
 
@@ -351,6 +364,19 @@ mod tests {
     }
 
     #[test]
+    fn paintings_name_their_painter() {
+        let mut state = state();
+        let is_named = |state: &AppState| {
+            let screen = draw(WIDE, state, Some(ColorCapability::TrueColor));
+            assert!(screen.contains("Z back"), "{screen}");
+            screen.lines().nth(27).is_some_and(|it| it.contains(", 1"))
+        };
+        assert!(!is_named(&state));
+        state.settings.hero_visual = crate::cli::HeroVisualArg::Gallery;
+        assert!(is_named(&state));
+    }
+
+    #[test]
     fn it_tells_the_weather_and_the_keys() {
         let screen = draw(WIDE, &state(), Some(ColorCapability::TrueColor));
         for text in ["Overcast", "Feels 5°", "Stockholm", "Z back", "Space play"] {
@@ -389,6 +415,7 @@ mod tests {
         let mut state = state();
         for visual in [
             HeroVisualArg::AtmosCanvas,
+            HeroVisualArg::Gallery,
             HeroVisualArg::GaugeCluster,
             HeroVisualArg::SkyObservatory,
         ] {

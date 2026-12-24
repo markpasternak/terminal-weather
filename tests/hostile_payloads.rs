@@ -13,8 +13,9 @@ use terminal_weather::{
     ui,
 };
 
-const HERO_VISUALS: [HeroVisualArg; 3] = [
+const HERO_VISUALS: [HeroVisualArg; 4] = [
     HeroVisualArg::AtmosCanvas,
+    HeroVisualArg::Gallery,
     HeroVisualArg::GaugeCluster,
     HeroVisualArg::SkyObservatory,
 ];

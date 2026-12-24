@@ -33,7 +33,7 @@ use crate::{
     ui::animation::{AnimationClockState, MotionMode, SceneTransitionState, WeatherMotionProfile},
     ui::layout::visible_hour_count,
     ui::particles::ParticleEngine,
-    ui::widgets::landmark::vista::{PanoramaCache, VistaCache, dome::DomeCache},
+    ui::widgets::landmark::vista::{GalleryCache, PanoramaCache, VistaCache, dome::DomeCache},
     update::UpdateStatus,
 };
 
@@ -171,6 +171,7 @@ pub struct AppState {
     pub active_transition: Option<SceneTransitionState>,
     pub vista_cache: VistaCache,
     pub dome_cache: DomeCache,
+    pub gallery_cache: GalleryCache,
     pub week_cache: PanoramaCache,
     pub hours_cache: PanoramaCache,
     pub parts_cache: PanoramaCache,
@@ -252,6 +253,7 @@ impl AppState {
             active_transition: None,
             vista_cache: VistaCache::default(),
             dome_cache: DomeCache::default(),
+            gallery_cache: GalleryCache::default(),
             week_cache: PanoramaCache::default(),
             hours_cache: PanoramaCache::default(),
             parts_cache: PanoramaCache::default(),
