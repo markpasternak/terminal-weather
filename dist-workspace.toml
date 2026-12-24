@@ -20,7 +20,8 @@ targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-apple-da
 # Where to host releases
 hosting = "github"
 
-# The tests run on the same machine, so a release cannot be the first to find out
-# that GitHub has retired it. dist would pick macos-14, which is gone.
+# GitHub has too few Macs with Apple Silicon: jobs wait for them for up to 15
+# minutes and are then cancelled, which stops the release. Macs with Intel are
+# easier to get and build for both.
 [dist.github-custom-runners]
-aarch64-apple-darwin = "macos-latest"
+aarch64-apple-darwin = "macos-15-intel"
