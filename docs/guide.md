@@ -78,6 +78,8 @@ Press <kbd>H</kbd> once and the landscape becomes a painting of weather like you
 
 There are 100 of them, from Monet and Van Gogh to Hokusai, Turner and the Norwegian Peder Balke. Every day brings another one, and the app says whose it is. All are in the public domain, and [the list](https://github.com/markpasternak/terminal-weather/blob/main/assets/gallery/README.md) links to the museums that shared them. They need 256 colours or more. With 16 colours, or in a small window, you see the landscape instead.
 
+![The weather in front of Wheat Field with Cypresses by Vincent van Gogh](media/painting-clouds.webp)
+
 ## Places
 
 <kbd>L</kbd> shows your recent places, each with a small window on its sky. Type to filter them or to search for a new one.
