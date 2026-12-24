@@ -131,21 +131,28 @@ fn fade(canvas: &mut PixelCanvas, earlier: Option<&(PixelCanvas, f32)>, vista: &
 }
 
 fn mood(bundle: &ForecastBundle, vista: &Vista) -> Mood {
-    let code = bundle.current.weather_code;
     let is_day = bundle.current.is_day;
-    let is_open = code <= 2;
-    match weather_code_to_category(code) {
+    match weather_code_to_category(bundle.current.weather_code) {
         WeatherCategory::Rain if is_day => Mood::RainyDay,
         WeatherCategory::Rain => Mood::RainyNight,
         WeatherCategory::Snow => Mood::Snow,
         WeatherCategory::Fog => Mood::Fog,
         WeatherCategory::Thunder => Mood::Thunder,
-        _ if is_open && LOW_SUN.contains(&vista.sun.hours_up) => Mood::LowSun,
-        WeatherCategory::Clear if is_day => Mood::ClearDay,
-        WeatherCategory::Clear => Mood::ClearNight,
-        _ if !is_day => Mood::CloudyNight,
-        _ if is_open => Mood::BrokenClouds,
-        _ => Mood::Overcast,
+        sky => dry_mood(bundle, sky == WeatherCategory::Clear, vista),
+    }
+}
+
+fn dry_mood(bundle: &ForecastBundle, is_clear: bool, vista: &Vista) -> Mood {
+    let is_open = bundle.current.weather_code <= 2;
+    if is_open && LOW_SUN.contains(&vista.sun.hours_up) {
+        return Mood::LowSun;
+    }
+    match (bundle.current.is_day, is_clear) {
+        (true, true) => Mood::ClearDay,
+        (false, true) => Mood::ClearNight,
+        (false, false) => Mood::CloudyNight,
+        (true, false) if is_open => Mood::BrokenClouds,
+        (true, false) => Mood::Overcast,
     }
 }
 
