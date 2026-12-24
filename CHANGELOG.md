@@ -2,7 +2,22 @@
 
 ## [Unreleased]
 
+The weather now has less to read and more to look at: a few words where the charts used to be, and 100 paintings.
+
+### New
+
+- **Paintings:** press `H` and a painting of weather like yours takes the place of the landscape, from Hokusai's Red Fuji on a clear day to Caillebotte's umbrellas in the rain. Clouds drift, water moves, and rain and snow fall in front of it. There are 100, all in the public domain, and every day brings another one. `:hero gallery` and `--hero-visual gallery` choose them, too. They need 256 colours or more.
+- **All details:** `D` or `:details all` shows pressure, humidity, sight, air and the charts, in columns. Your choice stays.
+
+### Changed
+
+- The corner with the weather now says it in a few words: what it is like, what comes next, and when it rains. Everything else is one `D` away.
+- `H` goes from the landscape to a painting first, then to the instruments, and to sun and moon.
+- The walkthrough of `--demo` stops at a painting.
+
 ### Fixed
+
+- The app no longer announces a change to the weather that is already there.
 
 - `--one-shot --demo` prints the made-up weather of the walkthrough, without a network. It used to ignore `--demo` and fetch a real forecast.
 

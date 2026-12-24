@@ -26,11 +26,17 @@ Then type `terminal-weather`, or name a place: `terminal-weather Reykjavik`. You
 
 ![The week, as one landscape under seven skies](docs/media/week.webp)
 
-**Three pictures for now.** <kbd>H</kbd> goes from the landscape to eight instruments, and on to a day of sun and moon.
+**Four pictures for now.** <kbd>H</kbd> goes from the landscape to a painting of weather like yours, to eight instruments, and on to a day of sun and moon. There are [100 paintings](assets/gallery/README.md), from Hokusai to Van Gogh, and every day brings another one.
+
+![Rain in front of Paris Street; Rainy Day by Gustave Caillebotte](docs/media/painting-rain.webp)
+
+![A clear day in front of South Wind, Clear Sky by Hokusai](docs/media/painting-clear.webp)
 
 ![Eight instruments: temperature, wind, rain, humidity, pressure, UV, sight and air](docs/media/instruments.webp)
 
 ![The path of the sun over a day, and the moon in its phase](docs/media/sun-and-moon.webp)
+
+**Few words, or all of them.** The corner says what it is like now and what comes next. <kbd>D</kbd> adds the rest: pressure, humidity, sight, air and charts.
 
 **Colours that follow the sky.** The `auto` theme takes its colours from the weather and the hour. There are 20 other themes if you would rather keep one look.
 
