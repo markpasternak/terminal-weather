@@ -19,7 +19,6 @@ tap = "markpasternak/homebrew-tap"
 targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
 # Where to host releases
 hosting = "github"
-pr-run-mode = "upload"
 
 # GitHub is short of Macs. A job that gets none in 15 minutes is cancelled, which
 # stops the release. So one Mac with Intel, which is easier to get, builds for both.
