@@ -43,7 +43,8 @@ From the second start on, the last forecast is on screen at once, also without a
 |-----|--------------|
 | <kbd>←</kbd> <kbd>→</kbd> | Go through the hours |
 | <kbd>Home</kbd> <kbd>End</kbd> | Jump to now, or to the last hour |
-| <kbd>H</kbd> | Next picture: landscape, instruments, sun and moon |
+| <kbd>H</kbd> | Next picture: landscape, painting, instruments, sun and moon |
+| <kbd>D</kbd> | All details of the weather now, or only a few |
 | <kbd>V</kbd> | Next hourly view: chart, table, parts of the day |
 | <kbd>Z</kbd> | Full screen, and back |
 | <kbd>L</kbd> | Places |
@@ -71,6 +72,12 @@ From the second start on, the last forecast is on screen at once, also without a
 | <kbd>L</kbd> | Another place, without leaving full screen |
 | <kbd>Esc</kbd> | Back to now, then back to the panels |
 
+## Paintings
+
+Press <kbd>H</kbd> once and the landscape becomes a painting of weather like yours: Hokusai's Red Fuji on a clear day, Hiroshige's travellers in the snow, a storm by George Inness. The clouds drift, the water moves, and rain and snow fall in front of it. The picture darkens as the night comes, unless it was painted dark.
+
+There are 16 of them, and the app says whose each one is. All are in the public domain, and [the list](https://github.com/markpasternak/terminal-weather/blob/main/assets/gallery/README.md) links to the museums that shared them. They need 256 colours or more. With 16 colours, or in a small window, you see the landscape instead.
+
 ## Places
 
 <kbd>L</kbd> shows your recent places, each with a small window on its sky. Type to filter them or to search for a new one.
@@ -91,7 +98,8 @@ Press <kbd>:</kbd> and type. The bar lists what fits, <kbd>Tab</kbd> goes throug
 |---------|--------------|
 | `:city <name>` | The weather somewhere else |
 | `:theme <name>` | Other colours |
-| `:hero atmos-canvas`, `gauge-cluster` or `sky-observatory` | Landscape, instruments, or sun and moon |
+| `:hero atmos-canvas`, `gallery`, `gauge-cluster` or `sky-observatory` | Landscape, painting, instruments, or sun and moon |
+| `:details few` or `all` | How much there is to read about the weather now |
 | `:view chart`, `table` or `hybrid` | How the hours look |
 | `:full` | Full screen, and back |
 | `:sound weather`, `noise` or `off` | What there is to hear |
@@ -219,7 +227,7 @@ terminal-weather --completions fish > ~/.config/fish/completions/terminal-weathe
 |--------|--------------|
 | `--units <celsius\|fahrenheit>` | Celsius or Fahrenheit |
 | `--theme <name>` | Colours, `auto` by default |
-| `--hero-visual <atmos-canvas\|gauge-cluster\|sky-observatory>` | Landscape, instruments, or sun and moon |
+| `--hero-visual <atmos-canvas\|gallery\|gauge-cluster\|sky-observatory>` | Landscape, painting, instruments, or sun and moon |
 | `--hourly-view <chart\|table\|hybrid>` | How the hours look |
 | `--full-screen` | Start in full screen |
 | `--sound <off\|weather\|noise>` | What there is to hear |
