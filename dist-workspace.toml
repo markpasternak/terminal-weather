@@ -20,8 +20,8 @@ targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-apple-da
 # Where to host releases
 hosting = "github"
 
-# GitHub has too few Macs with Apple Silicon: jobs wait for them for up to 15
-# minutes and are then cancelled, which stops the release. Macs with Intel are
-# easier to get and build for both.
+# GitHub is short of Macs. A job that gets none in 15 minutes is cancelled, which
+# stops the release. So one Mac with Intel, which is easier to get, builds for both.
+merge-tasks = true
 [dist.github-custom-runners]
 aarch64-apple-darwin = "macos-15-intel"
