@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.11.0] - 2026-12-24
 
 The weather now has less to read and more to look at: a few words where the charts used to be, and 100 paintings.
 
@@ -18,7 +18,6 @@ The weather now has less to read and more to look at: a few words where the char
 ### Fixed
 
 - The app no longer announces a change to the weather that is already there.
-
 - `--one-shot --demo` prints the made-up weather of the walkthrough, without a network. It used to ignore `--demo` and fetch a real forecast.
 
 ## [0.10.0] - 2026-12-23
