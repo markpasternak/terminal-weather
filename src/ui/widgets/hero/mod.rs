@@ -1,6 +1,6 @@
 pub mod background;
 mod calm;
-mod dials;
+pub(super) mod dials;
 mod header;
 pub mod landmark_panel;
 mod metrics;

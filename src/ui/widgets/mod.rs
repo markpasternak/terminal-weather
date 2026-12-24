@@ -18,6 +18,6 @@ pub(super) mod shared;
 pub mod waiting;
 
 /// Whether panels draw scenes on this terminal, or their character versions.
-pub(super) fn draws_scenes(state: &crate::app::state::AppState) -> bool {
+pub(crate) fn draws_scenes(state: &crate::app::state::AppState) -> bool {
     scene::scene_colors(state).is_some()
 }

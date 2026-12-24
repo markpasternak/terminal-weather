@@ -11,6 +11,7 @@ use crate::ui::pixel::{PixelCanvas, Stage};
 
 mod clouds;
 pub mod dome;
+pub mod gallery;
 mod land;
 mod light;
 mod model;
@@ -20,6 +21,7 @@ mod small;
 mod water;
 mod weather;
 
+pub use gallery::GalleryCache;
 pub use model::Vista;
 pub use panorama::PanoramaCache;
 pub use small::paint_small;

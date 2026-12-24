@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::widgets::draws_scenes;
 
 mod command_bar;
 mod keys;
@@ -331,7 +332,8 @@ impl AppState {
     }
 
     fn command_cycle_hero_visual(&mut self) {
-        self.settings.hero_visual = cycle(&HERO_VISUAL_OPTIONS, self.settings.hero_visual, 1);
+        let current = self.settings.hero_visual;
+        self.settings.hero_visual = next_hero_visual(current, draws_scenes(self));
         self.apply_runtime_settings();
         self.persist_settings();
     }
@@ -434,6 +436,17 @@ impl AppState {
             }
             _ => false,
         }
+    }
+}
+
+/// The next picture of the hero. Without scenes there are no paintings, and the
+/// key would seem to do nothing.
+fn next_hero_visual(visual: HeroVisualArg, draws_scenes: bool) -> HeroVisualArg {
+    match cycle(&HERO_VISUAL_OPTIONS, visual, 1) {
+        HeroVisualArg::Gallery if !draws_scenes => {
+            cycle(&HERO_VISUAL_OPTIONS, HeroVisualArg::Gallery, 1)
+        }
+        next => next,
     }
 }
 

@@ -78,9 +78,9 @@ fn adjust_setting_cycles_forward_and_backward() {
         &mut state,
         SettingsSelection::HeroVisual,
         HeroVisualArg::AtmosCanvas,
+        HeroVisualArg::Gallery,
         HeroVisualArg::GaugeCluster,
-        HeroVisualArg::SkyObservatory,
-        HeroVisualArg::GaugeCluster,
+        HeroVisualArg::Gallery,
         |s| s.settings.hero_visual,
     );
 

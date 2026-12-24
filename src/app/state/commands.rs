@@ -60,8 +60,8 @@ const VERBS: [Verb; 11] = [
     },
     Verb {
         name: "hero",
-        help: "landscape, instruments or sun path",
-        usage: "atmos-canvas|gauge-cluster|sky-observatory",
+        help: "landscape, paintings, instruments or sun path",
+        usage: "atmos-canvas|gallery|gauge-cluster|sky-observatory",
         values: |_| names::<HeroVisualArg>(),
         read: |name| set(choice(name).map(Setting::Hero)),
     },

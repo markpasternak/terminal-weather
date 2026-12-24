@@ -148,7 +148,10 @@ fn select_scene(
 ) -> LandmarkScene {
     let (width, height) = (area.width.saturating_sub(2), area.height.saturating_sub(2));
     match state.settings.hero_visual {
-        HeroVisualArg::AtmosCanvas => scene_for_weather(bundle, state.units, motion, width, height),
+        // Paintings need more colours than characters have.
+        HeroVisualArg::AtmosCanvas | HeroVisualArg::Gallery => {
+            scene_for_weather(bundle, state.units, motion, width, height)
+        }
         HeroVisualArg::GaugeCluster => {
             scene_for_gauge_cluster(bundle, state.units, width, height, motion)
         }
@@ -200,7 +203,9 @@ fn colorize_scene_line(
 
 fn scene_char_color(ch: char, theme: Theme, base_tint: Color, visual: HeroVisualArg) -> Color {
     match visual {
-        HeroVisualArg::AtmosCanvas => scene_char_color_atmos(ch, theme, base_tint),
+        HeroVisualArg::AtmosCanvas | HeroVisualArg::Gallery => {
+            scene_char_color_atmos(ch, theme, base_tint)
+        }
         HeroVisualArg::GaugeCluster => scene_char_color_gauge(ch, theme, base_tint),
         HeroVisualArg::SkyObservatory => scene_char_color_sky(ch, theme, base_tint),
     }

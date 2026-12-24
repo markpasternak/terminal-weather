@@ -12,7 +12,7 @@ expression: "render_help_to_string(100, 30, 61)"
 │ Rain 35│  ←   →       move through the hours        F   C    Fahrenheit, Celsius        │        │
 ╰────────│  Home   End  now, last hour                R        refresh now, or retry      │────────╯
 ╭▶ Hourly│  V           hours: chart, cards, table    Ctrl+L   redraw the screen          │────────╮
-│keep pre│  H           landscape, dials, sun path    Q   Esc  quit, also Ctrl+C          │        │
+│keep pre│  H           landscape, painting, dials    Q   Esc  quit, also Ctrl+C          │        │
 │Temp    │  D           few or all details                                                │     11C│
 │        │  Z           the scene on full screen     Commands                             │        │
 │        │  M   -   +   sound, volume                 :        shows all commands         │        │

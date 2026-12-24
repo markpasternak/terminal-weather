@@ -29,8 +29,10 @@ const TYPING: f32 = 0.09;
 
 /// What happens, and how many seconds pass before it.
 const SCRIPT: &[(f32, Step)] = &[
-    // The hero: landscape, instruments, sun and moon.
+    // The hero: landscape, painting, instruments, sun and moon.
     (1.6, Step::Say("Your terminal, as a window on the weather")),
+    (3.6, Step::Say("H  paintings of weather like this")),
+    (0.6, Step::Type("h")),
     (3.6, Step::Say("H  the same weather on instruments")),
     (0.6, Step::Type("h")),
     (3.4, Step::Say("H  one day of sun and moon")),
